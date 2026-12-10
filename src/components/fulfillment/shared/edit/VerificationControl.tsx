@@ -11,6 +11,7 @@ import { formatDateTime } from "@/lib/fulfillment/work";
 import { InlineError } from "../../work/badges";
 import { VerificationBadge } from "../badges";
 import { Section } from "../DetailPanel";
+import { VERIFICATION_RESET_NOTE } from "./EditDialog";
 import { useEditScope } from "./scope";
 import { FormFields, type FieldSpec } from "./fields";
 
@@ -101,6 +102,10 @@ export function VerificationControl({ recordType, recordId, status, lastVerified
           {lastVerifiedAt ? `Last verified ${formatDateTime(lastVerifiedAt)}.` : "Never verified by a person."}
         </span>
       </div>
+
+      {decision === null && status === "verified" && (
+        <p className="text-xs text-muted-foreground">{VERIFICATION_RESET_NOTE}</p>
+      )}
 
       {decision === null ? (
         <div className="flex flex-wrap items-center gap-2">

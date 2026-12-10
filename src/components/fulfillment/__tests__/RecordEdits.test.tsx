@@ -56,7 +56,7 @@ import { z } from "zod";
 import { EntityForm, OpportunityForm, ProfileForm } from "../authority/AuthorityForms";
 import { AnswerCoverageForm, BuyerQuestionForm } from "../buyer-questions/BuyerQuestionForms";
 import { KeywordForm, KeywordTargetPagesForm } from "../seo/KeywordForms";
-import { EditDialog, NOTHING_TO_SAVE } from "../shared/edit/EditDialog";
+import { EditDialog, NOTHING_TO_SAVE, VERIFICATION_RESET_NOTE } from "../shared/edit/EditDialog";
 import { EditScopeValue } from "../shared/edit/EditScope";
 import { RecordHistory } from "../shared/edit/RecordHistory";
 import { RecordTools } from "../shared/edit/RecordTools";
@@ -307,6 +307,13 @@ describe("EditDialog", () => {
     return onOpenChange;
   };
 
+  it("tells the person that changing a verified record sends it back to needs review", () => {
+    dialog(() => null);
+    expect(screen.getByTestId("verification-reset-note")).toHaveTextContent(VERIFICATION_RESET_NOTE);
+    expect(VERIFICATION_RESET_NOTE).toMatch(/goes back to needs review/);
+    expect(VERIFICATION_RESET_NOTE).toMatch(/internal notes/);
+  });
+
   it("saves through the API for the client in scope, then says so and closes", async () => {
     api.handlers.save_tool = () => ok();
     const onOpenChange = dialog((v) => ({ tool_id: "t1", ...v }));
@@ -370,6 +377,16 @@ describe("VerificationControl", () => {
     control("needs_review", false);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByText(/verified/i)).not.toBeInTheDocument();
+  });
+
+  it("warns that editing a verified record resets it", () => {
+    control("verified");
+    expect(screen.getByText(VERIFICATION_RESET_NOTE)).toBeInTheDocument();
+  });
+
+  it("shows no reset warning on a record that is not verified", () => {
+    control("needs_review");
+    expect(screen.queryByText(VERIFICATION_RESET_NOTE)).not.toBeInTheDocument();
   });
 
   it("marks a record verified only after the person confirms, with the evidence link and note", async () => {
