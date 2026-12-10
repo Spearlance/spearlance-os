@@ -1,6 +1,6 @@
 # Health reporting contract (version 2)
 
-Written 2026-12-10 against migration `20261211130000_fulfillment_monitoring_registry`
+Written 2026-12-10, revised the same day (see section 12, "Revision 2"), against migration `20261211130000_fulfillment_monitoring_registry`
 and the `fulfillment-api` code of the same branch. It is the complete description
 of what a monitor sends to SpearlanceOS and what comes back. An adapter can be
 written from this document alone.
@@ -93,7 +93,7 @@ turn a delivery problem into a second measurement.
 
 1. For each site it measured, find the client: `find_monitored_site` by
    platform site id (preferred) or host. Zero matches: do not report the site;
-   count it as unmapped. More than one: do not guess; count it as ambiguous.
+   count it as unmapped (`items_skipped` in the run report). More than one: do not guess; count it as ambiguous.
    `accepts_reports: false`: the site is recorded but not active; do not report.
 2. Send one `record_health_check` per site, with raw measurements
    (`entry_points`, `probe`), a `submission_id`, and `collection` when the run
@@ -176,7 +176,7 @@ One report, for one site, for one day.
 | `check_date` | `YYYY-MM-DD` | yes | The day measured. From 7 days ago to tomorrow (database clock, UTC) |
 | `collector` | string | yes | The `routine_key` of the monitor, for example `duda-daily-monitor`. Lower-case letters, digits, `-`, `_`; 3 to 80 characters |
 | `submission_id` | string | no, strongly advised | Idempotency key. 8 to 200 of `A-Z a-z 0-9 . _ : -`. Unique per site and day. Suggested: `<routine>:<date>:<host>:<run or pass>` |
-| `observed_at` | ISO 8601 with offset | no | When the measurements were taken. Default: the time of the call. Must be on `check_date` or the day either side (UTC), and at most 10 minutes in the future |
+| `observed_at` | ISO 8601 with offset | no for today's checks, **yes for a late delivery** | When the measurements were taken. Default: the time of the call. Must be on `check_date` or the day either side (UTC), and at most 10 minutes in the future. See "Late and backlog deliveries" in section 6 |
 | `entry_points` | array, at most 8 | no | See below. At most 6,000 characters of JSON |
 | `probe` | object | no | Single-value measurements. See below |
 | `checks` | object | no | Results stated outright, used **only** for a check the measurements say nothing about. Keys: the eight check names. Values: `pass`, `warn`, `fail`, `unknown` |
@@ -220,6 +220,7 @@ nothing and is stored as `unknown`.
 | `domain_expires_on` | `YYYY-MM-DD` | `domain_expiry`: past fails, under 30 days warns |
 | `domain_expiry_source` | `rdap`, `whois`, `registrar_account`, `other` | Where the date came from. Stored as `registry` when left out |
 | `domain_lookup_error` | string, 1 to 200 | The registry lookup failed. `domain_expiry` stays `unknown` |
+| `tls_lookup_error` | string, 1 to 200 | The certificate probe itself failed and the cause is not known. `tls` stays `unknown`. Never send `tls_valid: false` or `error: "tls"` for this: those mean the certificate was read and is not valid |
 | `redirects_to_https` | boolean | `https_redirect` (only if no HTTP entry point is sent) |
 | `robots_txt_status` | integer 100 to 599 | `robots_txt`: 2xx pass, 404 warn, other fail |
 | `robots_blocks_all` | boolean | `robots_txt`: `true` fails |
@@ -294,7 +295,7 @@ not an alert policy; who is told about what stays with the monitor.
 | `CONFLICT` | More than one monitored site of the client matches the address. Report against the canonical address |
 | `MODULE_DISABLED` | The client's Website module is not active |
 | `FORBIDDEN` | The caller is not assigned to this client |
-| `INVALID_INPUT` | Any rule above; also: `check_date` out of range; `observed_at` out of range; a result of `pass` for reachability sent together with a failed or off-domain entry point (cannot happen through the API, which derives the result itself) |
+| `INVALID_INPUT` | Any rule above; also: `check_date` out of range; `observed_at` out of range, including a `check_date` that is not today sent without `observed_at` (the message says to send it); a result of `pass` for reachability sent together with a failed or off-domain entry point (cannot happen through the API, which derives the result itself) |
 
 ---
 
@@ -351,9 +352,19 @@ Judged only for entry points where a response came back with a `final_url`.
 2. A result stated in `checks` is used only where raw evidence says nothing.
    If it disagrees with raw evidence it is ignored and listed in `overrides`.
    Stating `unknown` states nothing.
-3. `probe.domain_lookup_error` keeps `domain_expiry` at `unknown` even if a
-   result was stated, and adds a finding of kind `not_collected`. A failed
-   lookup is not an expired domain and is not downtime.
+3. A lookup that failed is not evidence:
+   - `probe.domain_lookup_error` keeps `domain_expiry` at `unknown` even if a
+     result was stated, and adds a finding of kind `not_collected`. A failed
+     lookup is not an expired domain and is not downtime.
+   - `probe.tls_lookup_error` keeps `tls` at `unknown` even if a result was
+     stated, and adds a finding of kind `tls_lookup_error`. A certificate
+     probe that failed is never treated as an invalid certificate.
+   - Either applies only when nothing was actually read. If the same report
+     also carries a real measurement for that check (`tls_valid`,
+     `tls_expires_on`, `domain_expires_on`), the measurement decides and no
+     lookup finding is added.
+   - A result stated in `checks` for that check is not used and is listed in
+     `overrides` (for example `{check: "tls", stated: "fail", derived: "unknown"}`).
 4. `collection.status = "untrusted"`: every check of the report is `unknown`,
    findings and measurements are dropped, the entry points are kept as raw
    evidence with `state: "unknown"` (or `skipped`). The report can be neither a
@@ -364,8 +375,9 @@ Judged only for entry points where a response came back with a `final_url`.
 
 Findings: `{ "check", "result", "kind", "detail", "entry_point"? }`. `kind` is
 one of `unreachable`, `http_error`, `off_domain_redirect`, `https_downgrade`,
-`no_https_upgrade`, `not_collected`, `measurement` (a threshold on a `probe`
-value), `note` (from `notes`).
+`no_https_upgrade`, `not_collected` (the registry lookup failed),
+`tls_lookup_error` (the certificate probe failed), `measurement` (a threshold
+on a `probe` value), `note` (from `notes`).
 
 ### 5.6 The day in one word (`summary` / `health_summary`)
 
@@ -396,7 +408,7 @@ accepted report (`website_health_reports`, append-only).
 | Same `submission_id` again | Nothing changes. `duplicate: true`, `applied: false`. Not counted |
 | No `submission_id` | Every call counts as a new report. A retry is counted twice |
 | A later report | A tested check replaces the stored result. **`unknown` never erases a tested result.** Measurements that are sent replace the stored ones; others are kept |
-| Findings | Belong to a check. When a check is tested again its earlier findings leave the day row (they stay in the history). A note on an untested check is kept only while the day has no tested result for that check |
+| Findings | Belong to a check. When a check is tested again its earlier findings leave the day row (they stay in the history). A finding on an untested check (a note, `not_collected`, `tls_lookup_error`) is kept only while the day has no tested result for that check |
 | Failure | `first_failed_at` is the earliest `observed_at` of a failing report that day |
 | Recovery | When a day that had a failure no longer shows one, `recovered_at` is set to that report's `observed_at`. `worst_state_today` keeps the worst state seen. If the site fails again, `recovered_at` is cleared |
 | Untrusted report | Stored in the history with every check `unknown` and `applied: false`. The day's checks are **not changed**. The day is flagged `collection_failed: true` with `collection_status: "untrusted"` and the reason, unless a newer trusted report is already shown. A later trusted report clears the flag |
@@ -404,6 +416,28 @@ accepted report (`website_health_reports`, append-only).
 | Domain expiry date | `client_domains.expiry_date` is updated only when the report is trusted and applied, the site is linked to a domain record, and `domain_expiry_source` is not `other` |
 
 Two reports for the same site and day are processed one at a time.
+
+### Late and backlog deliveries
+
+`observed_at` is what orders the reports of a day. When it is left out, **the
+time of the call is used**. That is right for a report sent straight after
+measuring, and wrong for anything delivered later.
+
+- A report delivered late (a retry after an outage of SpearlanceOS, a backlog
+  of several days) must send the **original** `observed_at`, the time the
+  measurements were taken.
+- An older `observed_at` is accepted for any `check_date` in the window (7 days
+  back to tomorrow), as long as it falls on `check_date` or the day either
+  side (UTC).
+- If the day already shows a state observed later, the late report goes to the
+  history only: `applied: false`, `duplicate: false`. It still counts toward
+  `first_failed_at`, `worst_state_today` and `reports`. If nothing newer is
+  shown, it is applied like any other report.
+- A report for a `check_date` more than a day from now sent **without**
+  `observed_at` is refused with `INVALID_INPUT` ("This check date is not
+  today. Send observed_at: …"). It is refused rather than dated now, because
+  dating it now would let an old measurement replace a newer one.
+- Backlog reports may be delivered in any order. The result is the same.
 
 ---
 
@@ -464,15 +498,41 @@ that site. A check listed there has not been tested; it is not a pass.
 
 ### `get_health_reports`
 
-Input: `{ "client_id", "site_url", "check_date" }`, all required.
+Input:
 
-Output: `{ "site_url", "check_date", "reports": [ … ] }`, oldest first, at most 100.
-Each report: `id`, `client_id`, `site_id`, `site_url`, `check_date`,
-`submission_id`, `collector`, `received_at`, `observed_at`,
-`collection_status`, `collection_reason`, `confirmed`, `applied`,
-`overall_status`, `checks`, `measurements`, `findings`, `entry_points`,
-`reported_by_kind`. Reports that were not applied are included. Use this to read
-back what was submitted.
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `client_id` | uuid | yes | |
+| `site_url` | site root | yes | The canonical address, its twin or an alternate host |
+| `check_date` | `YYYY-MM-DD` | yes | |
+| `submission_id` | 8 to 200 of `A-Z a-z 0-9 . _ : -` | no | Return only the report sent under this id |
+| `limit` | integer 1 to 100 | no | Default 50 |
+
+Output:
+
+```json
+{
+  "site_url": "https://www.example-client.invalid/",
+  "check_date": "2026-12-09",
+  "total": 7,
+  "reports": [ … newest first … ]
+}
+```
+
+- `reports` is ordered **newest first** by the time received (then by
+  `observed_at`). `total` is how many reports match, before `limit`.
+- With `submission_id`, the answer holds exactly that submission (`total: 1`)
+  or nothing (`total: 0`, `reports: []`), however many reports the day has.
+  This is how a reporter reads back what it sent. No match is HTTP 200, not an
+  error.
+- Each report: `id`, `client_id`, `site_id`, `site_url`, `check_date`,
+  `submission_id`, `collector`, `received_at`, `observed_at`,
+  `collection_status`, `collection_reason`, `confirmed`, `applied`,
+  `overall_status`, `checks`, `measurements`, `findings`, `entry_points`,
+  `reported_by_kind`. Reports that were not applied are included.
+
+`get_website_health` with `include_reports: true` returns the same report
+fields for the days listed, newest first within each day and site, at most 500.
 
 ---
 
@@ -562,7 +622,8 @@ the sites.
 | `run_id` | 8 to 200 of `A-Z a-z 0-9 . _ : -` | no, strongly advised | Idempotency key, unique per routine |
 | `started_at`, `finished_at` | ISO 8601 with offset | no | `finished_at` defaults to now; within the last 35 days and not more than 10 minutes ahead; `started_at` not after it |
 | `collection_ok` | boolean | no | Did the routine itself work (collect and deliver)? `false` for a run whose measurements could not be trusted |
-| `items_processed`, `items_failed` | integer, 0 or more | no | For the site check: sites measured, sites not reported |
+| `items_processed`, `items_failed` | integer, 0 or more | no | For the site check: sites reported; sites that should have been reported and were not |
+| `items_skipped` | integer, 0 or more | no | Items deliberately out of scope, for example sites that are not mapped to a client. They are not failures and do not make a run `partial` |
 | `cost` | number, 0 or more | no | |
 | `cost_unit` | `viktor_credits`, `usd`, `none`, `unknown` | no | |
 | `evidence_url` | http(s) URL | no | |
@@ -575,47 +636,91 @@ the sites.
 {
   "routine": { … the registry entry after the report … },
   "run": {
-    "id": "6e8d31cc-de6f-40a7-83fd-47fffb027294",
+    "id": "981d8399-7d43-4200-bec1-d8131c3d6a7d",
     "routine_id": "67870b83-8053-4446-a96c-c32931264175",
     "run_id": "csc:2026-12-09:run1",
     "status": "partial",
     "started_at": "2026-12-09T12:30:00+00:00",
     "finished_at": "2026-12-09T12:41:30+00:00",
     "collection_ok": true,
-    "items_processed": 42,
-    "items_failed": 1,
+    "items_processed": 27,
+    "items_failed": 2,
+    "items_skipped": 15,
     "cost": 212.0,
     "cost_unit": "viktor_credits",
-    "summary": "42 sites checked, 41 reported, 1 unmapped. 1 real outage.",
+    "summary": "42 seen, 25 reported, 2 not delivered, 15 not mapped.",
     "evidence_url": null,
+    "revision": 1,
+    "updated_at": null,
     "reported_by_kind": "agent",
     "reported_by": "…", "created_at": "…"
   },
-  "duplicate": false
+  "duplicate": false,
+  "updated": false
 }
 ```
 
-- The same `run_id` again returns the stored run with `duplicate: true`.
-- Registry fields updated: `routine_last_run_at`, `last_run_status`,
-  `last_run_note`, `routine_last_successful_run` (only on `succeeded`),
-  `routine_run_status` (`ok` on `succeeded`; `failed` on `partial` or `failed`;
-  unchanged on `skipped`). A late report of an older run is kept in the history
-  and does not move "last run" backwards.
+### Reporting the same run again
+
+There is one history row per `run_id`, always. Sending a `run_id` that already
+exists does one of three things:
+
+| The new report | Result |
+|---|---|
+| Changes nothing that is stored | No-op. `duplicate: true`, `updated: false`. The stored run is returned |
+| Differs, and its status is the same or better (`failed` or `skipped` < `partial` < `succeeded`) | The same row is updated. `duplicate: false`, `updated: true`. `revision` goes up by one and `updated_at` is set |
+| Differs, makes the status worse, and carries a `finished_at` later than the stored one | The same row is updated, as above |
+| Makes the status worse without a later `finished_at` | Refused: `CONFLICT`. Nothing changes. Send a later `finished_at`, or report a new run under its own `run_id` |
+
+- "Differs" compares `status`, `started_at`, `finished_at`, `collection_ok`,
+  `items_processed`, `items_failed`, `items_skipped`, `cost`, `cost_unit`,
+  `note` and `evidence_url`.
+- **A field that is left out keeps the stored value** and does not count as a
+  difference. So a bare retry (`routine_key`, `run_id`, `status`) of a stored
+  run is a no-op, and an update needs to send only what changed. A stored
+  value cannot be cleared this way.
+- Typical use: report `partial` when the run ends with some deliveries still
+  failing, then report the same `run_id` as `succeeded` once the retries have
+  delivered them.
+- Without a `run_id` every call is a new run.
+
+### What the registry entry shows afterwards
+
+- `routine_last_run_at`, `last_run_status`, `last_run_note`: the newest run by
+  `finished_at`. A late report of an older run is kept in the history and does
+  not move "last run" backwards. When the run that is the last one is reported
+  again, these follow it.
+- `routine_last_successful_run`: the newest `succeeded` run. If a run that was
+  the last successful one is later reported worse, this falls back to the
+  newest `succeeded` run left in the history (or `null`).
+- `routine_run_status` (the older field; `ok`, `failed`, `unknown`):
+
+  | Status of the newest run | `routine_run_status` |
+  |---|---|
+  | `succeeded` | `ok` |
+  | `partial` with `collection_ok: true` | `ok` (the detail is in `last_run_status` and the history) |
+  | `partial` with `collection_ok` false or not given | `unknown` |
+  | `failed` | `failed` |
+  | `skipped` | unchanged |
+
 - A run report never changes a routine's status, schedule or approval, and
   never makes an entry verified.
 
 Errors: `INVALID_INPUT` "No routine is registered under this key";
 `CONFLICT` when the entry's `state` is not `active` or `paused` (a `proposed`,
 `held`, `retired` routine, or one an agent wrote down that no person has looked
-at, cannot report runs); `FORBIDDEN` without access.
+at, cannot report runs); `CONFLICT` when a repeated `run_id` would make the
+stored run worse without a later `finished_at`; `FORBIDDEN` without access.
 
 ### `get_routine_history`
 
 Input: `routine_key` (required), `client_id`, `limit` (1 to 200, default 50),
 `before` (timestamp, for paging back).
 
-Output: `{ "routine": { … }, "runs": [ … newest first … ], "totals": { "runs_30_days", "succeeded_30_days", "failed_30_days", "cost_30_days", "cost_unit" }, "last_run_at", "last_successful_run_at" }`.
-`failed_30_days` counts `failed` and `partial`.
+Output: `{ "routine": { … }, "runs": [ … newest first … ], "totals": { "runs_30_days", "succeeded_30_days", "partial_30_days", "failed_30_days", "cost_30_days", "cost_unit" }, "last_run_at", "last_successful_run_at" }`.
+Each run has the fields shown above except `reported_by`, including
+`items_skipped`, `revision` and `updated_at`. `failed_30_days` counts `failed`
+only; `partial` runs are counted in `partial_30_days`.
 
 ### `list_routines`
 
@@ -775,6 +880,40 @@ Sent after 10.1 the same day (as here), the day row keeps the earlier tested
 `domain_expiry: "pass"` and does not show the note. The domain record's expiry
 date is not touched.
 
+### 10.6a Certificate probe failed
+
+First report of 2026-12-08 for the same site. The HTTPS request worked; the
+separate certificate probe did not, and the monitor does not know why.
+
+```json
+{
+  "check_date": "2026-12-08",
+  "submission_id": "csc:2026-12-08:www.example-client.invalid:run1",
+  "observed_at": "2026-12-08T12:31:04Z",
+  "entry_points": [
+    { "label": "https_www", "requested_url": "https://www.example-client.invalid/", "ok": true, "http_status": 200,
+      "final_url": "https://www.example-client.invalid/", "redirect_hops": 0 }
+  ],
+  "probe": { "tls_lookup_error": "socket closed before handshake", "domain_expires_on": "2027-11-30", "domain_expiry_source": "rdap" },
+  "collection": { "status": "partial", "reason": "Certificate probe failed for this site" }
+}
+```
+
+Result: `reachability: "pass"`, **`tls: "unknown"`** (not `fail`),
+`domain_expiry: "pass"`, `overall_status: "pass"`, `summary: "partial_pass"`,
+`coverage_label: "2 of 8 checks tested"`, `needs_attention: false`,
+`coverage.untested` starts with `"tls"`. The day row keeps the finding:
+
+```json
+{ "check": "tls", "result": "unknown", "kind": "tls_lookup_error",
+  "detail": "The certificate probe failed (socket closed before handshake). Not tested." }
+```
+
+The finding leaves the day row as soon as a later report that day reads the
+certificate. Had the request also said `"checks": { "tls": "fail" }`, `tls`
+would still be `unknown` and the answer would carry
+`"overrides": [{ "check": "tls", "stated": "fail", "derived": "unknown" }]`.
+
 ### 10.7 Mass network block (untrusted collection)
 
 ```json
@@ -882,6 +1021,10 @@ recorded for this client but is proposed, not active. …".
 
 ### 10.12 The run report for that morning
 
+42 sites seen in the platform account; 15 are not mapped to a client and were
+left out on purpose; 27 should be reported; 2 of those could not be delivered
+yet.
+
 ```json
 {
   "routine_key": "duda-daily-monitor",
@@ -890,25 +1033,54 @@ recorded for this client but is proposed, not active. …".
   "started_at": "2026-12-09T12:30:00Z",
   "finished_at": "2026-12-09T12:41:30Z",
   "collection_ok": true,
-  "items_processed": 42,
-  "items_failed": 1,
+  "items_processed": 27,
+  "items_failed": 2,
+  "items_skipped": 15,
   "cost": 212,
   "cost_unit": "viktor_credits",
-  "note": "42 sites checked, 41 reported, 1 unmapped. 1 real outage."
+  "note": "42 seen, 25 reported, 2 not delivered, 15 not mapped."
 }
 ```
 
-Result: `duplicate: false`; the registry entry now has
-`last_run_status: "partial"`, `routine_run_status: "failed"`,
-`routine_last_run_at: "2026-12-09T12:41:30+00:00"`,
-`routine_last_successful_run: null`. Its `registry_status` (`documented`) and
-`state` are unchanged. Sending the same `run_id` again returns
-`duplicate: true`.
+Result: `duplicate: false`, `updated: false`, `run.revision: 1`. The registry
+entry now has `last_run_status: "partial"`, **`routine_run_status: "ok"`**
+(partial, but the collection worked), `routine_last_run_at:
+"2026-12-09T12:41:30+00:00"`, `routine_last_successful_run: null`. Its
+`registry_status` (`documented`) and `state` are unchanged.
 
-Suggested statuses: `succeeded` = every site measured and delivered;
-`partial` = some sites could not be delivered or measured; `failed` = the run
-did not produce trustworthy results (`collection_ok: false`); `skipped` = the
-run decided not to run.
+The same request again: `duplicate: true`, `updated: false`; nothing changes.
+
+Later the two held-back reports are delivered. The same run is reported again,
+sending only what changed:
+
+```json
+{
+  "routine_key": "duda-daily-monitor",
+  "run_id": "csc:2026-12-09:run1",
+  "status": "succeeded",
+  "items_processed": 27,
+  "items_failed": 0,
+  "note": "42 seen, 27 reported, 15 not mapped. The 2 held back were delivered on retry."
+}
+```
+
+Result: `duplicate: false`, **`updated: true`**, the same `run.id`,
+`run.status: "succeeded"`, `run.revision: 2`, `run.updated_at` set;
+`items_skipped: 15`, `cost: 212`, `started_at` and `finished_at` keep their
+stored values. The registry entry has `last_run_status: "succeeded"`,
+`routine_run_status: "ok"`, `routine_last_successful_run:
+"2026-12-09T12:41:30+00:00"`. `get_routine_history` shows one run:
+`runs_30_days: 1`, `succeeded_30_days: 1`, `partial_30_days: 0`,
+`failed_30_days: 0`.
+
+If all 27 had been delivered the first time, the first report would simply be
+`status: "succeeded"` with `items_skipped: 15`: sites that are out of scope do
+not make a run partial.
+
+Suggested statuses: `succeeded` = everything in scope was measured and
+delivered; `partial` = some of what was in scope could not be measured or
+delivered; `failed` = the run did not produce trustworthy results
+(`collection_ok: false`); `skipped` = the run decided not to run.
 
 ---
 
@@ -926,13 +1098,13 @@ run decided not to run.
 | `notes` | 20 entries of at most 300 characters, 6,000 characters of JSON |
 | Findings stored per day | 8 KB |
 | `collection.reason` | 3 to 500 characters |
-| `probe.domain_lookup_error` | 200 characters |
+| `probe.domain_lookup_error`, `probe.tls_lookup_error` | 200 characters |
 | Raw request kept with the report | Kept when under 12,000 characters, otherwise dropped (the evaluated report is always kept) |
 | `record_site_check.summary` | 1,000 characters |
 | `record_site_check.evidence` | 6,000 characters of JSON |
 | `report_routine_run.note` | 500 characters |
 | `get_website_health.limit` | 200; `reports` at most 500 |
-| `get_health_reports` | 100 reports |
+| `get_health_reports.limit` | 100, default 50 |
 | `get_routine_history.limit` | 200 |
 | `finished_at` | Within the last 35 days |
 
@@ -957,5 +1129,21 @@ caller will notice:
 | Findings | A later report with no findings left the earlier ones in place, so a recovered site kept its failure text | Replaced per check when the check is tested again; each finding names its check |
 | History | Day row only | Every report kept |
 | Domain expiry side effect | Any measured date | Trusted, applied, registry-sourced dates only |
-| `report_routine_run` | `succeeded` required | `succeeded` or `status`; run history, `run_id`, counts, cost |
+| `report_routine_run` | `succeeded` required | `succeeded` or `status`; run history, `run_id`, counts, cost. `routine_run_status` is no longer `failed` after a partial run |
 | Response | `{health_check, needs_attention}` | Those two fields unchanged, plus the fields in section 4 |
+
+### Revision 2 (2026-12-10, before the migration was applied anywhere)
+
+Found while the reporting adapter was written against the first draft.
+
+| | First draft | Now |
+|---|---|---|
+| Certificate probe failed | Not expressible; a sender had to leave `tls` out or call it invalid | `probe.tls_lookup_error`: `tls` stays `unknown`, finding kind `tls_lookup_error` (sections 4, 5.5, 10.6a) |
+| Same `run_id` again | Always a no-op | No-op only when nothing differs; otherwise the same row is updated, `updated: true` (section 9) |
+| `partial` run | Set `routine_run_status` to `failed` | `ok` when `collection_ok` is true, otherwise `unknown` (section 9) |
+| Out-of-scope items | Had to be counted as failed, or left out | `items_skipped` (section 9) |
+| `failed_30_days` | Counted `failed` and `partial` | Counts `failed`; `partial_30_days` added |
+| `get_health_reports` | Oldest first, first 100, no filter | Newest first, `limit` (default 50, max 100), `submission_id` filter, `total` (section 7) |
+| `include_reports` | Oldest first within a day | Newest first within a day |
+| Older `check_date` without `observed_at` | Refused with a general message | Still refused; the message now says to send `observed_at`. With the original `observed_at` it is accepted (section 6) |
+

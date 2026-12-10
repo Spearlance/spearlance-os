@@ -469,6 +469,7 @@ const schemas = {
       domain_expires_on: isoDate.optional(),
       domain_expiry_source: z.enum(["rdap", "whois", "registrar_account", "other"]).optional(),
       domain_lookup_error: z.string().trim().min(1).max(200).optional(),
+      tls_lookup_error: z.string().trim().min(1).max(200).optional(),
       redirects_to_https: z.boolean().optional(),
       robots_txt_status: z.number().int().min(100).max(599).optional(),
       robots_blocks_all: z.boolean().optional(),
@@ -501,6 +502,8 @@ const schemas = {
     collection_ok: z.boolean().optional(),
     items_processed: z.number().int().min(0).max(10_000_000).optional(),
     items_failed: z.number().int().min(0).max(10_000_000).optional(),
+    // Items deliberately out of scope (for example sites not mapped to a client). Not failures.
+    items_skipped: z.number().int().min(0).max(10_000_000).optional(),
     cost: z.number().min(0).max(100_000_000).optional(),
     cost_unit: z.enum(["viktor_credits", "usd", "none", "unknown"]).optional(),
     evidence_url: httpUrl.optional(),
@@ -1189,7 +1192,7 @@ async function getWebsiteHealth(caller: Caller, input: z.infer<typeof schemas.ge
     let rq = caller.db.from("website_health_reports")
       .select("id, site_url, check_date, submission_id, collector, received_at, observed_at, collection_status, collection_reason, confirmed, applied, overall_status, checks, measurements, findings, entry_points, reported_by_kind")
       .eq("client_id", input.client_id).gte("check_date", days[0]).lte("check_date", days[days.length - 1])
-      .order("check_date", { ascending: false }).order("site_url").order("received_at").limit(500);
+      .order("check_date", { ascending: false }).order("site_url").order("received_at", { ascending: false }).order("observed_at", { ascending: false }).limit(500);
     if (input.site_url) rq = rq.eq("site_url", siteRoot(input.site_url));
     const r = (await rq) as Query;
     if (r.error) throw upstream("website_health_reports", r.error);
@@ -1525,7 +1528,7 @@ export async function runOperation(caller: Caller, name: string, rawInput: unkno
         _routine_key: i.routine_key, _succeeded: i.succeeded ?? null, _note: i.note ?? null, _client_id: i.client_id ?? null,
         _run_id: i.run_id ?? null, _status: i.status ?? null, _started_at: i.started_at ?? null, _finished_at: i.finished_at ?? null,
         _collection_ok: i.collection_ok ?? null, _items_processed: i.items_processed ?? null, _items_failed: i.items_failed ?? null,
-        _cost: i.cost ?? null, _cost_unit: i.cost_unit ?? null, _evidence_url: i.evidence_url ?? null,
+        _cost: i.cost ?? null, _cost_unit: i.cost_unit ?? null, _evidence_url: i.evidence_url ?? null, _items_skipped: i.items_skipped ?? null,
       });
     }
     case "list_clients":
@@ -2049,6 +2052,7 @@ const MODULE_TOOLS: Tool[] = [
             domain_expires_on: { type: "string", format: "date" },
             domain_expiry_source: { type: "string", enum: ["rdap", "whois", "registrar_account", "other"], description: "Where domain_expires_on came from. Anything but 'other' is registry evidence and also updates the domain record's expiry date." },
             domain_lookup_error: { type: "string", maxLength: 200, description: "The registry lookup failed. The check stays unknown: a failed lookup is not an expired domain." },
+            tls_lookup_error: { type: "string", maxLength: 200, description: "The certificate probe itself failed and the cause is not known. The tls check stays unknown: a failed probe is not an invalid certificate. Do not send tls_valid: false for this." },
             redirects_to_https: { type: "boolean" },
             robots_txt_status: { type: "integer" },
             robots_blocks_all: { type: "boolean" },
@@ -2091,14 +2095,14 @@ const MODULE_TOOLS: Tool[] = [
   },
   {
     name: "report_routine_run",
-    description: "Tell the register how a run of a registered routine went. Adds one entry to the routine's run history (the same run_id again changes nothing) and updates its last run; the last SUCCESSFUL run is kept separately. Say whether the routine itself worked in collection_ok, separately from what it found. It cannot change a routine's status, schedule or approval, never makes a routine verified, and is refused for a routine that is not registered as running (proposed, held, retired, or documented without a person confirming it runs). Give succeeded or status.",
+    description: "Tell the register how a run of a registered routine went. One entry per run in the routine's run history: the same run_id again with nothing different changes nothing; with a same-or-better status, or a later finished_at, it updates that same entry (for example partial, then succeeded once the retries delivered). Updates the routine's last run; the last SUCCESSFUL run is kept separately. Say whether the routine itself worked in collection_ok, separately from what it found. It cannot change a routine's status, schedule or approval, never makes a routine verified, and is refused for a routine that is not registered as running (proposed, held, retired, or documented without a person confirming it runs). Give succeeded or status.",
     annotations: WRITE,
     inputSchema: {
       type: "object",
       properties: {
         routine_key: { type: "string" },
         succeeded: { type: "boolean", description: "True only for a fully successful run. Optional when status is given." },
-        status: { type: "string", enum: [...RUN_STATUSES], description: "succeeded; partial (some of the work failed); failed; skipped (the routine decided not to run, for example a condition was not met)." },
+        status: { type: "string", enum: [...RUN_STATUSES], description: "succeeded; partial (some of the work failed); failed; skipped (the routine decided not to run, for example a condition was not met). Items that were deliberately out of scope do not make a run partial: count them in items_skipped." },
         note: { type: "string", maxLength: 500 },
         client_id: idProp("Only for a routine registered for one client."),
         run_id: { type: "string", minLength: 8, maxLength: 200, description: "Idempotency key for this run (letters, digits, . : - _)." },
@@ -2107,6 +2111,7 @@ const MODULE_TOOLS: Tool[] = [
         collection_ok: { type: "boolean", description: "Did the routine collect and deliver what it was meant to? Not what it found." },
         items_processed: { type: "integer", minimum: 0 },
         items_failed: { type: "integer", minimum: 0 },
+        items_skipped: { type: "integer", minimum: 0, description: "Items deliberately out of scope, for example sites not mapped to a client. Not failures." },
         cost: { type: "number", minimum: 0 },
         cost_unit: { type: "string", enum: ["viktor_credits", "usd", "none", "unknown"] },
         evidence_url: { type: "string", description: "Where the evidence of this run can be read (http or https)." },

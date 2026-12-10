@@ -244,6 +244,7 @@ export type FindingKind =
   | "https_downgrade"
   | "no_https_upgrade"
   | "not_collected"
+  | "tls_lookup_error"
   | "measurement"
   | "note";
 
@@ -277,6 +278,8 @@ export interface ReportInput {
     domain_expiry_source?: "rdap" | "whois" | "registrar_account" | "other" | null;
     /** The registry lookup failed. The check stays unknown: a failed lookup is not an expired domain. */
     domain_lookup_error?: string | null;
+    /** The certificate probe itself failed, cause unknown. The check stays unknown: a failed probe is not an invalid certificate. */
+    tls_lookup_error?: string | null;
   };
   /** Results stated outright, for a check with no measurement field. Measurements win. */
   checks?: Partial<Record<HealthCheckName, CheckResult>>;
@@ -566,12 +569,19 @@ export function evaluateReport(input: ReportInput, checkDate: string, site: Site
       detail: `The registry lookup failed (${(probe.domain_lookup_error as string).trim().slice(0, 200)}). Not tested.` });
   }
 
+  // A certificate probe that failed says nothing about the certificate.
+  const tlsLookupFailed = typeof probe.tls_lookup_error === "string" && probe.tls_lookup_error.trim() !== "" && checks.tls === "unknown";
+  if (tlsLookupFailed) {
+    findings.push({ check: "tls", result: "unknown", kind: "tls_lookup_error",
+      detail: `The certificate probe failed (${(probe.tls_lookup_error as string).trim().slice(0, 200)}). Not tested.` });
+  }
+
   const overrides: ReportEvaluation["overrides"] = [];
   const stated = input.checks ?? {};
   for (const name of HEALTH_CHECKS) {
     const s = stated[name];
     if (!s || s === "unknown") continue;
-    if (checks[name] === "unknown" && !(name === "domain_expiry" && lookupFailed)) checks[name] = s;
+    if (checks[name] === "unknown" && !(name === "domain_expiry" && lookupFailed) && !(name === "tls" && tlsLookupFailed)) checks[name] = s;
     else if (checks[name] !== s) overrides.push({ check: name, stated: s, derived: checks[name] });
   }
 

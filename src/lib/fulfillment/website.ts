@@ -144,6 +144,7 @@ export const FINDING_KIND_LABELS: Record<string, string> = {
   https_downgrade: "Sent from HTTPS to HTTP",
   no_https_upgrade: "Never reached HTTPS",
   not_collected: "Not collected",
+  tls_lookup_error: "Certificate probe failed",
   measurement: "Measurement",
   note: "Note",
 };
@@ -565,7 +566,10 @@ export interface HealthReport {
   reportedByKind: string | null;
 }
 
-/** The answer of get_health_reports, oldest first. */
+/** How many reports the day has in all, when the answer says so. It can be more than the answer carries. */
+export const healthReportsTotal = (value: unknown): number | null => count(asRecord(value)?.total);
+
+/** The answer of get_health_reports, put in time order (oldest first) whichever way it arrived. */
 export function parseHealthReports(value: unknown): HealthReport[] {
   return records(asRecord(value)?.reports)
     .flatMap((r): HealthReport[] => {
@@ -1133,6 +1137,10 @@ export interface RoutineRun {
   collectionOk: boolean | null;
   itemsProcessed: number | null;
   itemsFailed: number | null;
+  /** Items deliberately out of scope, for example sites not mapped to a client. Not failures. */
+  itemsSkipped: number | null;
+  /** Above 1 when the same run reported again with a different outcome. */
+  revision: number | null;
   cost: number | null;
   costUnit: string | null;
   summary: string | null;
@@ -1183,6 +1191,8 @@ export function parseRoutineHistory(value: unknown): RoutineHistory {
           collectionOk: flag(u.collection_ok),
           itemsProcessed: count(u.items_processed),
           itemsFailed: count(u.items_failed),
+          itemsSkipped: count(u.items_skipped),
+          revision: count(u.revision),
           cost: count(u.cost),
           costUnit: text(u.cost_unit),
           summary: text(u.summary),

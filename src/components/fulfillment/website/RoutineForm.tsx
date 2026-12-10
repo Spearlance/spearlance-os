@@ -84,7 +84,7 @@ const SHARED = "shared";
 const THIS_CLIENT = "client";
 
 /** verified_active is offered to admins only. The server refuses it from anyone else as well. */
-export function statusOptions(isAdmin: boolean): Option[] {
+function statusOptions(isAdmin: boolean): Option[] {
   return options(
     REGISTRY_STATUSES.filter((s) => isAdmin || s !== "verified_active"),
     REGISTRY_STATUS_LABELS,

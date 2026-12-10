@@ -6,6 +6,7 @@ import { todayISO } from "@/lib/fulfillment/modules";
 import {
   WEBSITE_PAGE_COLUMNS,
   healthLogSince,
+  healthReportsTotal,
   parseHealthReports,
   parseMonitoredSites,
   parseRoutineHistory,
@@ -302,18 +303,19 @@ export function useMonitoredSites(clientId: string | undefined, enabled = true) 
 export const healthReportsQueryKey = (clientId: string | undefined, siteUrl: string, checkDate: string) =>
   ["fulfillment", clientId, "health-reports", siteUrl, checkDate] as const;
 
-/** Every report received for one site on one day, oldest first, including the ones that were not applied. */
+/** The reports received for one site on one day, in time order, including the ones that were not applied. */
 export function useHealthReports(clientId: string | undefined, siteUrl: string, checkDate: string, enabled = true) {
   return useQuery({
     queryKey: healthReportsQueryKey(clientId, siteUrl, checkDate),
-    queryFn: async () =>
-      parseHealthReports(
-        await callFulfillmentApi<unknown>("get_health_reports", {
-          client_id: clientId as string,
-          site_url: siteUrl,
-          check_date: checkDate,
-        }),
-      ),
+    queryFn: async () => {
+      const answer = await callFulfillmentApi<unknown>("get_health_reports", {
+        client_id: clientId as string,
+        site_url: siteUrl,
+        check_date: checkDate,
+      });
+      const reports = parseHealthReports(answer);
+      return { reports, total: healthReportsTotal(answer) ?? reports.length };
+    },
     enabled: enabled && !!clientId && !!siteUrl && !!checkDate,
     staleTime: 30 * 1000,
     retry: false,

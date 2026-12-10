@@ -225,16 +225,22 @@ function EntryPointTable({ points }: { points: EntryPoint[] }) {
   );
 }
 
-/** Every report received for the day, oldest first, including the ones that did not change what is shown. */
+/** The reports received for the day, in time order, including the ones that did not change what is shown. */
 function ReportHistory({ row }: { row: HealthDay }) {
   const { clientId } = useEditScope();
   const { data, isLoading, isError } = useHealthReports(clientId, row.site_url, row.check_date);
-  const reports = data ?? [];
+  const reports = data?.reports ?? [];
+  const total = data?.total ?? reports.length;
   return (
-    <Section title={data ? `Reports received (${reports.length})` : "Reports received"}>
+    <Section title={data ? `Reports received (${total})` : "Reports received"}>
       {isLoading && <None>Loading the reports for this day.</None>}
       {isError && <InlineError message="The reports for this day could not be loaded." />}
       {data && reports.length === 0 && <None>No report is on record for this day.</None>}
+      {total > reports.length && reports.length > 0 && (
+        <None>
+          Showing {reports.length} of {total} reports, in time order.
+        </None>
+      )}
       {reports.length > 0 && (
         <ol className="space-y-2" aria-label="Reports in time order">
           {reports.map((report) => (

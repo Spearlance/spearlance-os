@@ -361,6 +361,36 @@ describe("evaluateReport: failure scenarios", () => {
     expect(r.summary).toBe("partial_pass");
   });
 
+  it("certificate probe failure: tls stays unknown, never an invalid certificate, even if a result was stated", () => {
+    const r = evaluateReport({
+      probe: { ...healthy, tls_valid: undefined, tls_expires_on: undefined, tls_lookup_error: "socket closed before handshake" },
+      checks: { tls: "fail" },
+    }, DAY, APEX);
+    expect(r.checks.tls).toBe("unknown");
+    expect(r.measurements.tls_expires_on).toBeUndefined();
+    expect(r.findings).toEqual([
+      { check: "tls", result: "unknown", kind: "tls_lookup_error", detail: "The certificate probe failed (socket closed before handshake). Not tested." },
+    ]);
+    // The stated failure was not used, and the answer says so.
+    expect(r.overrides).toEqual([{ check: "tls", stated: "fail", derived: "unknown" }]);
+    expect(r.coverage.untested).toEqual(["tls"]);
+    expect(r.summary).toBe("partial_pass");
+    expect(overallStatus(r.checks)).toBe("pass");
+  });
+
+  it("certificate probe failure does not hide a certificate that was actually read", () => {
+    const invalid = evaluateReport({ probe: { tls_valid: false, tls_lookup_error: "second probe timed out" } }, DAY, APEX);
+    expect(invalid.checks.tls).toBe("fail");
+    expect(invalid.findings.map((f) => f.kind)).toEqual(["measurement"]);
+    const read = evaluateReport({ probe: { tls_expires_on: "2027-03-01", tls_lookup_error: "second probe timed out" } }, DAY, APEX);
+    expect(read.checks.tls).toBe("pass");
+    expect(read.findings).toEqual([]);
+    // An untrusted collection keeps nothing, the probe error included.
+    const blocked = evaluateReport({ probe: { tls_lookup_error: "timeout" }, collection: { status: "untrusted", reason: "network blocked" } }, DAY, APEX);
+    expect(blocked.checks.tls).toBe("unknown");
+    expect(blocked.findings).toEqual([]);
+  });
+
   it("a registry date that was read is used and labelled with its source", () => {
     expect(evaluateReport({ probe: { domain_expires_on: "2027-11-30" } }, DAY, APEX).measurements.domain_expiry_source).toBe("registry");
     const r = evaluateReport({ probe: { domain_expires_on: "2027-11-30", domain_expiry_source: "other" } }, DAY, APEX);

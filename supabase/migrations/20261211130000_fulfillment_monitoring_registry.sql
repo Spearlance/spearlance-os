@@ -48,7 +48,7 @@
 --           its own findings (before: any non-empty list replaced all, and an
 --           empty list kept all).
 --   fulfillment_report_routine_run: the 4-argument form is DROPPED and replaced
---       by one function with 10 more optional arguments. Old calls still work.
+--       by one function with 11 more optional arguments. Old calls still work.
 --
 -- Applied to Dev only. Production needs a separate approval.
 -- Requires: every Fulfillment migration up to 20261211110000.
@@ -592,6 +592,7 @@ CREATE TABLE IF NOT EXISTS public.automation_routine_runs (
   collection_ok    boolean,
   items_processed  integer,
   items_failed     integer,
+  items_skipped    integer,
   cost             numeric(12,2),
   cost_unit        text,
   summary          text,
@@ -599,10 +600,13 @@ CREATE TABLE IF NOT EXISTS public.automation_routine_runs (
   reported_by      uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   reported_by_kind text,
   created_at       timestamptz NOT NULL DEFAULT now(),
+  updated_at       timestamptz,
+  revision         integer NOT NULL DEFAULT 1,
   CONSTRAINT automation_routine_runs_run_id CHECK (run_id IS NULL OR run_id ~ '^[A-Za-z0-9._:-]{8,200}$'),
   CONSTRAINT automation_routine_runs_status CHECK (status IN ('succeeded', 'partial', 'failed', 'skipped')),
   CONSTRAINT automation_routine_runs_values CHECK (
     (items_processed IS NULL OR items_processed >= 0) AND (items_failed IS NULL OR items_failed >= 0)
+    AND (items_skipped IS NULL OR items_skipped >= 0)
     AND (cost IS NULL OR cost >= 0)
     AND (cost_unit IS NULL OR cost_unit IN ('viktor_credits', 'usd', 'none', 'unknown'))
     AND (summary IS NULL OR length(summary) <= 1000)
@@ -614,12 +618,35 @@ CREATE UNIQUE INDEX IF NOT EXISTS automation_routine_runs_run_key
 CREATE INDEX IF NOT EXISTS idx_automation_routine_runs_recent
   ON public.automation_routine_runs (routine_id, finished_at DESC);
 COMMENT ON TABLE public.automation_routine_runs IS
-  'Execution history as each routine reported it. collection_ok is whether the routine itself worked; what it found about clients is recorded elsewhere.';
+  'Execution history as each routine reported it: one row per run. collection_ok is whether the routine itself worked; what it found about clients is recorded elsewhere.';
 COMMENT ON COLUMN public.automation_routine_runs.collection_ok IS
   'Did the routine collect and deliver what it was meant to? Separate from what it found: a run can succeed and find an outage, or fail and find nothing.';
+COMMENT ON COLUMN public.automation_routine_runs.items_skipped IS
+  'Items deliberately left out of scope by the run (for example sites that are not mapped to a client). Not failures.';
+COMMENT ON COLUMN public.automation_routine_runs.revision IS
+  '1 for a run reported once. Goes up each time the same run_id is reported again with a different outcome; updated_at says when. There is never a second row for one run_id.';
+-- One row per run. A row is changed only by fulfillment_report_routine_run,
+-- when the same run reports again; its identity never changes.
+CREATE OR REPLACE FUNCTION public.ff_routine_run_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = 'public'
+AS $$
+BEGIN
+  IF COALESCE(current_setting('ff.run_update', true), '') <> 'on' THEN
+    RAISE EXCEPTION 'automation_routine_runs is changed only by a new report of the same run.';
+  END IF;
+  IF NEW.id <> OLD.id OR NEW.routine_id <> OLD.routine_id OR NEW.run_id IS DISTINCT FROM OLD.run_id
+     OR NEW.created_at <> OLD.created_at OR OLD.run_id IS NULL THEN
+    RAISE EXCEPTION 'The identity of a reported run cannot be changed.';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.ff_routine_run_guard() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS automation_routine_runs_append_only ON public.automation_routine_runs;
-CREATE TRIGGER automation_routine_runs_append_only BEFORE UPDATE ON public.automation_routine_runs
-  FOR EACH ROW EXECUTE FUNCTION public.ff_append_only();
+DROP TRIGGER IF EXISTS automation_routine_runs_guard ON public.automation_routine_runs;
+CREATE TRIGGER automation_routine_runs_guard BEFORE UPDATE ON public.automation_routine_runs
+  FOR EACH ROW EXECUTE FUNCTION public.ff_routine_run_guard();
 
 -- The existing collector, as Viktor's inventory of 2026-12-10 documents it.
 -- Its state is not changed, and it is NOT marked verified_active: nobody has
@@ -1147,7 +1174,9 @@ BEGIN
     PERFORM public.ff_fail('INVALID_INPUT', 'The findings or the raw report are too large.');
   END IF;
   IF v_obs > now() + interval '10 minutes' OR v_obs::date > _check_date + 1 OR v_obs::date < _check_date - 1 THEN
-    PERFORM public.ff_fail('INVALID_INPUT', 'observed_at must be on or next to the check date, and not in the future.');
+    PERFORM public.ff_fail('INVALID_INPUT', CASE WHEN _observed_at IS NULL
+      THEN 'This check date is not today. Send observed_at: the time the measurements were taken (without it, the time of this call is used, which is too far from the check date).'
+      ELSE 'observed_at must be on or next to the check date, and not in the future.' END);
   END IF;
 
   -- Identity: never guessed, never created here.
@@ -1333,7 +1362,11 @@ BEGIN
 END $$;
 
 -- The reports received for one site on one day, oldest first.
-CREATE OR REPLACE FUNCTION public.fulfillment_health_reports(_client_id uuid, _site_url text, _check_date date)
+-- The reports received for one site on one day, newest first. _submission_id
+-- narrows the answer to one submission, so a reporter can read back exactly
+-- what it sent however many reports the day has.
+CREATE OR REPLACE FUNCTION public.fulfillment_health_reports(
+  _client_id uuid, _site_url text, _check_date date, _limit integer DEFAULT 50, _submission_id text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -1343,15 +1376,21 @@ AS $$
 DECLARE
   s public.monitored_sites;
   v_site text := public.normalize_page_url(_site_url);
+  v_limit integer := LEAST(GREATEST(COALESCE(_limit, 50), 1), 100);
+  v_total integer;
 BEGIN
   PERFORM public.ff_require_module(_client_id, 'website');
   s := public.ff_resolve_monitored_site(_client_id, v_site);
   v_site := COALESCE(s.site_url, v_site);
-  RETURN jsonb_build_object('site_url', v_site, 'check_date', _check_date, 'reports', (
-    SELECT COALESCE(jsonb_agg(to_jsonb(x) - 'reported' - 'content_hash' - 'reported_by' ORDER BY x.received_at, x.id), '[]'::jsonb)
+  SELECT count(*) INTO v_total FROM public.website_health_reports r
+   WHERE r.client_id = _client_id AND r.site_url = v_site AND r.check_date = _check_date
+     AND (_submission_id IS NULL OR r.submission_id = _submission_id);
+  RETURN jsonb_build_object('site_url', v_site, 'check_date', _check_date, 'total', v_total, 'reports', (
+    SELECT COALESCE(jsonb_agg(to_jsonb(x) - 'reported' - 'content_hash' - 'reported_by' ORDER BY x.received_at DESC, x.observed_at DESC, x.id), '[]'::jsonb)
       FROM (SELECT * FROM public.website_health_reports r
              WHERE r.client_id = _client_id AND r.site_url = v_site AND r.check_date = _check_date
-             ORDER BY r.received_at, r.id LIMIT 100) x));
+               AND (_submission_id IS NULL OR r.submission_id = _submission_id)
+             ORDER BY r.received_at DESC, r.observed_at DESC, r.id LIMIT v_limit) x));
 END $$;
 
 -- ---------------------------------------------------------------------------
@@ -1699,20 +1738,33 @@ BEGIN
     'note', 'This is a registry entry. Nothing was started, scheduled, paused or approved by saving it.');
 END $$;
 
--- Lets a registered routine say how a run went. Appends one row to the run
--- history (the same _run_id again changes nothing) and updates the "last run"
--- fields. It cannot change a routine's status, schedule or approval, and a
--- run report never makes an entry verified.
+-- Lets a registered routine say how a run went. One row per run in the run
+-- history, and the "last run" fields of the entry. It cannot change a
+-- routine's status, schedule or approval, and a run report never makes an
+-- entry verified.
 --   _succeeded is kept from Phase 4. _status adds partial and skipped; when
 --   both are given they must agree (succeeded = true only with 'succeeded').
 --   _collection_ok says whether the routine itself worked, separately from
 --   what it found.
+--   _items_skipped counts items deliberately out of scope (for example sites
+--   not mapped to a client), so they need not be called failures.
+-- The same _run_id again:
+--   * nothing different from what is stored: no-op, "duplicate": true;
+--   * something different: the SAME row is updated ("updated": true) when the
+--     status is the same or better (failed/skipped < partial < succeeded), or
+--     when the report carries a later finished_at. A report that makes the
+--     run worse without a later finished_at is refused (CONFLICT).
+--   A value that is left out keeps what is stored. There is never a second
+--   row for one run id.
+-- Legacy routine_run_status (ok / failed / unknown) follows the newest run:
+--   succeeded -> ok; partial -> ok when collection_ok is true, otherwise
+--   unknown; failed -> failed; skipped -> unchanged.
 DROP FUNCTION IF EXISTS public.fulfillment_report_routine_run(text, boolean, text, uuid);
 CREATE OR REPLACE FUNCTION public.fulfillment_report_routine_run(
   _routine_key text, _succeeded boolean DEFAULT NULL, _note text DEFAULT NULL, _client_id uuid DEFAULT NULL,
   _run_id text DEFAULT NULL, _status text DEFAULT NULL, _started_at timestamptz DEFAULT NULL, _finished_at timestamptz DEFAULT NULL,
   _collection_ok boolean DEFAULT NULL, _items_processed integer DEFAULT NULL, _items_failed integer DEFAULT NULL,
-  _cost numeric DEFAULT NULL, _cost_unit text DEFAULT NULL, _evidence_url text DEFAULT NULL)
+  _cost numeric DEFAULT NULL, _cost_unit text DEFAULT NULL, _evidence_url text DEFAULT NULL, _items_skipped integer DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -1721,8 +1773,13 @@ AS $$
 DECLARE
   r public.automation_routines;
   x public.automation_routine_runs;
+  o public.automation_routine_runs;
   v_status text;
   v_end timestamptz := COALESCE(_finished_at, now());
+  v_note text := NULLIF(left(btrim(_note), 1000), '');
+  v_url text := NULLIF(btrim(_evidence_url), '');
+  v_updated boolean := false;
+  v_latest boolean;
 BEGIN
   IF public.fulfillment_caller_kind() IS NULL THEN
     PERFORM public.ff_fail('FORBIDDEN', 'You do not have access to the routine register.');
@@ -1743,10 +1800,6 @@ BEGIN
   IF _run_id IS NOT NULL AND _run_id !~ '^[A-Za-z0-9._:-]{8,200}$' THEN
     PERFORM public.ff_fail('INVALID_INPUT', 'The run id must be 8 to 200 letters, digits, dots, colons, dashes or underscores.');
   END IF;
-  IF v_end > now() + interval '10 minutes' OR v_end < now() - interval '35 days'
-     OR (_started_at IS NOT NULL AND _started_at > v_end) THEN
-    PERFORM public.ff_fail('INVALID_INPUT', 'The run times are not valid (finished within the last 35 days, started before finished).');
-  END IF;
 
   SELECT * INTO r FROM public.automation_routines
    WHERE routine_key = _routine_key AND client_id IS NOT DISTINCT FROM _client_id FOR UPDATE;
@@ -1758,18 +1811,65 @@ BEGIN
   END IF;
 
   IF _run_id IS NOT NULL THEN
-    SELECT * INTO x FROM public.automation_routine_runs WHERE routine_id = r.id AND run_id = _run_id;
-    IF x.id IS NOT NULL THEN
-      RETURN jsonb_build_object('routine', to_jsonb(r), 'run', to_jsonb(x), 'duplicate', true);
+    SELECT * INTO o FROM public.automation_routine_runs WHERE routine_id = r.id AND run_id = _run_id FOR UPDATE;
+  END IF;
+  -- A value left out of a repeated report keeps what is stored.
+  IF o.id IS NOT NULL THEN
+    v_end := COALESCE(_finished_at, o.finished_at);
+  END IF;
+  IF v_end > now() + interval '10 minutes' OR v_end < now() - interval '35 days'
+     OR (COALESCE(_started_at, o.started_at) IS NOT NULL AND COALESCE(_started_at, o.started_at) > v_end) THEN
+    PERFORM public.ff_fail('INVALID_INPUT', 'The run times are not valid (finished within the last 35 days, started before finished).');
+  END IF;
+
+  IF o.id IS NOT NULL THEN
+    IF o.status = v_status AND v_end = o.finished_at
+       AND COALESCE(_started_at, o.started_at) IS NOT DISTINCT FROM o.started_at
+       AND COALESCE(_collection_ok, o.collection_ok) IS NOT DISTINCT FROM o.collection_ok
+       AND COALESCE(_items_processed, o.items_processed) IS NOT DISTINCT FROM o.items_processed
+       AND COALESCE(_items_failed, o.items_failed) IS NOT DISTINCT FROM o.items_failed
+       AND COALESCE(_items_skipped, o.items_skipped) IS NOT DISTINCT FROM o.items_skipped
+       AND COALESCE(_cost, o.cost) IS NOT DISTINCT FROM o.cost
+       AND COALESCE(_cost_unit, o.cost_unit) IS NOT DISTINCT FROM o.cost_unit
+       AND COALESCE(v_note, o.summary) IS NOT DISTINCT FROM o.summary
+       AND COALESCE(v_url, o.evidence_url) IS NOT DISTINCT FROM o.evidence_url THEN
+      RETURN jsonb_build_object('routine', to_jsonb(r), 'run', to_jsonb(o), 'duplicate', true, 'updated', false);
+    END IF;
+    IF (CASE v_status WHEN 'succeeded' THEN 2 WHEN 'partial' THEN 1 ELSE 0 END)
+       < (CASE o.status WHEN 'succeeded' THEN 2 WHEN 'partial' THEN 1 ELSE 0 END)
+       AND v_end <= o.finished_at THEN
+      PERFORM public.ff_fail('CONFLICT', 'This run is already recorded as ' || o.status || '. A report that makes it worse must carry a later finished_at, or be a new run with its own run id.');
     END IF;
   END IF;
 
   BEGIN
-    INSERT INTO public.automation_routine_runs (routine_id, run_id, started_at, finished_at, status, collection_ok,
-      items_processed, items_failed, cost, cost_unit, summary, evidence_url, reported_by, reported_by_kind)
-    VALUES (r.id, _run_id, _started_at, v_end, v_status, _collection_ok, _items_processed, _items_failed,
-      _cost, _cost_unit, NULLIF(left(btrim(_note), 1000), ''), NULLIF(btrim(_evidence_url), ''), auth.uid(), public.fulfillment_caller_kind())
-    RETURNING * INTO x;
+    IF o.id IS NULL THEN
+      INSERT INTO public.automation_routine_runs (routine_id, run_id, started_at, finished_at, status, collection_ok,
+        items_processed, items_failed, items_skipped, cost, cost_unit, summary, evidence_url, reported_by, reported_by_kind)
+      VALUES (r.id, _run_id, _started_at, v_end, v_status, _collection_ok, _items_processed, _items_failed, _items_skipped,
+        _cost, _cost_unit, v_note, v_url, auth.uid(), public.fulfillment_caller_kind())
+      RETURNING * INTO x;
+    ELSE
+      PERFORM set_config('ff.run_update', 'on', true);
+      UPDATE public.automation_routine_runs u SET
+        status          = v_status,
+        started_at      = COALESCE(_started_at, u.started_at),
+        finished_at     = v_end,
+        collection_ok   = COALESCE(_collection_ok, u.collection_ok),
+        items_processed = COALESCE(_items_processed, u.items_processed),
+        items_failed    = COALESCE(_items_failed, u.items_failed),
+        items_skipped   = COALESCE(_items_skipped, u.items_skipped),
+        cost            = COALESCE(_cost, u.cost),
+        cost_unit       = COALESCE(_cost_unit, u.cost_unit),
+        summary         = COALESCE(v_note, u.summary),
+        evidence_url    = COALESCE(v_url, u.evidence_url),
+        updated_at      = now(),
+        revision        = u.revision + 1
+      WHERE u.id = o.id
+      RETURNING u.* INTO x;
+      PERFORM set_config('ff.run_update', 'off', true);
+      v_updated := true;
+    END IF;
   EXCEPTION
     WHEN check_violation OR not_null_violation THEN
       PERFORM public.ff_fail('INVALID_INPUT', 'The run report is not valid (counts, cost, cost unit and evidence address are checked).');
@@ -1777,18 +1877,28 @@ BEGIN
 
   -- "Last run" follows the newest run by finish time; a late report of an
   -- older run is kept in the history without moving it backwards. A skipped
-  -- run does not change the health shown for the routine.
+  -- run does not change the health shown for the routine. When the run that
+  -- is the last one is reported again, the fields follow it.
+  v_latest := r.routine_last_run_at IS NULL OR x.finished_at >= r.routine_last_run_at
+              OR (v_updated AND o.finished_at = r.routine_last_run_at);
   UPDATE public.automation_routines SET
-    routine_run_status          = CASE WHEN routine_last_run_at IS NOT NULL AND v_end < routine_last_run_at THEN routine_run_status
-                                       WHEN v_status = 'succeeded' THEN 'ok' WHEN v_status = 'skipped' THEN routine_run_status ELSE 'failed' END,
-    last_run_status             = CASE WHEN routine_last_run_at IS NOT NULL AND v_end < routine_last_run_at THEN last_run_status ELSE v_status END,
-    last_run_note               = CASE WHEN routine_last_run_at IS NOT NULL AND v_end < routine_last_run_at THEN last_run_note ELSE left(_note, 500) END,
-    routine_last_run_at         = GREATEST(COALESCE(routine_last_run_at, v_end), v_end),
-    routine_last_successful_run = CASE WHEN v_status = 'succeeded' THEN GREATEST(COALESCE(routine_last_successful_run, v_end), v_end)
-                                       ELSE routine_last_successful_run END
+    routine_run_status          = CASE WHEN NOT v_latest THEN routine_run_status
+                                       WHEN x.status = 'succeeded' THEN 'ok'
+                                       WHEN x.status = 'partial' THEN CASE WHEN x.collection_ok IS TRUE THEN 'ok' ELSE 'unknown' END
+                                       WHEN x.status = 'failed' THEN 'failed'
+                                       ELSE routine_run_status END,
+    last_run_status             = CASE WHEN v_latest THEN x.status ELSE last_run_status END,
+    last_run_note               = CASE WHEN v_latest THEN left(x.summary, 500) ELSE last_run_note END,
+    routine_last_run_at         = CASE WHEN v_latest THEN x.finished_at ELSE routine_last_run_at END,
+    routine_last_successful_run = CASE
+      WHEN x.status = 'succeeded' THEN GREATEST(COALESCE(routine_last_successful_run, x.finished_at), x.finished_at)
+      -- This run used to be the last successful one and no longer is.
+      WHEN v_updated AND o.status = 'succeeded' AND routine_last_successful_run = o.finished_at THEN
+        (SELECT max(u.finished_at) FROM public.automation_routine_runs u WHERE u.routine_id = r.id AND u.status = 'succeeded')
+      ELSE routine_last_successful_run END
   WHERE id = r.id
   RETURNING * INTO r;
-  RETURN jsonb_build_object('routine', to_jsonb(r), 'run', to_jsonb(x), 'duplicate', false);
+  RETURN jsonb_build_object('routine', to_jsonb(r), 'run', to_jsonb(x), 'duplicate', false, 'updated', v_updated);
 END $$;
 
 -- The registry entry and its reported runs, newest first.
@@ -1823,7 +1933,8 @@ BEGIN
      ORDER BY u.finished_at DESC, u.id LIMIT v_limit) q;
   SELECT jsonb_build_object('runs_30_days', count(*),
            'succeeded_30_days', count(*) FILTER (WHERE u.status = 'succeeded'),
-           'failed_30_days', count(*) FILTER (WHERE u.status IN ('failed', 'partial')),
+           'failed_30_days', count(*) FILTER (WHERE u.status = 'failed'),
+           'partial_30_days', count(*) FILTER (WHERE u.status = 'partial'),
            'cost_30_days', sum(u.cost), 'cost_unit', min(u.cost_unit))
     INTO v_totals
     FROM public.automation_routine_runs u
@@ -1838,19 +1949,19 @@ END $$;
 REVOKE ALL ON FUNCTION public.fulfillment_save_monitored_site(uuid, text, uuid, text, text, text[], text, text, text, text, text, timestamptz) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.fulfillment_find_monitored_site(text, text, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.fulfillment_record_health_check(uuid, text, date, text, jsonb, jsonb, jsonb, text, jsonb, text, text, boolean, timestamptz, jsonb) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.fulfillment_health_reports(uuid, text, date) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.fulfillment_health_reports(uuid, text, date, integer, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.fulfillment_record_site_check(uuid, text, text, date, text, text, text, jsonb, integer, integer, text, text, text, timestamptz) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.fulfillment_latest_site_checks(uuid, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.fulfillment_save_routine(text, uuid, text, text, text, text, boolean, text, text, text, text, text, text, text, uuid[], text[], text[], text, text, numeric, text, text, text[], boolean, text, boolean, text, text, timestamptz) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.fulfillment_report_routine_run(text, boolean, text, uuid, text, text, timestamptz, timestamptz, boolean, integer, integer, numeric, text, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.fulfillment_report_routine_run(text, boolean, text, uuid, text, text, timestamptz, timestamptz, boolean, integer, integer, numeric, text, text, integer) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.fulfillment_routine_history(text, uuid, integer, timestamptz) FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.fulfillment_save_monitored_site(uuid, text, uuid, text, text, text[], text, text, text, text, text, timestamptz) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fulfillment_find_monitored_site(text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fulfillment_record_health_check(uuid, text, date, text, jsonb, jsonb, jsonb, text, jsonb, text, text, boolean, timestamptz, jsonb) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.fulfillment_health_reports(uuid, text, date) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.fulfillment_health_reports(uuid, text, date, integer, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fulfillment_record_site_check(uuid, text, text, date, text, text, text, jsonb, integer, integer, text, text, text, timestamptz) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fulfillment_latest_site_checks(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fulfillment_save_routine(text, uuid, text, text, text, text, boolean, text, text, text, text, text, text, text, uuid[], text[], text[], text, text, numeric, text, text, text[], boolean, text, boolean, text, text, timestamptz) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.fulfillment_report_routine_run(text, boolean, text, uuid, text, text, timestamptz, timestamptz, boolean, integer, integer, numeric, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.fulfillment_report_routine_run(text, boolean, text, uuid, text, text, timestamptz, timestamptz, boolean, integer, integer, numeric, text, text, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fulfillment_routine_history(text, uuid, integer, timestamptz) TO authenticated;

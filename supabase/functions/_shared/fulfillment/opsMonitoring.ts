@@ -90,7 +90,14 @@ const schemas = {
     verification_status: z.enum(VERIFICATION).optional(),
     expected_updated_at: expected.optional(),
   }).strict().refine((i) => i.site_url !== undefined || i.site_id !== undefined, "Give site_url (to add or find a site) or site_id (to edit one)."),
-  get_health_reports: z.object({ client_id: uuid, site_url: httpUrl, check_date: isoDate }).strict(),
+  get_health_reports: z.object({
+    client_id: uuid,
+    site_url: httpUrl,
+    check_date: isoDate,
+    // Only the report sent under this submission id.
+    submission_id: key.optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+  }).strict(),
   list_check_types: z.object({}).strict(),
   record_site_check: z.object({
     client_id: uuid,
@@ -230,7 +237,7 @@ const tools: OpsTool[] = [
   },
   {
     name: "get_health_reports",
-    description: "Every health report received for one website on one day, oldest first, including reports that were not applied (an untrusted collection, or a late delivery of an older report) and an earlier failure on a day that later recovered. Use it to read back what you submitted. Read-only. Needs an active Website module.",
+    description: "The health reports received for one website on one day, newest first, including reports that were not applied (an untrusted collection, or a late delivery of an older report) and an earlier failure on a day that later recovered. Give submission_id to read back exactly the report you sent. Read-only. Needs an active Website module.",
     annotations: READ_TOOL,
     inputSchema: {
       type: "object",
@@ -238,6 +245,8 @@ const tools: OpsTool[] = [
         client_id: clientIdProp,
         site_url: { type: "string", description: "Site root, for example https://www.example.com/." },
         check_date: { type: "string", format: "date" },
+        submission_id: { type: "string", minLength: 8, maxLength: 200, description: "Only the report sent under this submission id." },
+        limit: { type: "integer", minimum: 1, maximum: 100, description: "Default 50. total in the answer says how many there are." },
       },
       required: ["client_id", "site_url", "check_date"],
       additionalProperties: false,
@@ -317,7 +326,7 @@ const tools: OpsTool[] = [
   },
   {
     name: "get_routine_history",
-    description: "One registry entry with its reported runs, newest first: status, whether the routine itself worked (collection_ok), items processed and failed, cost and the evidence address, plus 30-day totals, the last run and the last successful run. Read-only.",
+    description: "One registry entry with its reported runs, newest first: status, whether the routine itself worked (collection_ok), items processed, failed and skipped (deliberately out of scope), cost and the evidence address, plus 30-day totals, the last run and the last successful run. Read-only.",
     annotations: READ_TOOL,
     inputSchema: {
       type: "object",
@@ -405,6 +414,8 @@ export const monitoringOps: OpsFactory = (h: OpsHelpers) => {
         _client_id: i.client_id,
         _site_url: siteRoot(h, i.site_url),
         _check_date: i.check_date,
+        _limit: i.limit ?? 50,
+        _submission_id: i.submission_id ?? null,
       });
     },
 

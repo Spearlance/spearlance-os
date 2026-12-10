@@ -194,7 +194,9 @@ function Run({ run }: { run: RoutineRun }) {
       </div>
       <p className="text-xs text-muted-foreground">
         The routine itself: {collectionOkLabel(run.collectionOk).toLowerCase()}. Items processed:{" "}
-        {run.itemsProcessed ?? "not reported"}. Items failed: {run.itemsFailed ?? "not reported"}. Cost: {cost ?? "not reported"}.
+        {run.itemsProcessed ?? "not reported"}. Items failed: {run.itemsFailed ?? "not reported"}.
+        {run.itemsSkipped !== null ? ` Items out of scope (not failures): ${run.itemsSkipped}.` : ""} Cost: {cost ?? "not reported"}.
+        {run.revision !== null && run.revision > 1 ? " The run reported more than once; this is its latest report." : ""}
       </p>
       {run.summary && <p className="break-words">{run.summary}</p>}
       {run.evidenceUrl && (

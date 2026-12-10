@@ -23,11 +23,11 @@
 
 -- 1. Functions added or replaced.
 DROP FUNCTION IF EXISTS public.fulfillment_routine_history(text, uuid, integer, timestamptz);
-DROP FUNCTION IF EXISTS public.fulfillment_report_routine_run(text, boolean, text, uuid, text, text, timestamptz, timestamptz, boolean, integer, integer, numeric, text, text);
+DROP FUNCTION IF EXISTS public.fulfillment_report_routine_run(text, boolean, text, uuid, text, text, timestamptz, timestamptz, boolean, integer, integer, numeric, text, text, integer);
 DROP FUNCTION IF EXISTS public.fulfillment_save_routine(text, uuid, text, text, text, text, boolean, text, text, text, text, text, text, text, uuid[], text[], text[], text, text, numeric, text, text, text[], boolean, text, boolean, text, text, timestamptz);
 DROP FUNCTION IF EXISTS public.fulfillment_latest_site_checks(uuid, text);
 DROP FUNCTION IF EXISTS public.fulfillment_record_site_check(uuid, text, text, date, text, text, text, jsonb, integer, integer, text, text, text, timestamptz);
-DROP FUNCTION IF EXISTS public.fulfillment_health_reports(uuid, text, date);
+DROP FUNCTION IF EXISTS public.fulfillment_health_reports(uuid, text, date, integer, text);
 DROP FUNCTION IF EXISTS public.fulfillment_record_health_check(uuid, text, date, text, jsonb, jsonb, jsonb, text, jsonb, text, text, boolean, timestamptz, jsonb);
 DROP FUNCTION IF EXISTS public.ff_health_response(public.website_health_checks);
 DROP FUNCTION IF EXISTS public.fulfillment_find_monitored_site(text, text, text);
@@ -96,6 +96,7 @@ DROP TABLE IF EXISTS public.website_check_types;
 -- 4. Health log: history and the added columns.
 DROP TABLE IF EXISTS public.website_health_reports;
 DROP FUNCTION IF EXISTS public.ff_append_only();
+DROP FUNCTION IF EXISTS public.ff_routine_run_guard();
 ALTER TABLE public.website_health_checks
   DROP CONSTRAINT IF EXISTS website_health_checks_site_fk,
   DROP CONSTRAINT IF EXISTS website_health_checks_collection,
