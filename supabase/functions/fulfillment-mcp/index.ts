@@ -10,7 +10,7 @@
 import { FulfillmentError, TOOLS, environmentRef, resolveCaller, runOperation, type Caller } from "../_shared/fulfillment/core.ts";
 
 const SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
-const SERVER_INFO = { name: "spearlance-fulfillment", version: "0.3.0" };
+const SERVER_INFO = { name: "spearlance-fulfillment", version: "0.4.0" };
 
 interface RpcRequest {
   jsonrpc?: string;
@@ -42,7 +42,10 @@ async function handle(caller: Caller, msg: RpcRequest): Promise<unknown | null> 
           "Coverage 'unknown' means not evaluated and is not a gap. " +
           "Work flow: create_client_task, record_execution, submit_for_qa; a different account records the QA result. " +
           "Retries are safe when you reuse the same dedupe_key or idempotency_key. " +
-          "Before any publish, spend, DNS change or public reply: request_approval, wait for a person, then check_approval with the exact payload.",
+          "Before any publish, spend, DNS change or public reply: request_approval, wait for a person, then check_approval with the exact payload." +
+          " Module records: every upsert_ tool writes one record of one fixed type; nothing you write is 'verified' until a person confirms it, and an opportunity is a proposal, not a fact. " +
+          "In the health log 'unknown' means not tested. Use record_health_check to report measurements; it never runs a check. " +
+          "list_routines is a register only: being listed does not start or approve a routine.",
       });
     }
     case "ping":

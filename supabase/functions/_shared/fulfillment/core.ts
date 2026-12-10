@@ -1,4 +1,5 @@
-// Fulfillment service layer (Phase 2 reads, Phase 3 work coordination).
+// Fulfillment service layer (Phase 2 reads, Phase 3 work coordination,
+// Phase 4 module reads and narrow typed writes).
 //
 // One place for every rule an agent or the HTTP API must obey:
 //   * The caller is whoever the bearer token says. A client_id in the request
@@ -14,6 +15,7 @@
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.75.0";
 import { z } from "https://esm.sh/zod@3.23.8";
+import { evaluateHealth, HEALTH_CHECKS, type CheckResult, type HealthCheckName } from "./healthEvaluator.ts";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -180,6 +182,28 @@ const MODULES = ["website", "seo", "aeo", "authority", "ai_visibility", "local_s
 const WORK_STATES = ["open", "in_qa", "qa_failed", "awaiting_approval", "complete", "cancelled"] as const;
 const SYNC_STATES = ["pending", "confirmed", "dead"] as const;
 const SCOPES = ["publish", "spend", "dns", "public_reply"] as const;
+const SOURCE_TYPES = ["none", "buyer_question", "website_page", "service", "keyword", "technical_seo_issue", "authority_opportunity", "website_health_check"] as const;
+const VERIFICATION = ["verified", "self_reported", "provider_reported", "inferred", "needs_review", "not_found", "stale"] as const;
+const SEO_SECTIONS = ["summary", "keywords", "rankings", "competitors", "keyword_gaps", "technical_issues", "reports"] as const;
+const ENGINES = ["google", "bing", "youtube", "other"] as const;
+const DEVICES = ["desktop", "mobile", "not_applicable"] as const;
+const INTENTS = ["informational", "navigational", "commercial", "transactional", "local", "unknown"] as const;
+const KEYWORD_STATUS = ["tracked", "candidate", "paused", "retired"] as const;
+const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
+const ISSUE_STATES = ["open", "in_progress", "resolved", "ignored", "regressed"] as const;
+const AUTHORITY_TYPES = ["entities", "profiles", "memberships", "credentials", "citations", "maps_listings", "media_features", "projects", "reviews", "backlinks", "baselines", "opportunities"] as const;
+const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other"] as const;
+const OPPORTUNITY_TYPES = ["backlink", "citation", "media_feature", "membership", "credential", "review", "profile", "other"] as const;
+const OPPORTUNITY_STAGES = ["proposed", "approved", "in_progress", "won", "lost", "dismissed"] as const;
+const CHECK_RESULTS = ["pass", "warn", "fail", "unknown"] as const;
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.");
+const httpUrl = z.string().trim().max(2000).regex(/^https?:\/\/[^\s]+$/i, "Use a full http or https URL.");
+const slug = z.string().regex(/^[a-z0-9][a-z0-9_-]{2,79}$/, "Use lower-case letters, digits, dash or underscore (3 to 80 characters).");
+const provenance = {
+  data_source: z.string().trim().min(1).max(120).optional(),
+  source_url: httpUrl.optional(),
+  verification_status: z.enum(VERIFICATION).optional(),
+};
 const key = z.string().trim().min(8).max(200).regex(/^[A-Za-z0-9._:\-]+$/, "Use letters, digits, dot, colon, dash or underscore.");
 const text = (max: number) => z.string().trim().min(1).max(max);
 // Free-form JSON is size-limited so a receipt cannot be used to store bulk data.
@@ -203,7 +227,7 @@ const schemas = {
     acceptance_criteria: text(4000),
     dedupe_key: key,
     description: z.string().trim().max(8000).optional(),
-    source_type: z.enum(["none", "buyer_question", "website_page", "service"]).default("none"),
+    source_type: z.enum(SOURCE_TYPES).default("none"),
     source_id: uuid.optional(),
     risk_level: z.enum(["standard", "high"]).default("standard"),
     action_scope: z.enum(SCOPES).optional(),
@@ -245,6 +269,120 @@ const schemas = {
     reason: z.string().trim().max(2000).optional(),
   }).strict(),
   get_run_status: z.object({ task_id: uuid }).strict(),
+  get_seo_workbook: z.object({
+    client_id: uuid,
+    section: z.enum(SEO_SECTIONS).default("summary"),
+    status: z.string().trim().min(1).max(40).optional(),
+    search,
+    limit,
+    cursor,
+  }).strict(),
+  upsert_keyword: z.object({
+    client_id: uuid,
+    keyword: text(300),
+    search_engine: z.enum(ENGINES).default("google"),
+    device: z.enum(DEVICES).default("desktop"),
+    locale: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/, "Use a locale such as en-US.").default("en-US"),
+    target_market: z.string().trim().max(120).default(""),
+    keyword_intent: z.enum(INTENTS).optional(),
+    status: z.enum(KEYWORD_STATUS).optional(),
+    target_page_ids: z.array(uuid).max(20).optional(),
+    ...provenance,
+  }).strict(),
+  upsert_technical_issue: z.object({
+    client_id: uuid,
+    issue_type: z.string().regex(/^[a-z0-9_]{3,80}$/, "Use lower-case letters, digits and underscore (3 to 80 characters)."),
+    affected_url: httpUrl.optional(),
+    seo_severity: z.enum(SEVERITIES).optional(),
+    issue_state: z.enum(ISSUE_STATES).optional(),
+    http_status: z.number().int().min(100).max(599).optional(),
+    h1: z.string().trim().max(500).optional(),
+    on_page_score: z.number().min(0).max(100).optional(),
+    notes: z.string().trim().max(4000).optional(),
+    ...provenance,
+  }).strict(),
+  get_authority_map: z.object({ client_id: uuid }).strict(),
+  list_authority_records: z.object({
+    client_id: uuid,
+    record_type: z.enum(AUTHORITY_TYPES),
+    search,
+    limit,
+    cursor,
+  }).strict(),
+  upsert_authority_entity: z.object({
+    client_id: uuid,
+    entity_type: z.enum(["business", "expert"]),
+    name: text(200),
+    role_title: z.string().trim().max(200).optional(),
+    description: z.string().trim().max(4000).optional(),
+    is_primary: z.boolean().optional(),
+    status: z.enum(["active", "former", "retired"]).optional(),
+    ...provenance,
+  }).strict(),
+  upsert_authority_profile: z.object({
+    client_id: uuid,
+    entity_id: uuid,
+    platform_name: text(120),
+    profile_url: httpUrl,
+    profile_type: z.enum(PROFILE_TYPES).optional(),
+    sameas_eligibility: z.enum(["eligible", "not_eligible", "unknown"]).optional(),
+    ...provenance,
+  }).strict(),
+  upsert_authority_opportunity: z.object({
+    client_id: uuid,
+    record_key: key,
+    opportunity_type: z.enum(OPPORTUNITY_TYPES),
+    title: text(300),
+    organization: z.string().trim().max(200).optional(),
+    opportunity_target: httpUrl.optional(),
+    opportunity_rationale: z.string().trim().max(4000).optional(),
+    opportunity_stage: z.enum(OPPORTUNITY_STAGES).optional(),
+    opportunity_deadline: isoDate.optional(),
+    entity_id: uuid.optional(),
+    service_ids: z.array(uuid).max(20).optional(),
+    data_source: provenance.data_source,
+    source_url: provenance.source_url,
+  }).strict(),
+  get_website_overview: z.object({ client_id: uuid }).strict(),
+  get_website_health: z.object({
+    client_id: uuid,
+    site_url: httpUrl.optional(),
+    from: isoDate.optional(),
+    to: isoDate.optional(),
+    overall_status: z.enum(CHECK_RESULTS).optional(),
+    limit,
+    cursor,
+  }).strict(),
+  record_health_check: z.object({
+    client_id: uuid,
+    site_url: httpUrl,
+    check_date: isoDate,
+    collector: slug,
+    probe: z.object({
+      error: z.enum(["timeout", "dns", "connection", "tls"]).optional(),
+      http_status: z.number().int().min(100).max(599).optional(),
+      response_time_ms: z.number().min(0).max(600_000).optional(),
+      tls_valid: z.boolean().optional(),
+      tls_expires_on: isoDate.optional(),
+      domain_expires_on: isoDate.optional(),
+      redirects_to_https: z.boolean().optional(),
+      robots_txt_status: z.number().int().min(100).max(599).optional(),
+      robots_blocks_all: z.boolean().optional(),
+      sitemap_status: z.number().int().min(100).max(599).optional(),
+      sitemap_url_count: z.number().int().min(0).max(10_000_000).optional(),
+      homepage_marker_found: z.boolean().optional(),
+      homepage_noindex: z.boolean().optional(),
+    }).strict().default({}),
+    checks: z.object(Object.fromEntries(HEALTH_CHECKS.map((c) => [c, z.enum(CHECK_RESULTS).optional()])) as Record<HealthCheckName, z.ZodOptional<z.ZodEnum<["pass", "warn", "fail", "unknown"]>>>).strict().default({}),
+    notes: smallJson(z.array(z.object({ check: z.enum(HEALTH_CHECKS), detail: text(300) }).strict()).max(20), 6_000).default([]),
+  }).strict(),
+  list_routines: z.object({ client_id: uuid.optional() }).strict(),
+  report_routine_run: z.object({
+    routine_key: slug,
+    succeeded: z.boolean(),
+    note: z.string().trim().max(500).optional(),
+    client_id: uuid.optional(),
+  }).strict(),
   list_clients: z.object({}).strict(),
   get_client_context: z.object({ client_id: uuid }).strict(),
   list_website_pages: z.object({
@@ -652,6 +790,345 @@ async function getRunStatus(caller: Caller, input: z.infer<typeof schemas.get_ru
   };
 }
 
+
+// ---------------------------------------------------------------------------
+// Phase 4: SEO Workbook, Business Authority Map, Website Management
+// ---------------------------------------------------------------------------
+async function requireModule(caller: Caller, clientId: string, moduleKey: string): Promise<void> {
+  await assertClientAccess(caller, clientId);
+  await assertAnyModule(caller, clientId, [moduleKey]);
+}
+
+type Row = Record<string, unknown>;
+type Query = { data: Row[] | null; error: unknown };
+
+function paged(rows: Row[] | null, offset: number, size: number) {
+  const all = rows ?? [];
+  return { rows: all.slice(0, size), next_cursor: all.length > size ? String(offset + size) : null };
+}
+
+const KEYWORD_COLUMNS =
+  "id, keyword, search_engine, device, locale, target_market, keyword_intent, status, target_url_raw, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at";
+const ISSUE_COLUMNS =
+  "id, issue_type, affected_url, h1, http_status, on_page_score, seo_severity, issue_state, snapshot_date, resolved_on, notes, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at";
+
+async function getSeoWorkbook(caller: Caller, input: z.infer<typeof schemas.get_seo_workbook>) {
+  const clientId = input.client_id;
+  await requireModule(caller, clientId, "seo");
+  const offset = decodeCursor(input.cursor);
+  const end = offset + input.limit;
+  const like = input.search ? likePattern(input.search) : null;
+  const db = caller.db;
+
+  switch (input.section) {
+    case "summary": {
+      const head = (table: string) => db.from(table).select("id", { count: "exact", head: true }).eq("client_id", clientId);
+      const [kw, tracked, comp, gaps, open, urgent, report, lastRank] = await Promise.all([
+        head("keywords"),
+        head("keywords").eq("status", "tracked"),
+        head("competitors"),
+        head("competitor_keyword_gaps"),
+        head("technical_seo_issues").in("issue_state", ["open", "in_progress", "regressed"]),
+        head("technical_seo_issues").in("issue_state", ["open", "in_progress", "regressed"]).in("seo_severity", ["critical", "high"]),
+        db.from("seo_reports").select("id, report_date, keywords_top_3, keywords_top_10, keywords_total, average_position").eq("client_id", clientId).order("report_date", { ascending: false }).limit(1),
+        db.from("serp_snapshots").select("snapshot_date").eq("client_id", clientId).order("snapshot_date", { ascending: false }).limit(1),
+      ]);
+      for (const [name, r] of Object.entries({ kw, tracked, comp, gaps, open, urgent, report, lastRank })) {
+        if (r.error) throw upstream(`seo summary ${name}`, r.error);
+      }
+      return {
+        section: "summary",
+        counts: {
+          keywords: kw.count ?? 0,
+          keywords_tracked: tracked.count ?? 0,
+          competitors: comp.count ?? 0,
+          keyword_gaps: gaps.count ?? 0,
+          technical_issues_open: open.count ?? 0,
+          technical_issues_open_critical_or_high: urgent.count ?? 0,
+        },
+        latest_report: (report.data ?? [])[0] ?? null,
+        // null = no ranking has been collected yet. Not the same as "not ranking".
+        latest_ranking_date: ((lastRank.data ?? [])[0] as { snapshot_date?: string } | undefined)?.snapshot_date ?? null,
+      };
+    }
+    case "keywords": {
+      let q = db.from("keywords").select(KEYWORD_COLUMNS).eq("client_id", clientId).order("keyword").order("id").range(offset, end);
+      if (input.status) q = q.eq("status", input.status);
+      if (like) q = q.ilike("keyword", like);
+      const { data, error } = (await q) as Query;
+      if (error) throw upstream("keywords", error);
+      const page = paged(data, offset, input.limit);
+      const ids = page.rows.map((r) => r.id as string);
+      const [links, ranks] = await Promise.all([
+        ids.length ? db.from("keyword_target_pages").select("keyword_id, page_id, relation_state").eq("client_id", clientId).in("keyword_id", ids) : Promise.resolve({ data: [], error: null }),
+        ids.length ? db.from("serp_snapshots").select("keyword_id, position, url, snapshot_date").eq("client_id", clientId).in("keyword_id", ids).order("snapshot_date", { ascending: false }).limit(1000) : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (links.error) throw upstream("keyword_target_pages", links.error);
+      if (ranks.error) throw upstream("serp_snapshots", ranks.error);
+      const latest = new Map<string, Row[]>();
+      for (const r of (ranks.data ?? []) as Row[]) {
+        const list = latest.get(r.keyword_id as string) ?? [];
+        if (list.length < 2) list.push(r);
+        latest.set(r.keyword_id as string, list);
+      }
+      return {
+        section: "keywords",
+        keywords: page.rows.map((k) => {
+          const [now, before] = latest.get(k.id as string) ?? [];
+          return {
+            ...k,
+            target_pages: ((links.data ?? []) as Row[]).filter((l) => l.keyword_id === k.id).map(({ page_id, relation_state }) => ({ page_id, relation_state })),
+            // null = never measured. A position is only ever a measured one.
+            latest_position: now ? { position: now.position, url: now.url, snapshot_date: now.snapshot_date } : null,
+            previous_position: before ? { position: before.position, snapshot_date: before.snapshot_date } : null,
+          };
+        }),
+        next_cursor: page.next_cursor,
+      };
+    }
+    case "rankings": {
+      let q = db.from("serp_snapshots")
+        .select("id, keyword_id, keyword, location, search_engine, device, locale, position, url, serp_features, search_volume, keyword_difficulty, cpc, snapshot_date, data_source")
+        .eq("client_id", clientId).order("snapshot_date", { ascending: false }).order("keyword").order("id").range(offset, end);
+      if (like) q = q.ilike("keyword", like);
+      const { data, error } = (await q) as Query;
+      if (error) throw upstream("serp_snapshots", error);
+      const page = paged(data, offset, input.limit);
+      return { section: "rankings", rankings: page.rows, next_cursor: page.next_cursor };
+    }
+    case "competitors": {
+      let q = db.from("competitors")
+        .select("id, name, website_url, domain, competitor_type, target_market, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at")
+        .eq("client_id", clientId).order("name").order("id").range(offset, end);
+      if (like) q = q.ilike("name", like);
+      const { data, error } = (await q) as Query;
+      if (error) throw upstream("competitors", error);
+      const page = paged(data, offset, input.limit);
+      const ids = page.rows.map((r) => r.id as string);
+      const obs = ids.length
+        ? await db.from("competitor_observations").select("competitor_id, snapshot_date, estimated_organic_keywords, estimated_organic_traffic, shared_keywords, average_position, data_source").eq("client_id", clientId).in("competitor_id", ids).order("snapshot_date", { ascending: false }).limit(1000)
+        : { data: [], error: null };
+      if (obs.error) throw upstream("competitor_observations", obs.error);
+      const first = new Map<string, Row>();
+      for (const o of (obs.data ?? []) as Row[]) if (!first.has(o.competitor_id as string)) first.set(o.competitor_id as string, o);
+      return {
+        section: "competitors",
+        competitors: page.rows.map((c) => ({ ...c, latest_observation: first.get(c.id as string) ?? null })),
+        next_cursor: page.next_cursor,
+      };
+    }
+    case "keyword_gaps": {
+      let q = db.from("competitor_keyword_gaps")
+        .select("id, competitor_id, competitor_domain, keyword, search_engine, device, locale, target_market, snapshot_date, organic_position, search_volume, keyword_difficulty, cpc, cpc_currency, keyword_intent_text, relevance, data_source, verification_status")
+        .eq("client_id", clientId).order("snapshot_date", { ascending: false }).order("search_volume", { ascending: false, nullsFirst: false }).order("id").range(offset, end);
+      if (like) q = q.ilike("keyword", like);
+      const { data, error } = (await q) as Query;
+      if (error) throw upstream("competitor_keyword_gaps", error);
+      const page = paged(data, offset, input.limit);
+      return { section: "keyword_gaps", keyword_gaps: page.rows, next_cursor: page.next_cursor };
+    }
+    case "technical_issues": {
+      let q = db.from("technical_seo_issues").select(ISSUE_COLUMNS).eq("client_id", clientId)
+        .order("issue_state").order("seo_severity").order("issue_type").order("id").range(offset, end);
+      if (input.status) q = q.eq("issue_state", input.status);
+      if (like) q = q.or(`issue_type.ilike.${JSON.stringify(like)},affected_url.ilike.${JSON.stringify(like)}`);
+      const { data, error } = (await q) as Query;
+      if (error) throw upstream("technical_seo_issues", error);
+      const page = paged(data, offset, input.limit);
+      const ids = page.rows.map((r) => r.id as string);
+      const links = ids.length
+        ? await db.from("technical_seo_issue_pages").select("issue_id, page_id").eq("client_id", clientId).in("issue_id", ids)
+        : { data: [], error: null };
+      if (links.error) throw upstream("technical_seo_issue_pages", links.error);
+      return {
+        section: "technical_issues",
+        technical_issues: page.rows.map((i) => ({
+          ...i,
+          // "" in the database means the issue is site-wide.
+          affected_url: i.affected_url === "" ? null : i.affected_url,
+          sitewide: i.affected_url === "",
+          page_ids: ((links.data ?? []) as Row[]).filter((l) => l.issue_id === i.id).map((l) => l.page_id),
+        })),
+        next_cursor: page.next_cursor,
+      };
+    }
+    case "reports": {
+      const { data, error } = (await db.from("seo_reports")
+        .select("id, report_date, date_range_start, date_range_end, visibility_score, average_position, keywords_top_3, keywords_top_10, keywords_top_30, keywords_total, organic_clicks, organic_impressions, search_engine, target_market, measurement_scope, pdf_url, data_source, verification_status")
+        .eq("client_id", clientId).order("report_date", { ascending: false }).order("id").range(offset, end)) as Query;
+      if (error) throw upstream("seo_reports", error);
+      const page = paged(data, offset, input.limit);
+      return { section: "reports", reports: page.rows, next_cursor: page.next_cursor };
+    }
+  }
+}
+
+// One fixed entry per record type: the table, the columns that may be shown,
+// the order, and the one column a search looks in. Nothing here is taken from
+// the request except which entry to use.
+const AUTHORITY_SOURCES: Record<(typeof AUTHORITY_TYPES)[number], { table: string; columns: string; order: [string, boolean][]; search: string }> = {
+  entities: { table: "authority_entities", search: "name", order: [["entity_type", true], ["name", true]],
+    columns: "id, entity_type, name, role_title, description, is_primary, status, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
+  profiles: { table: "authority_entity_profiles", search: "platform_name", order: [["platform_name", true]],
+    columns: "id, entity_id, platform_name, profile_type, profile_url, sameas_eligibility, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
+  memberships: { table: "authority_memberships", search: "organization", order: [["organization", true]],
+    columns: "id, entity_id, organization, relationship_type, membership_status, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
+  credentials: { table: "authority_credentials", search: "credential_name", order: [["credential_name", true]],
+    columns: "id, entity_id, credential_name, credential_type, issuer, credential_id, credential_status, issued_date, expiry_date, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
+  citations: { table: "business_citations", search: "directory_platform", order: [["directory_platform", true]],
+    columns: "id, entity_id, client_location_id, directory_platform, listing_id, listing_url, listing_status, nap_status, listed_business_name, listed_address, listed_phone, listed_website, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
+  maps_listings: { table: "maps_listings", search: "listed_business_name", order: [["is_client", false], ["listed_business_name", true]],
+    columns: "id, is_client, client_location_id, google_place_id, listed_business_name, listed_address, listed_phone, maps_category, maps_claimed, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
+  media_features: { table: "media_features", search: "publication", order: [["published_date", false], ["publication", true]],
+    columns: "id, entity_id, publication, feature_url, coverage_type, mentioned_entity, published_date, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
+  projects: { table: "authority_projects", search: "title", order: [["completion_date", false], ["title", true]],
+    columns: "id, project_code, title, project_summary, project_location, completion_date, publication_permission, case_study_page_id, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
+  reviews: { table: "authority_reviews", search: "review_text", order: [["published_date", false]],
+    columns: "id, platform, platform_review_id, maps_listing_id, client_location_id, reviewer, rating, review_text, review_url, published_date, response_status, review_response_text, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
+  backlinks: { table: "backlinks", search: "referring_domain", order: [["referring_domain", true], ["linking_url", true]],
+    columns: "id, linking_url, destination_url, referring_domain, anchor_text, link_type, link_quality, target_page_id, first_seen_on, last_seen_on, review_flag, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
+  baselines: { table: "authority_baselines", search: "metric_name", order: [["reporting_month", false], ["metric_name", true]],
+    columns: "id, reporting_month, metric_name, platform, measurement_scope, metric_value, report_url, data_source, source_url, last_verified_at, verification_status, created_at" },
+  opportunities: { table: "authority_opportunities", search: "title", order: [["opportunity_stage", true], ["opportunity_deadline", true], ["title", true]],
+    columns: "id, entity_id, opportunity_type, title, organization, opportunity_target, opportunity_rationale, opportunity_stage, opportunity_deadline, record_key, data_source, source_url, first_discovered_on, verification_status, updated_at" },
+};
+
+async function listAuthorityRecords(caller: Caller, input: z.infer<typeof schemas.list_authority_records>) {
+  await requireModule(caller, input.client_id, "authority");
+  const src = AUTHORITY_SOURCES[input.record_type];
+  const offset = decodeCursor(input.cursor);
+  let q = caller.db.from(src.table).select(src.columns).eq("client_id", input.client_id);
+  for (const [column, ascending] of src.order) q = q.order(column, { ascending, nullsFirst: false });
+  q = q.order("id").range(offset, offset + input.limit);
+  if (input.search) q = q.ilike(src.search, likePattern(input.search));
+  const { data, error } = (await q) as unknown as Query;
+  if (error) throw upstream(src.table, error);
+  const page = paged(data, offset, input.limit);
+  return { record_type: input.record_type, records: page.rows, next_cursor: page.next_cursor };
+}
+
+async function getAuthorityMap(caller: Caller, input: z.infer<typeof schemas.get_authority_map>) {
+  await requireModule(caller, input.client_id, "authority");
+  const graph = await call(caller, "fulfillment_authority_graph", { _client_id: input.client_id });
+  return {
+    ...graph,
+    legend: {
+      verified: "A person confirmed this against its source.",
+      unverified: "Recorded but not yet confirmed by a person.",
+      proposed: "An opportunity. It does not exist yet.",
+    },
+  };
+}
+
+const HEALTH_COLUMNS =
+  "id, site_url, check_date, overall_status, checks_tested, reachability, tls, domain_expiry, https_redirect, robots_txt, sitemap, homepage_content, indexability, http_status, response_time_ms, tls_expires_on, domain_expires_on, findings, collector, reports, checked_at";
+
+async function getWebsiteHealth(caller: Caller, input: z.infer<typeof schemas.get_website_health>) {
+  await requireModule(caller, input.client_id, "website");
+  const offset = decodeCursor(input.cursor);
+  let q = caller.db.from("website_health_checks").select(HEALTH_COLUMNS).eq("client_id", input.client_id)
+    .order("check_date", { ascending: false }).order("site_url").range(offset, offset + input.limit);
+  if (input.from) q = q.gte("check_date", input.from);
+  if (input.to) q = q.lte("check_date", input.to);
+  if (input.overall_status) q = q.eq("overall_status", input.overall_status);
+  if (input.site_url) q = q.eq("site_url", siteRoot(input.site_url));
+  const { data, error } = (await q) as Query;
+  if (error) throw upstream("website_health_checks", error);
+  const page = paged(data, offset, input.limit);
+  return { health_checks: page.rows, checks: [...HEALTH_CHECKS], next_cursor: page.next_cursor };
+}
+
+// The site root in the stored form, for example https://example.com/.
+function siteRoot(url: string): string {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    throw new FulfillmentError("INVALID_INPUT", "The site must be a full http or https URL.");
+  }
+  if (u.pathname !== "/" || u.search || u.username || u.password) {
+    throw new FulfillmentError("INVALID_INPUT", "The site must be a site root such as https://example.com/.");
+  }
+  return `${u.protocol}//${u.host.toLowerCase()}/`;
+}
+
+async function recordHealthCheck(caller: Caller, input: z.infer<typeof schemas.record_health_check>) {
+  const site = siteRoot(input.site_url);
+  let evaluated;
+  try {
+    evaluated = evaluateHealth(input.probe, input.check_date);
+  } catch {
+    throw new FulfillmentError("INVALID_INPUT", "The check date is not a real date.");
+  }
+  // Measurements decide. A result stated outright is used only for a check the
+  // measurements say nothing about.
+  const checks: Record<string, CheckResult> = { ...evaluated.checks };
+  const findings = [...evaluated.findings] as { check: string; result?: CheckResult; detail: string }[];
+  for (const name of HEALTH_CHECKS) {
+    const stated = input.checks[name];
+    if (stated && stated !== "unknown" && checks[name] === "unknown") checks[name] = stated;
+  }
+  for (const note of input.notes) {
+    if (!findings.some((f) => f.check === note.check)) findings.push({ check: note.check, result: checks[note.check], detail: note.detail });
+  }
+  return await call(caller, "fulfillment_record_health_check", {
+    _client_id: input.client_id,
+    _site_url: site,
+    _check_date: input.check_date,
+    _collector: input.collector,
+    _checks: checks,
+    _measurements: evaluated.measurements,
+    _findings: findings,
+  });
+}
+
+async function getWebsiteOverview(caller: Caller, input: z.infer<typeof schemas.get_website_overview>) {
+  const clientId = input.client_id;
+  await requireModule(caller, clientId, "website");
+  const db = caller.db;
+  const person = caller.role === "admin" || caller.role === "fmm";
+  const [domains, tools, health, pages, routines, contacts] = await Promise.all([
+    db.from("client_domains").select("id, domain, is_primary, domain_registrar, dns_provider, hosting_provider, domain_nameservers, domain_auto_renewal, expiry_date, last_verified_at, verification_status").eq("client_id", clientId).order("is_primary", { ascending: false }).order("domain"),
+    db.rpc("fulfillment_list_tools", { _client_id: clientId }),
+    db.from("website_health_checks").select(HEALTH_COLUMNS).eq("client_id", clientId).order("check_date", { ascending: false }).order("site_url").limit(60),
+    db.from("website_pages").select("id", { count: "exact", head: true }).eq("client_id", clientId),
+    db.from("automation_routines").select("routine_key, name, state, routine_trigger_owner, routine_schedule, routine_run_status, routine_last_successful_run").eq("module_key", "website").order("routine_key"),
+    person
+      ? db.from("client_contacts").select("id, full_name, client_contact_role, client_contact_email, phone, approval_authority, is_primary, status, last_verified_at").eq("client_id", clientId).eq("status", "active").order("is_primary", { ascending: false }).order("full_name")
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (tools.error) throw fromRpc("fulfillment_list_tools", tools.error);
+  for (const [name, r] of Object.entries({ domains, health, pages, routines, contacts })) {
+    if (r.error) throw upstream(`website overview ${name}`, r.error);
+  }
+  const latest = new Map<string, Row>();
+  for (const h of (health.data ?? []) as Row[]) if (!latest.has(h.site_url as string)) latest.set(h.site_url as string, h);
+  return {
+    domains: domains.data ?? [],
+    tools: tools.data ?? [],
+    page_count: pages.count ?? 0,
+    // One entry per site: its most recent day in the health log.
+    latest_health: [...latest.values()],
+    routines: routines.data ?? [],
+    // null = not shown to agent accounts (personal data).
+    contacts: person ? (contacts.data ?? []) : null,
+  };
+}
+
+async function listRoutines(caller: Caller, input: z.infer<typeof schemas.list_routines>) {
+  if (input.client_id) await assertClientAccess(caller, input.client_id);
+  let q = caller.db.from("automation_routines")
+    .select("id, client_id, routine_key, name, description, module_key, routine_trigger_owner, routine_schedule, state, uses_llm, reads_from, writes_to, routine_run_status, routine_last_run_at, routine_last_successful_run, last_run_note, activation_approved_by, activation_approved_at, notes, verification_status, updated_at")
+    .order("routine_key");
+  q = input.client_id ? q.or(`client_id.is.null,client_id.eq.${input.client_id}`) : q.is("client_id", null);
+  const { data, error } = await q;
+  if (error) throw upstream("automation_routines", error);
+  return {
+    routines: data ?? [],
+    note: "This is a register. A routine listed here is not started, scheduled or approved by being listed.",
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Dispatcher
 // ---------------------------------------------------------------------------
@@ -700,6 +1177,70 @@ export async function runOperation(caller: Caller, name: string, rawInput: unkno
     }
     case "get_run_status":
       return await getRunStatus(caller, d);
+    case "get_seo_workbook":
+      return await getSeoWorkbook(caller, d);
+    case "upsert_keyword": {
+      const i = d as z.infer<typeof schemas.upsert_keyword>;
+      return await call(caller, "fulfillment_upsert_keyword", {
+        _client_id: i.client_id, _keyword: i.keyword, _search_engine: i.search_engine, _device: i.device, _locale: i.locale,
+        _target_market: i.target_market, _keyword_intent: i.keyword_intent ?? null, _status: i.status ?? null,
+        _target_page_ids: i.target_page_ids ?? null, _data_source: i.data_source ?? null, _source_url: i.source_url ?? null,
+        _verification_status: i.verification_status ?? null,
+      });
+    }
+    case "upsert_technical_issue": {
+      const i = d as z.infer<typeof schemas.upsert_technical_issue>;
+      return await call(caller, "fulfillment_upsert_technical_issue", {
+        _client_id: i.client_id, _issue_type: i.issue_type, _affected_url: i.affected_url ?? null,
+        _seo_severity: i.seo_severity ?? null, _issue_state: i.issue_state ?? null, _http_status: i.http_status ?? null,
+        _h1: i.h1 ?? null, _on_page_score: i.on_page_score ?? null, _notes: i.notes ?? null,
+        _data_source: i.data_source ?? null, _source_url: i.source_url ?? null, _verification_status: i.verification_status ?? null,
+      });
+    }
+    case "get_authority_map":
+      return await getAuthorityMap(caller, d);
+    case "list_authority_records":
+      return await listAuthorityRecords(caller, d);
+    case "upsert_authority_entity": {
+      const i = d as z.infer<typeof schemas.upsert_authority_entity>;
+      return await call(caller, "fulfillment_upsert_authority_entity", {
+        _client_id: i.client_id, _entity_type: i.entity_type, _name: i.name, _role_title: i.role_title ?? null,
+        _description: i.description ?? null, _is_primary: i.is_primary ?? null, _status: i.status ?? null,
+        _data_source: i.data_source ?? null, _source_url: i.source_url ?? null, _verification_status: i.verification_status ?? null,
+      });
+    }
+    case "upsert_authority_profile": {
+      const i = d as z.infer<typeof schemas.upsert_authority_profile>;
+      return await call(caller, "fulfillment_upsert_authority_profile", {
+        _client_id: i.client_id, _entity_id: i.entity_id, _platform_name: i.platform_name, _profile_url: i.profile_url,
+        _profile_type: i.profile_type ?? null, _sameas_eligibility: i.sameas_eligibility ?? null,
+        _data_source: i.data_source ?? null, _source_url: i.source_url ?? null, _verification_status: i.verification_status ?? null,
+      });
+    }
+    case "upsert_authority_opportunity": {
+      const i = d as z.infer<typeof schemas.upsert_authority_opportunity>;
+      return await call(caller, "fulfillment_upsert_authority_opportunity", {
+        _client_id: i.client_id, _record_key: i.record_key, _opportunity_type: i.opportunity_type, _title: i.title,
+        _organization: i.organization ?? null, _opportunity_target: i.opportunity_target ?? null,
+        _opportunity_rationale: i.opportunity_rationale ?? null, _opportunity_stage: i.opportunity_stage ?? null,
+        _opportunity_deadline: i.opportunity_deadline ?? null, _entity_id: i.entity_id ?? null,
+        _service_ids: i.service_ids ?? null, _data_source: i.data_source ?? null, _source_url: i.source_url ?? null,
+      });
+    }
+    case "get_website_overview":
+      return await getWebsiteOverview(caller, d);
+    case "get_website_health":
+      return await getWebsiteHealth(caller, d);
+    case "record_health_check":
+      return await recordHealthCheck(caller, d);
+    case "list_routines":
+      return await listRoutines(caller, d);
+    case "report_routine_run": {
+      const i = d as z.infer<typeof schemas.report_routine_run>;
+      return await call(caller, "fulfillment_report_routine_run", {
+        _routine_key: i.routine_key, _succeeded: i.succeeded, _note: i.note ?? null, _client_id: i.client_id ?? null,
+      });
+    }
     case "list_clients":
       return await listClients(caller);
     case "get_client_context":
@@ -764,7 +1305,7 @@ const WORK_TOOLS: Tool[] = [
         acceptance_criteria: { type: "string", maxLength: 4000, description: "How a reviewer will know the work is done." },
         dedupe_key: { type: "string", minLength: 8, maxLength: 200, description: "Stable key for this piece of work, for example aeo:answer:<question id>." },
         description: { type: "string", maxLength: 8000 },
-        source_type: { type: "string", enum: ["none", "buyer_question", "website_page", "service"], default: "none" },
+        source_type: { type: "string", enum: [...SOURCE_TYPES], default: "none" },
         source_id: idProp("The record this task is about. Must belong to the same client."),
         risk_level: { type: "string", enum: ["standard", "high"], default: "standard" },
         action_scope: { type: "string", enum: [...SCOPES], description: "Required when risk_level is high." },
@@ -922,4 +1463,253 @@ const READ_TOOLS: Omit<Tool, "annotations">[] = [
   },
 ];
 
-export const TOOLS: Tool[] = [...READ_TOOLS.map((t) => ({ ...t, annotations: READ })), ...WORK_TOOLS];
+const provenanceProps = {
+  data_source: { type: "string", maxLength: 120, description: "Where this came from, for example dataforseo, search_console, manual." },
+  source_url: { type: "string", description: "A link that shows it." },
+  verification_status: { type: "string", enum: [...VERIFICATION], description: "Defaults to needs_review. Only a person can set verified." },
+};
+const clientIdProp = idProp("Client id from list_clients.");
+
+const MODULE_TOOLS: Tool[] = [
+  {
+    name: "get_seo_workbook",
+    description: "Read one section of a client's SEO Workbook: summary, keywords (with target pages and latest measured position), rankings, competitors, keyword_gaps, technical_issues or reports. Read-only. Needs an active SEO module. A null position means never measured, not 'not ranking'.",
+    annotations: READ,
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: clientIdProp,
+        section: { type: "string", enum: [...SEO_SECTIONS], default: "summary" },
+        status: { type: "string", description: "keywords: tracked, candidate, paused, retired. technical_issues: open, in_progress, resolved, ignored, regressed." },
+        search: { type: "string", maxLength: 200 },
+        ...pagingProps,
+      },
+      required: ["client_id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "upsert_keyword",
+    description: "Add or update ONE keyword for a client in one search context (engine, device, locale, market). The same context again updates the same keyword, so it is safe to retry. target_page_ids replaces the keyword's target pages; links you set are proposals until a person confirms them. Does not record rankings.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: clientIdProp,
+        keyword: { type: "string", maxLength: 300 },
+        search_engine: { type: "string", enum: [...ENGINES], default: "google" },
+        device: { type: "string", enum: [...DEVICES], default: "desktop" },
+        locale: { type: "string", default: "en-US" },
+        target_market: { type: "string", maxLength: 120, description: "For example 'concord nh'. Leave empty if not location-specific." },
+        keyword_intent: { type: "string", enum: [...INTENTS] },
+        status: { type: "string", enum: [...KEYWORD_STATUS] },
+        target_page_ids: { type: "array", items: { type: "string", format: "uuid" }, maxItems: 20, description: "Page ids from list_website_pages." },
+        ...provenanceProps,
+      },
+      required: ["client_id", "keyword"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "upsert_technical_issue",
+    description: "Record or update ONE technical SEO issue for a client. Identity is issue_type plus affected_url (leave the URL out for a site-wide issue). Reporting a resolved issue as open again marks it regressed. Does not change the website.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: clientIdProp,
+        issue_type: { type: "string", description: "Lower-case snake_case, for example missing_h1, broken_internal_link, noindex_on_service_page." },
+        affected_url: { type: "string", description: "Full URL of the affected page." },
+        seo_severity: { type: "string", enum: [...SEVERITIES] },
+        issue_state: { type: "string", enum: [...ISSUE_STATES] },
+        http_status: { type: "integer", minimum: 100, maximum: 599 },
+        h1: { type: "string", maxLength: 500 },
+        on_page_score: { type: "number", minimum: 0, maximum: 100 },
+        notes: { type: "string", maxLength: 4000 },
+        ...provenanceProps,
+      },
+      required: ["client_id", "issue_type"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_authority_map",
+    description: "The client's Business Authority Map as a graph: nodes (business, experts, profiles, memberships, credentials, citations, listings, media features, projects, opportunities) and typed edges. Every node and edge has state verified, unverified or proposed. Read-only. Needs an active Authority module.",
+    annotations: READ,
+    inputSchema: { type: "object", properties: { client_id: clientIdProp }, required: ["client_id"], additionalProperties: false },
+  },
+  {
+    name: "list_authority_records",
+    description: "List one kind of Business Authority Map record for a client as a table. Read-only. Needs an active Authority module.",
+    annotations: READ,
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: clientIdProp,
+        record_type: { type: "string", enum: [...AUTHORITY_TYPES] },
+        search: { type: "string", maxLength: 200 },
+        ...pagingProps,
+      },
+      required: ["client_id", "record_type"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "upsert_authority_entity",
+    description: "Add or update the business or ONE named expert at the centre of a client's authority map. Identity is type plus name. A client has one primary business entity.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: clientIdProp,
+        entity_type: { type: "string", enum: ["business", "expert"] },
+        name: { type: "string", maxLength: 200 },
+        role_title: { type: "string", maxLength: 200 },
+        description: { type: "string", maxLength: 4000 },
+        is_primary: { type: "boolean" },
+        status: { type: "string", enum: ["active", "former", "retired"] },
+        ...provenanceProps,
+      },
+      required: ["client_id", "entity_type", "name"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "upsert_authority_profile",
+    description: "Add or update ONE public profile (for example LinkedIn, BBB, a licence board) of a business or expert entity. Identity is the entity plus the profile URL.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: clientIdProp,
+        entity_id: idProp("Entity id from list_authority_records (entities)."),
+        platform_name: { type: "string", maxLength: 120 },
+        profile_url: { type: "string" },
+        profile_type: { type: "string", enum: [...PROFILE_TYPES] },
+        sameas_eligibility: { type: "string", enum: ["eligible", "not_eligible", "unknown"] },
+        ...provenanceProps,
+      },
+      required: ["client_id", "entity_id", "platform_name", "profile_url"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "upsert_authority_opportunity",
+    description: "Propose or update ONE authority opportunity (a link, listing, feature, membership that could be earned). The same record_key again updates the same opportunity. You may propose and progress an opportunity; only a person can approve it or mark it won. This never contacts anyone or publishes anything.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: clientIdProp,
+        record_key: { type: "string", minLength: 8, maxLength: 200, description: "Stable key you choose, for example provider id or outlet+type." },
+        opportunity_type: { type: "string", enum: [...OPPORTUNITY_TYPES] },
+        title: { type: "string", maxLength: 300 },
+        organization: { type: "string", maxLength: 200 },
+        opportunity_target: { type: "string", description: "URL of the page or outlet." },
+        opportunity_rationale: { type: "string", maxLength: 4000 },
+        opportunity_stage: { type: "string", enum: [...OPPORTUNITY_STAGES] },
+        opportunity_deadline: { type: "string", format: "date" },
+        entity_id: idProp("The business or expert this is for."),
+        service_ids: { type: "array", items: { type: "string", format: "uuid" }, maxItems: 20 },
+        data_source: provenanceProps.data_source,
+        source_url: provenanceProps.source_url,
+      },
+      required: ["client_id", "record_key", "opportunity_type", "title"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_website_overview",
+    description: "Website Management summary for a client: domains, tools and accounts (never credentials), page count, each site's most recent health day and the website routines. Read-only. Needs an active Website module.",
+    annotations: READ,
+    inputSchema: { type: "object", properties: { client_id: clientIdProp }, required: ["client_id"], additionalProperties: false },
+  },
+  {
+    name: "get_website_health",
+    description: "The Daily Health Log for a client: one record per website per day, newest first. Each check is pass, warn, fail or unknown; unknown means it was not tested. Read-only. Needs an active Website module.",
+    annotations: READ,
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: clientIdProp,
+        site_url: { type: "string", description: "Site root, for example https://example.com/." },
+        from: { type: "string", format: "date" },
+        to: { type: "string", format: "date" },
+        overall_status: { type: "string", enum: [...CHECK_RESULTS] },
+        ...pagingProps,
+      },
+      required: ["client_id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "record_health_check",
+    description: "Report what a monitor measured for ONE website on ONE day. Send the raw measurements in probe; pass, warn and fail are worked out from them by fixed rules. Anything you did not measure stays unknown. A second report the same day updates the same record and never erases a tested result. This does not run a check and does not alert anyone.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: clientIdProp,
+        site_url: { type: "string", description: "Site root, for example https://example.com/." },
+        check_date: { type: "string", format: "date", description: "The day measured, within the last 7 days." },
+        collector: { type: "string", description: "The routine_key of the monitor reporting, from list_routines." },
+        probe: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            error: { type: "string", enum: ["timeout", "dns", "connection", "tls"] },
+            http_status: { type: "integer" },
+            response_time_ms: { type: "number" },
+            tls_valid: { type: "boolean" },
+            tls_expires_on: { type: "string", format: "date" },
+            domain_expires_on: { type: "string", format: "date" },
+            redirects_to_https: { type: "boolean" },
+            robots_txt_status: { type: "integer" },
+            robots_blocks_all: { type: "boolean" },
+            sitemap_status: { type: "integer" },
+            sitemap_url_count: { type: "integer" },
+            homepage_marker_found: { type: "boolean" },
+            homepage_noindex: { type: "boolean" },
+          },
+        },
+        checks: {
+          type: "object",
+          additionalProperties: false,
+          description: "Only for a check you tested but have no measurement field for. Measurements win when both are given.",
+          properties: Object.fromEntries(HEALTH_CHECKS.map((c) => [c, { type: "string", enum: [...CHECK_RESULTS] }])),
+        },
+        notes: {
+          type: "array",
+          maxItems: 20,
+          items: { type: "object", additionalProperties: false, required: ["check", "detail"], properties: { check: { type: "string", enum: [...HEALTH_CHECKS] }, detail: { type: "string", maxLength: 300 } } },
+        },
+      },
+      required: ["client_id", "site_url", "check_date", "collector"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "list_routines",
+    description: "The routine register: every known routine, who triggers it, its schedule and whether it is active, paused, held or only proposed. Read-only. Being listed does not start or approve a routine.",
+    annotations: READ,
+    inputSchema: { type: "object", properties: { client_id: idProp("Also include routines registered for this client.") }, additionalProperties: false },
+  },
+  {
+    name: "report_routine_run",
+    description: "Tell the register how the last run of an ACTIVE registered routine went. It cannot change a routine's state, schedule or approval, and it is refused for a routine that is only proposed.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        routine_key: { type: "string" },
+        succeeded: { type: "boolean" },
+        note: { type: "string", maxLength: 500 },
+        client_id: idProp("Only for a routine registered for one client."),
+      },
+      required: ["routine_key", "succeeded"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const TOOLS: Tool[] = [...READ_TOOLS.map((t) => ({ ...t, annotations: READ })), ...WORK_TOOLS, ...MODULE_TOOLS];
