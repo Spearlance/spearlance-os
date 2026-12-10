@@ -24,15 +24,18 @@ Status key: `[x]` done and evidenced, `[~]` partly done, `[ ]` not started, `[!]
 
 - [~] `src/integrations/supabase/types.ts`: the four new tables and two functions added by hand in the generator's format. A full regeneration needs the Supabase CLI with an access token, which this session does not have
 - [x] Migrations 1.1 to 1.6 written as one file (`20261210100000_fulfillment_foundation.sql`) with a rollback, applied to Dev only
-- [~] Synthetic entitlements seeded in Dev on the existing synthetic clients (`dev-seed.sql`). Login users for the FMM and web designer roles are not created: Dev has only an admin and two client users
+- [x] Synthetic entitlements seeded in Dev on the existing synthetic clients (`dev-seed.sql`). Synthetic FMM and web designer logins created 2026-12-10
 - [x] Admin-only Fulfillment section in the client edit dialog (modules and ClickUp mapping)
 - [x] `/fulfillment` routes behind the `fulfillment` flag, showing only active modules
 - [x] Open ClickUp board link with safe handling of a missing, unverified or invalid mapping
 - [x] Tests: website-only, SEO/AEO, AI Visibility alone, ads-only, local-only, custom, disabled, unconfigured (`src/lib/fulfillment/__tests__/modules.test.ts`)
-- [~] Tests: role and tenant isolation by direct database access as each role (49 checks, `supabase/migrations/tests/20261210100000_fulfillment_foundation.test.sql`, passed on Dev) and by direct URL at component level (`FulfillmentGuard.test.tsx`). Not done: a browser run logged in as each role, which needs the missing login users
+- [x] Tests: role and tenant isolation by direct database access (49 checks), by direct API as each role (139 checks) and in a browser logged in as FMM, web designer, client user and admin. Results and screenshots in `evidence/2026-12-10-permissions/`
 - [~] Regression: no existing route, table or policy changed; all 247 pre-existing unit tests pass. Not done: a click-through of existing routes in a browser
 - [x] Test 281 passed (was 247). Build passes. Lint 863 errors and typecheck 36 errors, both unchanged from the baseline
 - [~] Migration, rollback and known issues delivered. Preview deployment and screenshots not verified from this session
+- [x] Security fix applied to Dev (sign-up role, profile self-edit, seven open tables, page assets). Production not approved
+- [!] `create-user` and `invite-team-member` not run end to end: Dev has no `RESEND_API_KEY`
+- [!] Viktor to confirm his key for the seven SEO tables before production (`SEO-TABLE-WRITERS.md`)
 - [ ] **Review gate: Garrett approves before Phase 2**
 
 ## Phase 2: canonical data and first vertical slice

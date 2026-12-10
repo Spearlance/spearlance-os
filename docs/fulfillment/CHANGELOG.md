@@ -2,6 +2,31 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: security fix applied in Dev; permission tests; SEO writer inventory
+
+Approved by Garrett on 2026-12-10, Dev only: apply the security fix, create FMM and web designer test accounts, test permissions by browser and API. Production approval not given and production not contacted.
+
+**Repository:**
+
+- `supabase/functions/create-user/index.ts`, `supabase/functions/invite-team-member/index.ts`: role also passed as app metadata (one line each). Existing files.
+- `supabase/migrations/gated/20261210120000_security_hardening.sql`: header updated; SQL unchanged. Stays in `gated/`.
+- New: `SEO-TABLE-WRITERS.md`, `evidence/2026-12-10-permissions/` (results, 26 screenshots, three test scripts).
+- Updated: `SECURITY-FIX-PROPOSED.md`, `PHASE-CHECKLIST.md`.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Deployed `create-user` and `invite-team-member` (version 11 to 12). Deployed source was compared with the repo first; the role line is the only difference.
+- Applied `20261210120000_security_hardening` and recorded it in the migration history.
+- Created four synthetic users; kept the FMM and web designer (`zz-ff-fmm@`, `zz-ff-designer@fulfillment-test.invalid`, assigned to Demo Construction Co), deleted the admin and client user after testing.
+- Set `website_url` on the synthetic client Demo Construction Co (`https://demo-construction.invalid`) so a test could reach the permission rule.
+- Created and deleted: two sign-up probe accounts; one module row and one board link on Sunshine Dental written by a test-script mistake. The fulfillment audit log keeps entries for the test writes (it cannot be edited).
+- One confirmation email was sent by Dev to `zz-fulfillment-probe-before@spearlance.com` (not a real mailbox, as far as known).
+- New network environment `spearlance-os` for this session, allowing only the Dev host.
+
+**Results:** 139 of 139 direct API checks and 14 of 14 legitimate-flow checks passed; browser behaviour as designed for all four roles. Not run: the two user-creation functions end to end (Dev lacks `RESEND_API_KEY`), and the post-fix sign-up over the public endpoint (Dev email rate limit; verified at database level instead).
+
+**New concerns recorded, not acted on:** six unauthenticated functions that write with the service key; a Dev scheduled job that calls production daily; see `SEO-TABLE-WRITERS.md`.
+
 ## 2026-12-10: Phase 1 built in Dev; security fix drafted
 
 Approved by Garrett on 2026-12-10: the Phase 1 scope, and drafting (not applying) the security fix.

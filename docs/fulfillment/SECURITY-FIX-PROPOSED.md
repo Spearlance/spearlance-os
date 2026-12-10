@@ -1,6 +1,18 @@
-# Security fix: proposed migration
+# Security fix
 
-**Status: drafted, not applied anywhere.** Needs Garrett's approval to apply to Dev, and a separate approval for production.
+**Status: applied to Dev on 2026-12-10 (approved by Garrett). Not applied to production; that needs a separate approval.**
+
+Dev results: `evidence/2026-12-10-permissions/README.md`. Writer inventory for Viktor: `SEO-TABLE-WRITERS.md`.
+
+Before the fix, a sign-up request to Dev that asked for `role: admin` produced an admin account (probe account since deleted). After it, the same input yields `client`.
+
+## Still required before production
+
+1. Viktor confirms which key his routines use for the seven tables (`SEO-TABLE-WRITERS.md`). Every writer found in the repo and in Dev uses the service role key, but his routines are not visible from either.
+2. Deploy `create-user` and `invite-team-member` to production **before** the migration.
+3. Run both functions end to end somewhere first. In Dev they could not run because the Dev project has no `RESEND_API_KEY` (see the evidence file).
+4. Compare production's `handle_new_user` with Dev's pre-fix version; it has not been compared.
+5. After applying, run the review query under "Existing damage" below.
 
 - Migration: `supabase/migrations/gated/20261210120000_security_hardening.sql` (the `gated/` folder is not picked up by any tool)
 - Rollback: `supabase/migrations/down/20261210120000_security_hardening.down.sql`
@@ -22,7 +34,7 @@ S9 was found while drafting. It is the most serious of the five, because it need
 
 Two things must be true, or the migration breaks something that works today.
 
-1. **The two user-creation Edge Functions must pass the role as app metadata first.** `create-user` and `invite-team-member` create staff and team users with `user_metadata: { name, role }`. After the migration that role is ignored, so every new user would become `client`. The change is one line in each (`app_metadata: { role }` added beside `user_metadata`). It is backward compatible, so the order is: deploy the two functions, then apply the migration. The function edit is not made yet; it is part of what needs approval.
+1. **The two user-creation Edge Functions must pass the role as app metadata first.** `create-user` and `invite-team-member` create staff and team users with `user_metadata: { name, role }`. After the migration that role is ignored, so every new user would become `client`. The change is one line in each (`app_metadata: { role }` added beside `user_metadata`). It is backward compatible, so the order is: deploy the two functions, then apply the migration. Both edits are made and deployed to Dev (version 12 of each).
 2. **Nothing may be writing to the seven tables with the public key.** Six of them (`page_audits`, `serp_snapshots`, `client_service_locations`, `dataforseo_configs`, `optimization_cycles`, `optimization_recommendations`) are not referenced anywhere in this repository and have no migration, so something outside the repo created and fills them. If that writer (a Viktor routine or a script) uses the public key instead of the service key, it will start failing. Garrett or Viktor needs to confirm which key it uses. `website_pages` is written only by Edge Functions that use the service key, which keeps working.
 
 ## Behaviour changes for real users

@@ -1,8 +1,9 @@
--- HELD. NOT APPLIED ANYWHERE. Needs Garrett's approval before it is applied
--- to Dev, and a separate approval before production.
--- Read docs/fulfillment/SECURITY-FIX-PROPOSED.md first: section "Before
--- applying" lists two things that must be true or this breaks sign-up of
--- staff users and any external writer that uses the public key.
+-- APPLIED TO DEV (zlljsdaxsggkasvympku) on 2026-12-10 with Garrett's approval.
+-- NOT APPLIED TO PRODUCTION. Production needs a separate approval, and the
+-- steps in docs/fulfillment/SECURITY-FIX-PROPOSED.md ("Still required before
+-- production") done first: deploy create-user and invite-team-member, and
+-- confirm no external writer uses the public key on the seven tables.
+-- Kept in gated/ so that nothing applies it to production automatically.
 --
 -- Closes, in order:
 --   A. Sign-up can self-assign any role, including admin   (finding S9)
