@@ -22,7 +22,7 @@ const ID_CHUNK = 100;
 type PageResult<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
 
 /** Reads every row of a query, a page at a time, so a large client is not cut off at the API row limit. */
-async function fetchAllRows<T>(page: (from: number, to: number) => PageResult<T>): Promise<T[]> {
+export async function fetchAllRows<T>(page: (from: number, to: number) => PageResult<T>): Promise<T[]> {
   const rows: T[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await page(from, from + PAGE_SIZE - 1);
@@ -34,7 +34,7 @@ async function fetchAllRows<T>(page: (from: number, to: number) => PageResult<T>
 }
 
 /** Fetches rows by id in chunks so the request URL stays short. */
-async function fetchByIds<T>(ids: string[], chunk: (ids: string[]) => PageResult<T>): Promise<T[]> {
+export async function fetchByIds<T>(ids: string[], chunk: (ids: string[]) => PageResult<T>): Promise<T[]> {
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += ID_CHUNK) chunks.push(ids.slice(i, i + ID_CHUNK));
   const results = await Promise.all(chunks.map((part) => chunk(part)));

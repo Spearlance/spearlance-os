@@ -137,3 +137,17 @@ export function groupBy<T>(rows: T[], key: (row: T) => string | null | undefined
   }
   return groups;
 }
+
+/** Builds filter options from a list of stored values and the function that words them. */
+export const optionsFrom = <V extends string>(values: readonly V[], label: (value: V) => string) =>
+  values.map((value) => ({ value, label: label(value) }));
+
+/** The distinct, non-empty values present in the rows, worded and sorted by their label. */
+export function optionsPresent<T>(
+  rows: T[],
+  value: (row: T) => string | null | undefined,
+  label: (value: string) => string,
+) {
+  const values = [...new Set(rows.map(value).filter((v): v is string => !!v))];
+  return optionsFrom(values, label).sort((a, b) => a.label.localeCompare(b.label));
+}
