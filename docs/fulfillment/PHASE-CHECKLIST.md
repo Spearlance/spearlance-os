@@ -75,7 +75,7 @@ Started 2026-12-10 on Garrett's instruction. Dev only.
 - [x] Module-specific MCP tools (13 added, 25 in all, narrow upserts only); routine register (12 routines listed, none started)
 - [~] Skills manifest: draft in `skills-manifest.json`; nothing approved for execution
 - [~] Not done: editing from the screens (read-only for now); real provider data
-- [ ] **Review gate: Garrett approves before Phase 5.** Evidence: `evidence/2026-12-10-phase4/README.md`
+- [x] **Review gate: Garrett approved moving to Phase 5 (2026-12-10), Dev only.** The items marked [~] above stay open. Evidence: `evidence/2026-12-10-phase4/README.md`
 
 ## Phase 5: pilot and migration
 
