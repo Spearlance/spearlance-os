@@ -22,9 +22,11 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { z } from "https://esm.sh/zod@3.23.8";
 import { evaluateHealth, HEALTH_CHECKS, type CheckResult, type HealthCheckName } from "./healthEvaluator.ts";
 import type { OpsFactory, OpsHelpers, OpsModule } from "./opsKit.ts";
+import { editOps } from "./opsEdits.ts";
+import { localAdsOps } from "./opsLocalAds.ts";
 
 // Operation modules. Each file exports one factory (see opsKit.ts).
-const EXTENSION_FACTORIES: OpsFactory[] = [];
+const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps];
 
 // ---------------------------------------------------------------------------
 // Errors
