@@ -597,6 +597,23 @@ Current monthly invoices for Supabase, OpenAI, OpenRouter, DataForSEO and Windso
 | D9 | ClickUp plan and whether a dedicated ClickUp user can be created for the integration | Needed for rate budget and access scope | Phase 3 |
 | D11 | Agent sign-in | **Decided 2026-12-10 (Garrett):** each agent (Viktor, Claude, ChatGPT) gets its own separate, revocable account. No shared key and no service role key for agents. Access follows the account's role and client assignments, the same as a staff user. Not yet built: how each agent holds a long-lived credential, and how one is revoked and rotated | Phase 3 |
 
+### Decisions of 2026-12-10 (Garrett's review of Phase 5 and PR #62)
+
+| # | Decision |
+|---|---|
+| D9 | **Answered.** The workspace is on ClickUp Business Plus. A dedicated integration identity is approved in concept, provided its permissions are restricted and any extra seat cost is known first. Integration testing uses a clearly labelled synthetic client folder; if `Active Clients` is needed to prove the real structure, that folder must be isolated from live client reporting and automations |
+| D10 | **Answered.** Claude coordinates the revision of the execution protocol, the Website brief and the module skills. The shared Drive Skills folder stays the source of truth. Principle: SpearlanceOS owns client intelligence, research, fulfillment records, performance data and execution evidence; ClickUp owns actionable tasks, assignments, deadlines, approvals and work history; agents manage and execute work according to shared skills; people can intervene and approve sensitive actions. Viktor, ChatGPT and Claude work to the same standards |
+| D12 | Pilot client: O'Hanlon Construction, confirmed as intended |
+| D13 | Duda mapping is reviewed together with Garrett from the dry-run report. No client identity or service entitlement is assigned from a matching domain name alone |
+| D14 | A substantive edit to a verified record resets its verification and keeps the earlier verification history. An administrative change that does not affect the accuracy of the information does not reset it |
+| D15 | Admins and authorized FMMs may edit business name, address and phone, subject to client-specific permissions, validation and audit logging |
+| D16 | Existing task entry points stay until the ClickUp replacement is tested and the proposed treatment of each legacy consumer is reviewed |
+| D17 | AI Visibility Tracking is built before the AEO pilot, on synthetic data first. No paid collection until sources, pricing and collection frequencies are approved |
+| D18 | Proceed on estimated cost limits for now. Cost tracking becomes a permanent part of the fulfillment infrastructure: the actual cost of fulfilling each service for each client |
+| D19 | New workstream, the Spearlance Execution Engine: a low-cost execution layer inside SpearlanceOS with five tiers (deterministic, low-cost model, capable model, Viktor or frontier model, human). Evaluation first; the Daily Client Site Check is the first candidate. It is not migrated or duplicated yet |
+
+**Release restriction (unchanged):** Dev only. No production migration, live client import, production feature activation, routine change, credential revocation or task cutover is approved.
+
 ## 13. Blockers
 
 | ID | Blocker | Affects |

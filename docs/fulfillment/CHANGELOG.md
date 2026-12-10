@@ -2,6 +2,27 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: PR #62 opened as a draft and cleaned up; review decisions recorded
+
+Requested by Garrett on 2026-12-10 (open the PR, then the review instructions of the same day). Dev only.
+
+**Repository (branch `claude/adoring-fermi-qtfo7a`, draft PR #62):**
+
+- 89 screenshots (about 69 MB) removed from `docs/fulfillment/evidence/` and stored in Google Drive; `evidence/SCREENSHOTS.md` lists them and links the folders. Text evidence, test scripts and results stay in the repository.
+- Client names in `seed_routine_inventory.sql` and `MONITORING-ARCHITECTURE.md` replaced with "Client A" to "Client G" (12 routines). The Duda mapping dry run still names real clients and sites: it is the review document for D13.
+- `src/integrations/supabase/types.ts` regenerated from Dev with the Supabase CLI. Five test fixtures and the website page column list updated for columns the hand-edited file had missed.
+- Test run made clean: `src/test/setup.ts` supplies an in-memory storage where the runtime's own is unusable (Node 25), which removes four unhandled errors; the per-test time limit is 20 seconds, because the largest screen tests took 6 to 10 seconds on a busy machine. 832 of 832 pass with exit code 0, two runs in a row after the change.
+- A compiled Python file removed from the Phase 4 evidence.
+- Decisions D9, D10 and D12 to D19 recorded in `AUDIT.md` section 12.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):** the same 12 routines in `automation_routines` relabelled in place to match the seed (key, name and descriptive fields). They had no run history. The audit log keeps the earlier values.
+
+**Google Drive:** new folder "SpearlanceOS Fulfillment Evidence" in Garrett's My Drive with five subfolders and the 89 screenshots. Not shared with anyone.
+
+**Vercel:** one Preview deployment of the branch. Its environment and built bundle reference only the Dev project. Production deployment not touched.
+
+**Production Supabase and ClickUp:** not touched.
+
 ## 2026-12-11: Phase 5 built in Dev (agent access, editing, Local SEO and Ads, monitoring and registry)
 
 Requested by Garrett on 2026-12-10 (Phase 5 decisions and the monitoring inventory message). Dev only. Production: one read-only query of the client list for the Duda mapping dry run; no writes. No routine started, scheduled or changed.

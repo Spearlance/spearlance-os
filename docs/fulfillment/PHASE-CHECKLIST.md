@@ -22,7 +22,7 @@ Status key: `[x]` done and evidenced, `[~]` partly done, `[ ]` not started, `[!]
 
 ## Phase 1: foundation and UI shell (approved 2026-12-10; built in Dev, awaiting review)
 
-- [~] `src/integrations/supabase/types.ts`: the four new tables and two functions added by hand in the generator's format. A full regeneration needs the Supabase CLI with an access token, which this session does not have
+- [x] `src/integrations/supabase/types.ts`: regenerated from Dev with the Supabase CLI on 2026-12-10 (25 tables the hand-edited file lacked; none lost). Typecheck unchanged at 36 errors, none in Fulfillment files
 - [x] Migrations 1.1 to 1.6 written as one file (`20261210100000_fulfillment_foundation.sql`) with a rollback, applied to Dev only
 - [x] Synthetic entitlements seeded in Dev on the existing synthetic clients (`dev-seed.sql`). Synthetic FMM and web designer logins created 2026-12-10
 - [x] Admin-only Fulfillment section in the client edit dialog (modules and ClickUp mapping)
@@ -32,7 +32,7 @@ Status key: `[x]` done and evidenced, `[~]` partly done, `[ ]` not started, `[!]
 - [x] Tests: role and tenant isolation by direct database access (49 checks), by direct API as each role (139 checks) and in a browser logged in as FMM, web designer, client user and admin. Results and screenshots in `evidence/2026-12-10-permissions/`
 - [~] Regression: no existing route, table or policy changed; all 247 pre-existing unit tests pass. Not done: a click-through of existing routes in a browser
 - [x] Test 281 passed (was 247). Build passes. Lint 863 errors and typecheck 36 errors, both unchanged from the baseline
-- [~] Migration, rollback and known issues delivered. Preview deployment and screenshots not verified from this session
+- [~] Migration, rollback and known issues delivered. Vercel Preview deployed from the branch on 2026-12-10: its environment and built bundle reference only the Dev project, and a signed-out visit to `/fulfillment` goes to the login page. Not done: a signed-in click-through on the Preview
 - [x] Security fix applied to Dev and to production (sign-up role, profile self-edit, seven open tables, page assets)
 - [!] `create-user` and `invite-team-member` not run end to end: Dev has no `RESEND_API_KEY`
 - [x] Viktor confirmed his access (direct SQL as `postgres`); unaffected by the fix
@@ -91,8 +91,8 @@ Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-
 - [x] Architecture, cost estimate and migration plan for deterministic monitoring (`MONITORING-ARCHITECTURE.md`). No schedule changed
 - [x] Dry-run mapping report for the 42 published Duda sites (27 matched, 1 conflict, 1 to review, 13 unmatched; entitlement not confirmed for any)
 - [x] TypeScript errors documented (`TYPESCRIPT-ERRORS.md`); health log has no horizontal page scroll at 1280
-- [~] Open decisions: who may edit name, address and phone; whether an edit should reset "verified"; the mapping questions; Viktor's answers on the collector output and key storage
-- [ ] Pilot client confirmed separately (O'Hanlon Construction proposed)
+- [~] Decided 2026-12-10 (AUDIT.md section 12, D12 to D19): a substantive edit resets verification and keeps the history; admins and FMMs with access to the client may edit name, address and phone. Still open: the mapping questions; Viktor's answers on the collector output and key storage
+- [x] Pilot client confirmed: O'Hanlon Construction (Garrett, 2026-12-10). Confirmation of the client only; no live import, production change or cutover is approved
 - [ ] Dry-run import and reconciliation report for the pilot client
 - [ ] Parallel read-only comparison, then bounded approved write pilot
 - [ ] Per-client task cutover with fallback flag and rollback runbook
