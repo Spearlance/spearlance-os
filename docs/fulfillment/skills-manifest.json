@@ -1,0 +1,86 @@
+{
+  "manifest_version": 1,
+  "updated": "2026-12-10",
+  "status": "Draft for review. Nothing in this file activates a skill, a routine or a tool. An entry with approved_for_execution false must not be used to change a client's site, listing or account.",
+  "source": "docs/fulfillment/AUDIT.md (skills inventory) and the tool catalogue in supabase/functions/_shared/fulfillment/core.ts",
+  "rules": [
+    "Tools are the only way a skill reads or writes SpearlanceOS. There is no SQL, no generic update and no service key.",
+    "A skill may only call tools of a module that is active for the client.",
+    "Nothing a skill writes is verified until a person marks it verified.",
+    "Publishing, spend, DNS changes and public replies need request_approval, a person's decision, then check_approval with the exact payload.",
+    "The account that did the work never records its own QA result."
+  ],
+  "shared_tools": {
+    "read": ["list_clients", "get_client_context", "list_website_pages", "get_client_tasks", "get_run_status", "list_routines"],
+    "work": ["create_client_task", "record_execution", "submit_for_qa", "record_qa_result", "request_approval", "check_approval"]
+  },
+  "modules": {
+    "website": {
+      "label": "Website Management",
+      "tools": { "read": ["get_website_overview", "get_website_health"], "write": ["record_health_check", "report_routine_run"] },
+      "skills": [
+        { "name": "duda-site-editing", "version": "2.1.1", "state": "current", "approved_for_execution": true, "note": "Covers much of the planned website QA. Edits are drafts until published; publishing is a high-risk action." },
+        { "name": "website-health-monitor", "state": "not_written", "approved_for_execution": false, "note": "Named in the brief. The Daily Health Log and record_health_check now exist for it to report to. Prefer extending the existing daily Duda monitor." },
+        { "name": "website-orchestrator", "state": "not_written", "approved_for_execution": false },
+        { "name": "website-task-management", "state": "not_written", "approved_for_execution": false },
+        { "name": "website-qa", "state": "not_written", "approved_for_execution": false }
+      ]
+    },
+    "seo": {
+      "label": "SEO Workbook",
+      "tools": { "read": ["get_seo_workbook"], "write": ["upsert_keyword", "upsert_technical_issue"] },
+      "skills": [
+        { "name": "seo-aeo-execution-protocol", "version": "1.1", "state": "in_force", "approved_for_execution": true, "note": "Sections 1 to 8 and section 9 disagree on staging; section 9 says it supersedes. Needs a ruling." },
+        { "name": "seo-site-audit", "state": "current", "approved_for_execution": true, "note": "Diagnosis. Findings can be recorded with upsert_technical_issue." },
+        { "name": "seo-worksheet", "state": "current", "approved_for_execution": true },
+        { "name": "dataforseo", "state": "current", "approved_for_execution": true, "note": "Endpoint selection. Paid calls: budget is a person's decision." },
+        { "name": "seo-doctrine", "state": "three_copies", "approved_for_execution": true, "note": "Repo copy, a June 2026 Drive copy and a November 2026 ClickUp doc. Which one is authoritative is unconfirmed." }
+      ]
+    },
+    "aeo": {
+      "label": "AEO Buyer Questions Map",
+      "tools": { "read": ["list_buyer_questions"], "write": [] },
+      "skills": [
+        { "name": "question-coverage-audit", "state": "current", "approved_for_execution": true },
+        { "name": "verified-answer-content-plan", "state": "current", "approved_for_execution": true }
+      ],
+      "note": "No write tool yet: the buyer question registry is still a release candidate and imports are paused."
+    },
+    "authority": {
+      "label": "Business Authority Map",
+      "tools": {
+        "read": ["get_authority_map", "list_authority_records"],
+        "write": ["upsert_authority_entity", "upsert_authority_profile", "upsert_authority_opportunity"]
+      },
+      "skills": [],
+      "note": "No authority skill is written. Citations, listings, reviews, backlinks and baselines are read-only through tools until a collector or import is approved."
+    },
+    "ai_visibility": { "label": "AI Visibility", "tools": { "read": [], "write": [] }, "skills": [], "note": "Not built." },
+    "local_seo": {
+      "label": "Local SEO",
+      "tools": { "read": [], "write": [] },
+      "skills": [{ "name": "local-seo-management", "state": "draft_candidate", "approved_for_execution": false, "note": "Marked not authorized for production execution or import." }],
+      "note": "Gated: Google Business Profile API access and contract scope are not validated."
+    },
+    "google_ads": {
+      "label": "Google Ads",
+      "tools": { "read": [], "write": [] },
+      "skills": [
+        { "name": "google-ads-management", "state": "draft_candidate", "approved_for_execution": false },
+        { "name": "google-ads-reporting", "state": "draft_candidate", "approved_for_execution": false },
+        { "name": "windsor-google-ads", "state": "current", "approved_for_execution": true, "note": "Read and analysis. People make every account change." },
+        { "name": "paid-search-lead-quality-audit", "state": "current", "approved_for_execution": true }
+      ],
+      "note": "Gated: Google Ads access and contract scope are not validated. Budget changes are always a person's decision."
+    }
+  },
+  "cross_module_skills": [
+    { "name": "client-provisioning", "state": "draft_candidate", "approved_for_execution": false },
+    { "name": "client-operations", "state": "draft_candidate", "approved_for_execution": false },
+    { "name": "supabase-prod-guard", "state": "exists_not_reviewed", "approved_for_execution": false, "note": "Relevant to the Dev-first rule." }
+  ],
+  "capabilities_without_a_skill": [
+    "project management", "task management", "delegation", "client context", "QA", "execution logging", "client communication", "exception management"
+  ],
+  "routine_register": "public.automation_routines (read with list_routines). The register records routines; it does not run them."
+}
