@@ -23,11 +23,12 @@ import { z } from "https://esm.sh/zod@3.23.8";
 import { COLLECTION_STATUSES, ENTRY_POINT_LABELS, evaluateReport, HEALTH_CHECKS, MAX_ENTRY_POINTS, resolveSite, type HealthCheckName, type MonitoredSiteRef } from "./healthEvaluator.ts";
 import type { OpsFactory, OpsHelpers, OpsModule } from "./opsKit.ts";
 import { editOps } from "./opsEdits.ts";
+import { aiVisibilityOps } from "./opsAiVisibility.ts";
 import { localAdsOps } from "./opsLocalAds.ts";
 import { monitoringOps } from "./opsMonitoring.ts";
 
 // Operation modules. Each file exports one factory (see opsKit.ts).
-const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps, monitoringOps];
+const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps, monitoringOps, aiVisibilityOps];
 
 // ---------------------------------------------------------------------------
 // Errors
