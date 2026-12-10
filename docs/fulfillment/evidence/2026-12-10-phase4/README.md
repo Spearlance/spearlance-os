@@ -1,5 +1,7 @@
 # Phase 4 evidence: remaining modules (Dev only)
 
+> Screenshots named in this file are stored in Google Drive, not in the repository. See [`../SCREENSHOTS.md`](../SCREENSHOTS.md).
+
 Date: 2026-12-10. Environment: Dev Supabase `zlljsdaxsggkasvympku`. Production was not contacted. Nothing was written to ClickUp. No routine was started or scheduled.
 
 ## What was built

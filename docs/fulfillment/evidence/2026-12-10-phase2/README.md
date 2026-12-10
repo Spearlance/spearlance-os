@@ -1,5 +1,7 @@
 # Phase 2 evidence: canonical data and first vertical slice
 
+> Screenshots named in this file are stored in Google Drive, not in the repository. See [`../SCREENSHOTS.md`](../SCREENSHOTS.md).
+
 Date: 2026-12-10. Environment: Dev only (`zlljsdaxsggkasvympku`). Production was not contacted.
 All data is synthetic (Demo Construction Co; one question on Sunshine Dental to detect leaks).
 

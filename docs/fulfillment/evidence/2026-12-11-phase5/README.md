@@ -1,5 +1,7 @@
 # Phase 5 evidence: integration paths, editing, monitoring and registry (Dev only)
 
+> Screenshots named in this file are stored in Google Drive, not in the repository. See [`../SCREENSHOTS.md`](../SCREENSHOTS.md).
+
 Dates: 2026-12-10 to 2026-12-11. Environment: Dev Supabase `zlljsdaxsggkasvympku`.
 Production: one read-only query of the client list for the Duda mapping dry run;
 no writes. ClickUp: one synthetic test task in the approved synthetic folder in

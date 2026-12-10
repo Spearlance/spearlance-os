@@ -21,7 +21,11 @@
 --     not touched either.
 --
 -- What is deliberately NOT in this file: credentials, tokens, keys, chat
--- channel or user ids, and people's names. Access needs are described in words.
+-- channel or user ids, people's names, and client names. Access needs are
+-- described in words. Clients are written as "Client A" to "Client G"; that
+-- label also replaces the client name inside routine keys and Viktor paths, so
+-- those paths are not the literal ones. The key to the labels is kept outside
+-- the repository.
 --
 -- Schedules: 'schedule_cron' is the raw expression where the inventory gives
 -- one (the four database jobs). For the Viktor routines the inventory gives
@@ -132,11 +136,11 @@ FROM (VALUES
    'Paused in the scheduler. Creates no new workbook and writes no fulfillment records.'),
 
   -- ---- One-client reporting feeds --------------------------------------------
-  ('invictus-clickup-daily-metrics', 'Invictus ClickUp daily metrics',
-   'Deterministic daily Search Console and Google Ads metric feeds for the two Invictus brands into existing ClickUp reporting records.',
+  ('client-a-clickup-daily-metrics', 'Client A ClickUp daily metrics',
+   'Deterministic daily Search Console and Google Ads metric feeds for the two Client A brands into existing ClickUp reporting records.',
    'Keep the client''s ClickUp reporting records current.',
    NULL, 'viktor', 'viktor',
-   'Viktor path /clients/invictus-clickup/daily-metrics. Scripts: /work/skills/integrations/clickup/data/invictus_setup/sync/ (daily_metrics.py, scheduled_entry.py, run_sync.py)',
+   'Viktor path /clients/client-a-clickup/daily-metrics. Scripts: /work/skills/integrations/clickup/data/client_a_setup/sync/ (daily_metrics.py, scheduled_entry.py, run_sync.py)',
    'schedule', 'Daily 8:00 AM America/New_York', '0 8 * * *', 'America/New_York',
    'active', 'documented', 'single_client', false,
    ARRAY['Google Search Console', 'Google Ads'],
@@ -146,11 +150,11 @@ FROM (VALUES
    ARRAY[]::text[],
    'Serves SEO and Google Ads reporting, so no single module is set.'),
 
-  ('invictus-clickup-hourly-submissions', 'Invictus ClickUp hourly form submissions',
-   'Hourly Duda form-submission feeds for the two Invictus brands into ClickUp.',
+  ('client-a-clickup-hourly-submissions', 'Client A ClickUp hourly form submissions',
+   'Hourly Duda form-submission feeds for the two Client A brands into ClickUp.',
    'Report form submissions. It is not an end-to-end form-delivery test and does not show that leads are qualified.',
    'website', 'viktor', 'viktor',
-   'Viktor path /clients/invictus-clickup/hourly-submissions. Scripts: /work/skills/integrations/clickup/data/invictus_setup/sync/ (hourly_submissions.py, scheduled_entry.py, run_sync.py)',
+   'Viktor path /clients/client-a-clickup/hourly-submissions. Scripts: /work/skills/integrations/clickup/data/client_a_setup/sync/ (hourly_submissions.py, scheduled_entry.py, run_sync.py)',
    'schedule', 'Hourly (minute not documented)', NULL, 'America/New_York',
    'active', 'documented', 'single_client', NULL,
    ARRAY['Duda form submissions'],
@@ -160,11 +164,11 @@ FROM (VALUES
    ARRAY[]::text[],
    'Not a result for the forms check in the website check catalogue: it reports submissions, it does not test delivery.'),
 
-  ('invictus-clickup-weekly-pages', 'Invictus ClickUp weekly page metrics',
+  ('client-a-clickup-weekly-pages', 'Client A ClickUp weekly page metrics',
    'Weekly refresh of Search Console page metrics on the existing canonical ClickUp workbook pages.',
    'Keep page metrics current on the existing workbook pages.',
    'seo', 'viktor', 'viktor',
-   'Viktor path /clients/invictus-clickup/weekly-pages. Scripts: /work/skills/integrations/clickup/data/invictus_setup/sync/ (weekly_pages.py, scheduled_entry.py, run_sync.py)',
+   'Viktor path /clients/client-a-clickup/weekly-pages. Scripts: /work/skills/integrations/clickup/data/client_a_setup/sync/ (weekly_pages.py, scheduled_entry.py, run_sync.py)',
    'schedule', 'Mondays 8:30 AM America/New_York', '30 8 * * 1', 'America/New_York',
    'active', 'documented', 'single_client', NULL,
    ARRAY['Google Search Console'],
@@ -174,23 +178,23 @@ FROM (VALUES
    ARRAY[]::text[],
    'Do not duplicate these page records in another autonomous writer.'),
 
-  ('invictus-weekly-kpi', 'Invictus weekly KPI draft',
+  ('client-a-weekly-kpi', 'Client A weekly KPI draft',
    'Drafts a weekly website, search, ads and leads summary for the owner to review.',
    'Prepare the weekly client summary as a draft. It never sends the client email itself.',
-   NULL, 'viktor', 'viktor', 'Viktor path /clients/invictus-weekly-kpi',
+   NULL, 'viktor', 'viktor', 'Viktor path /clients/client-a-weekly-kpi',
    'schedule', 'Fridays 8:00 AM America/New_York', '0 8 * * 5', 'America/New_York',
    'active', 'documented', 'single_client', NULL,
-   ARRAY['Sources also read by the Invictus ClickUp feeds (search, ads, form submissions)'],
+   ARRAY['Sources also read by the Client A ClickUp feeds (search, ads, form submissions)'],
    ARRAY['Draft summary for the owner'],
-   'Viktor''s managed connections to the same sources as the Invictus ClickUp feeds.',
+   'Viktor''s managed connections to the same sources as the Client A ClickUp feeds.',
    'Not documented in the inventory.',
-   ARRAY['invictus-clickup-daily-metrics', 'invictus-clickup-hourly-submissions', 'invictus-clickup-weekly-pages'],
+   ARRAY['client-a-clickup-daily-metrics', 'client-a-clickup-hourly-submissions', 'client-a-clickup-weekly-pages'],
    'Draft only. A person sends anything that goes to the client.'),
 
-  ('ppt-gbp-weekly', 'PPT Business Profile weekly',
+  ('client-b-gbp-weekly', 'Client B Business Profile weekly',
    'Weekly matched-window Google Business Profile interactions per clinic, kept as private snapshots with a readout.',
    'Local performance reporting. It does not import profiles or reviews into the Business Authority map.',
-   'local_seo', 'viktor', 'viktor', 'Viktor path /clients/ppt-gbp-weekly',
+   'local_seo', 'viktor', 'viktor', 'Viktor path /clients/client-b-gbp-weekly',
    'schedule', 'Mondays 9:00 AM America/New_York', '0 9 * * 1', 'America/New_York',
    'active', 'documented', 'single_client', NULL,
    ARRAY['Google Business Profile performance'],
@@ -214,10 +218,10 @@ FROM (VALUES
    ARRAY[]::text[],
    'Not a fulfillment module routine. Recorded because it writes a SpearlanceOS table on a schedule.'),
 
-  ('fairs-comment-watch', 'Fairs website comment watch',
+  ('client-c-comment-watch', 'Client C website comment watch',
    'Every 15 minutes, when its condition is met, reads the canonical Duda-comment tasks and sends private change alerts, keeping local delivery receipts.',
    'Follow through on website change requests. It is not an uptime check and does not show that every source notification arrived.',
-   'website', 'viktor', 'viktor', 'Viktor path /clients/fairs-comment-watch',
+   'website', 'viktor', 'viktor', 'Viktor path /clients/client-c-comment-watch',
    'condition', 'Every 15 minutes, condition-gated', '*/15 * * * *', 'America/New_York',
    'active', 'documented', 'single_client', NULL,
    ARRAY['SpearlanceOS Duda-comment tasks'],
@@ -227,23 +231,23 @@ FROM (VALUES
    ARRAY[]::text[],
    NULL),
 
-  ('dpi-worklog-sync', 'DPI work log sync',
-   'Daily copy of verified executed work into the existing DPI Marketing Hub work log, with a local cursor and duplicate check.',
+  ('client-d-worklog-sync', 'Client D work log sync',
+   'Daily copy of verified executed work into the existing Client D Marketing Hub work log, with a local cursor and duplicate check.',
    'Keep the client''s work log current.',
-   NULL, 'viktor', 'viktor', 'Viktor path /dpi/worklog-sync',
+   NULL, 'viktor', 'viktor', 'Viktor path /client-d/worklog-sync',
    'schedule', 'Daily 6:00 PM America/New_York', '0 18 * * *', 'America/New_York',
    'active', 'documented', 'single_client', NULL,
    ARRAY['Verified executed work (website, content, reporting)'],
-   ARRAY['DPI Marketing Hub work log (existing)'],
+   ARRAY['Client D Marketing Hub work log (existing)'],
    'Not documented in the inventory.',
    'Not documented in the inventory.',
    ARRAY[]::text[],
    'Do not replace or double-write this log without a migration decision.'),
 
-  ('dwyer-daily-funnel', 'Dwyer daily funnel report',
+  ('client-e-daily-funnel', 'Client E daily funnel report',
    'Daily private report of leads, bookings and wins.',
    'Reporting only. Not website health.',
-   NULL, 'viktor', 'viktor', 'Viktor path /clients/dwyer-daily-funnel',
+   NULL, 'viktor', 'viktor', 'Viktor path /clients/client-e-daily-funnel',
    'schedule', 'Daily 7:00 AM America/New_York', '0 7 * * *', 'America/New_York',
    'active', 'documented', 'single_client', NULL,
    ARRAY['GoHighLevel leads, bookings and wins'],
@@ -267,10 +271,10 @@ FROM (VALUES
    ARRAY[]::text[],
    'Covers a portfolio of accounts; which platforms and clients is not listed in the inventory. Reconcile with google-ads-review before either writes fulfillment records.'),
 
-  ('dwyer-daily-fb', 'Dwyer daily paid social report',
+  ('client-e-daily-fb', 'Client E daily paid social report',
    'Daily paid-media report for one client.',
    'Paid-media reporting inside existing approval boundaries. Not an input to the daily health log.',
-   NULL, 'viktor', 'viktor', 'Viktor path /clients/dwyer-daily-fb',
+   NULL, 'viktor', 'viktor', 'Viktor path /clients/client-e-daily-fb',
    'schedule', 'Daily 5:00 PM America/New_York', '0 17 * * *', 'America/New_York',
    'active', 'documented', 'single_client', NULL,
    ARRAY['Paid social performance data'],
@@ -280,10 +284,10 @@ FROM (VALUES
    ARRAY[]::text[],
    NULL),
 
-  ('dwyer-media-buyer', 'Dwyer media buyer',
+  ('client-e-media-buyer', 'Client E media buyer',
    'Paid-media decision workflow for one client, three mornings a week.',
    'Paid-media decisions inside existing approval boundaries. Not an input to the daily health log.',
-   NULL, 'viktor', 'viktor', 'Viktor path /clients/dwyer-media-buyer',
+   NULL, 'viktor', 'viktor', 'Viktor path /clients/client-e-media-buyer',
    'schedule', 'Monday, Wednesday and Friday 7:00 AM America/New_York', '0 7 * * 1,3,5', 'America/New_York',
    'active', 'documented', 'single_client', NULL,
    ARRAY['Paid media performance data'],
@@ -293,10 +297,10 @@ FROM (VALUES
    ARRAY[]::text[],
    'Changes to accounts stay behind the existing approval boundaries.'),
 
-  ('pta-ads-tracker', 'PTA ads tracker',
+  ('client-f-ads-tracker', 'Client F ads tracker',
    'Hourly account reporting tracker for one client.',
    'Adjacent reporting. Not a site health check.',
-   NULL, 'viktor', 'viktor', 'Viktor path /clients/pta-ads-tracker',
+   NULL, 'viktor', 'viktor', 'Viktor path /clients/client-f-ads-tracker',
    'schedule', 'Hourly at 10 minutes past, America/New_York', '10 * * * *', 'America/New_York',
    'active', 'documented', 'single_client', NULL,
    ARRAY['Ad account performance data'],
@@ -306,10 +310,10 @@ FROM (VALUES
    ARRAY[]::text[],
    NULL),
 
-  ('solea-ads-tracker', 'Solea ads tracker',
+  ('client-g-ads-tracker', 'Client G ads tracker',
    'Hourly account reporting tracker for one client.',
    'Adjacent reporting. Not a site health check.',
-   NULL, 'viktor', 'viktor', 'Viktor path /clients/solea-ads-tracker',
+   NULL, 'viktor', 'viktor', 'Viktor path /clients/client-g-ads-tracker',
    'schedule', 'Hourly at 5 minutes past, America/New_York', '5 * * * *', 'America/New_York',
    'active', 'documented', 'single_client', NULL,
    ARRAY['Ad account performance data'],

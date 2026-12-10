@@ -1,5 +1,7 @@
 # Permission test evidence, Dev, 2026-12-10
 
+> Screenshots named in this file are stored in Google Drive, not in the repository. See [`../SCREENSHOTS.md`](../SCREENSHOTS.md).
+
 Environment: Supabase Dev project `zlljsdaxsggkasvympku` only. Production was not contacted.
 
 ## Summary

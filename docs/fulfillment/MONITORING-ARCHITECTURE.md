@@ -159,14 +159,14 @@ keeps the tasks, approvals and work history. Nothing below is switched on.
 | SEO Watch (weekly) | Active, sources partly disconnected | SEO Workbook | Report keywords and technical issues through the existing workbook operations once its sources are reconnected. Ranking positions already have one writer (the existing rank tracker); SEO Watch should read those, not write a second set | Add a second rank or Search Console collector |
 | Review mining (monthly) | Active, sources failed on Dec 7 | Buyer Questions, Business Authority (reviews, opportunities), SEO Workbook | Submit candidate questions, reviews and opportunities as unverified records; proposals become ClickUp tasks | Treat proposals as published changes; keep writing a separate sheet |
 | Bing technical weekly, Bing performance monthly | Paused | SEO Workbook (technical issues, snapshots) | When resumed, report into the workbook instead of a separate store | Resume automatically |
-| Invictus ClickUp daily metrics, hourly submissions, weekly pages | Active | SEO Workbook, Google Ads, Website (form submissions) | Leave as they are for now. Later, either point them at SpearlanceOS and let ClickUp read from it, or keep ClickUp as the only store for those figures. One or the other | Write the same figures to both |
-| Invictus weekly KPI draft | Active | Reporting | Later reads from SpearlanceOS instead of re-reading sources | Auto-send |
-| PPT GBP weekly | Active | Local SEO | Report monthly profile figures through `record_gbp_metrics` once Local SEO is live for that client | Import profiles or reviews without review |
-| Client ads check (daily), PTA and Solea ads trackers (hourly), Dwyer media routines | Active | Google Ads | Later report daily figures through `record_ads_metrics`. Proposed changes go through `propose_ads_change` and stay proposals | Let any of them change campaigns through SpearlanceOS |
+| Client A ClickUp daily metrics, hourly submissions, weekly pages | Active | SEO Workbook, Google Ads, Website (form submissions) | Leave as they are for now. Later, either point them at SpearlanceOS and let ClickUp read from it, or keep ClickUp as the only store for those figures. One or the other | Write the same figures to both |
+| Client A weekly KPI draft | Active | Reporting | Later reads from SpearlanceOS instead of re-reading sources | Auto-send |
+| Client B GBP weekly | Active | Local SEO | Report monthly profile figures through `record_gbp_metrics` once Local SEO is live for that client | Import profiles or reviews without review |
+| Client ads check (daily), Client F and Client G ads trackers (hourly), Client E media routines | Active | Google Ads | Later report daily figures through `record_ads_metrics`. Proposed changes go through `propose_ads_change` and stay proposals | Let any of them change campaigns through SpearlanceOS |
 | `windsor-sync-nightly` (Supabase job) | Active | Google Ads, reporting | Reconcile what it already stores before any other writer of ads figures is added | Add a parallel provider-data writer |
 | Client health pass (weekly) | Active | Account success (not the health log) | Unchanged. It writes account-success logs, a different record | Confuse it with the Daily Health Log |
 | PM end of day, PM morning | Active, paused | Work coordination | Unchanged; ClickUp remains the task tool | Build a parallel work queue |
-| Fairs comment watch, DPI worklog sync, Dwyer daily funnel | Active | Client-specific | Unchanged | Double-write |
+| Client C comment watch, Client D worklog sync, Client E daily funnel | Active | Client-specific | Unchanged | Double-write |
 | Heartbeat, workflow discovery | Active | Cross-module | Unchanged; findings can open tasks | Rely on them for guaranteed coverage |
 | `seo-orchestrator`, `keyword-serp-check` (production functions), Auto Blogger | Not verified as scheduled / held | SEO Workbook | Reconcile before any production cutover (see `SEO-TABLE-WRITERS.md`) | Assume they are idle |
 
@@ -175,7 +175,7 @@ stays agent-and-person maintained through the module's own operations until a
 collector is justified.
 
 Order of connection, by value for effort: site check (now), Lighthouse result,
-PPT GBP figures, ads daily figures, SEO Watch, review mining.
+Client B GBP figures, ads daily figures, SEO Watch, review mining.
 
 ## 9. Open questions for Viktor
 
