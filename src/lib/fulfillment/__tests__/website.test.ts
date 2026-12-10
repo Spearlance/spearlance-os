@@ -400,12 +400,12 @@ describe("automation registry", () => {
     const history = parseRoutineHistory({
       routine: { id: "r1", routine_key: "duda-daily-monitor", name: "Daily site check" },
       runs: [{ id: "u1", status: "partial", collection_ok: true, items_processed: 42, items_failed: 1, cost: 212, cost_unit: "viktor_credits", summary: "41 reported." }],
-      totals: { runs_30_days: 3, succeeded_30_days: 2, failed_30_days: 1, cost_30_days: 600, cost_unit: "viktor_credits" },
+      totals: { runs_30_days: 3, succeeded_30_days: 2, failed_30_days: 1, partial_30_days: 0, cost_30_days: 600, cost_unit: "viktor_credits" },
       last_run_at: "2026-12-09T12:41:30Z",
       last_successful_run_at: null,
     });
     expect(history.runs[0]).toMatchObject({ status: "partial", collectionOk: true, itemsProcessed: 42, itemsFailed: 1, cost: 212 });
-    expect(history.totals).toEqual({ runs: 3, succeeded: 2, failed: 1, cost: 600, costUnit: "viktor_credits" });
+    expect(history.totals).toEqual({ runs: 3, succeeded: 2, failed: 1, partial: 0, cost: 600, costUnit: "viktor_credits" });
     expect(parseRoutineHistory(null)).toMatchObject({ routine: null, runs: [], totals: null });
   });
 

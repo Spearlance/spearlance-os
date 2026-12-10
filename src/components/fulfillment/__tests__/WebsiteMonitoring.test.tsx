@@ -392,7 +392,7 @@ const HISTORY = {
     { id: "u2", run_id: "csc:2026-12-09:run1", status: "partial", started_at: "2026-12-09T12:30:00Z", finished_at: "2026-12-09T12:41:30Z", collection_ok: true, items_processed: 42, items_failed: 1, items_skipped: 3, cost: 212, cost_unit: "viktor_credits", summary: "42 sites checked, 41 reported, 1 unmapped. 1 real outage.", evidence_url: null, reported_by_kind: "agent" },
     { id: "u1", run_id: "csc:2026-12-08:run1", status: "failed", started_at: null, finished_at: "2026-12-08T12:40:00Z", collection_ok: false, items_processed: 42, items_failed: 31, cost: 200, cost_unit: "viktor_credits", summary: "The monitoring network was blocked.", evidence_url: null, reported_by_kind: "agent" },
   ],
-  totals: { runs_30_days: 12, succeeded_30_days: 9, failed_30_days: 3, cost_30_days: 2500, cost_unit: "viktor_credits" },
+  totals: { runs_30_days: 12, succeeded_30_days: 9, failed_30_days: 1, partial_30_days: 2, cost_30_days: 2500, cost_unit: "viktor_credits" },
   last_run_at: "2026-12-09T12:41:30Z",
   last_successful_run_at: "2026-12-08T12:40:00Z",
 };
@@ -831,7 +831,8 @@ describe("Routines registry", () => {
     expect(await sent("get_routine_history")).toEqual({ routine_key: "duda-daily-monitor", limit: 50 });
     expect(history).toHaveTextContent("Runs, last 30 days12");
     expect(history).toHaveTextContent("Succeeded9");
-    expect(history).toHaveTextContent("Failed or partly succeeded3");
+    expect(history).toHaveTextContent("Partly succeeded2");
+    expect(history).toHaveTextContent("Failed1");
     expect(history).toHaveTextContent("2,500 Viktor credits");
     const runs = within(history).getAllByTestId("routine-run");
     expect(runs).toHaveLength(2);

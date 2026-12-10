@@ -1153,6 +1153,8 @@ export interface RoutineTotals {
   succeeded: number;
   /** Failed and partly succeeded runs together. */
   failed: number;
+  /** Runs that finished but could not cover everything. */
+  partial: number;
   cost: number | null;
   costUnit: string | null;
 }
@@ -1206,6 +1208,7 @@ export function parseRoutineHistory(value: unknown): RoutineHistory {
           runs: count(totals.runs_30_days) ?? 0,
           succeeded: count(totals.succeeded_30_days) ?? 0,
           failed: count(totals.failed_30_days) ?? 0,
+          partial: count(totals.partial_30_days) ?? 0,
           cost: count(totals.cost_30_days),
           costUnit: text(totals.cost_unit),
         }

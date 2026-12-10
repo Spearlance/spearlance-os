@@ -229,7 +229,8 @@ function RunHistory({ routine, limited }: { routine: RegistryRoutine; limited: b
               <Fields>
                 <Field label="Runs, last 30 days">{data.totals.runs}</Field>
                 <Field label="Succeeded">{data.totals.succeeded}</Field>
-                <Field label="Failed or partly succeeded">{data.totals.failed}</Field>
+                <Field label="Partly succeeded">{data.totals.partial}</Field>
+                <Field label="Failed">{data.totals.failed}</Field>
                 <Field label="Cost, last 30 days">{costAmount(data.totals.cost, data.totals.costUnit) ?? "Not reported"}</Field>
               </Fields>
             )}
