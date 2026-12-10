@@ -24,9 +24,10 @@ import { COLLECTION_STATUSES, ENTRY_POINT_LABELS, evaluateReport, HEALTH_CHECKS,
 import type { OpsFactory, OpsHelpers, OpsModule } from "./opsKit.ts";
 import { editOps } from "./opsEdits.ts";
 import { localAdsOps } from "./opsLocalAds.ts";
+import { monitoringOps } from "./opsMonitoring.ts";
 
 // Operation modules. Each file exports one factory (see opsKit.ts).
-const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps];
+const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps, monitoringOps];
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -1177,7 +1178,7 @@ async function getWebsiteHealth(caller: Caller, input: z.infer<typeof schemas.ge
   if (latest.error) throw fromRpc("fulfillment_latest_site_checks", latest.error);
   const page = paged(health.data, offset, input.limit);
   // Coverage is spelled out on every day so a partly tested day cannot be read as verified.
-  const rows = page.rows.map((r) => ({
+  const rows: Row[] = (page.rows as Row[]).map((r) => ({
     ...r,
     checks_total: HEALTH_CHECKS.length,
     untested: HEALTH_CHECKS.filter((c) => r[c] === "unknown"),
@@ -1975,7 +1976,7 @@ const MODULE_TOOLS: Tool[] = [
   },
   {
     name: "get_website_health",
-    description: "The Daily Health Log for a client: one record per website per day, newest first. Each check is pass, warn, fail or unknown; unknown means it was not tested. Read-only. Needs an active Website module.",
+    description: "The Daily Health Log for a client: one record per website per day, newest first. Each check is pass, warn, fail or unknown; unknown means it was not tested. Every day carries its coverage (checks_tested of 8, untested, fully_tested, coverage_label) and health_summary, which is 'pass' only when all eight checks were tested and passed. Also returns the client's monitored sites, the newest result of each check that does not run daily, and the check catalogue. Read-only. Needs an active Website module.",
     annotations: READ,
     inputSchema: {
       type: "object",
@@ -1985,6 +1986,7 @@ const MODULE_TOOLS: Tool[] = [
         from: { type: "string", format: "date" },
         to: { type: "string", format: "date" },
         overall_status: { type: "string", enum: [...CHECK_RESULTS] },
+        include_reports: { type: "boolean", description: "Also return every report received for the days listed (the history, including an earlier failure on a day that recovered)." },
         ...pagingProps,
       },
       required: ["client_id"],
@@ -1993,7 +1995,7 @@ const MODULE_TOOLS: Tool[] = [
   },
   {
     name: "record_health_check",
-    description: "Report what a monitor measured for ONE website on ONE day. Send the raw measurements in probe; pass, warn and fail are worked out from them by fixed rules. Anything you did not measure stays unknown. A second report the same day updates the same record and never erases a tested result. This does not run a check and does not alert anyone.",
+    description: "Report what a monitor measured for ONE website on ONE day. The site must already be an active monitored site of the client (find_monitored_site); otherwise the report is refused with MAPPING_MISSING and nothing is created. Send raw measurements (entry_points, probe); pass, warn and fail are worked out from them by fixed rules, and measurements override anything stated in checks. Anything you did not measure stays unknown. Send submission_id so a retry is not counted twice. If the collection itself cannot be trusted (for example the monitoring network was blocked), send collection.status 'untrusted': every check of that report is then stored as unknown and earlier trusted results of the day are kept. A later report the same day shows the latest state; the earlier one stays in the history. This does not run a check and does not alert anyone.",
     annotations: WRITE,
     inputSchema: {
       type: "object",
@@ -2002,6 +2004,39 @@ const MODULE_TOOLS: Tool[] = [
         site_url: { type: "string", description: "Site root, for example https://example.com/." },
         check_date: { type: "string", format: "date", description: "The day measured, within the last 7 days." },
         collector: { type: "string", description: "The routine_key of the monitor reporting, from list_routines." },
+        submission_id: { type: "string", minLength: 8, maxLength: 200, description: "Idempotency key (letters, digits, . : - _). The same id for the same site and day is accepted once; sending it again returns duplicate: true and changes nothing. Use a new id for new evidence." },
+        observed_at: { type: "string", format: "date-time", description: "When the measurements were taken (with offset). Defaults to now. A report older than the state already shown is kept in the history but not applied." },
+        entry_points: {
+          type: "array",
+          maxItems: MAX_ENTRY_POINTS,
+          description: "Every way into the site that was requested. Reachability fails if any https entry point did not answer or ended in HTTP 400 or above, or if any entry point ended on a host that is not this site (even with HTTP 200). A true subdomain has only https_host and http_host.",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["label", "requested_url"],
+            properties: {
+              label: { type: "string", enum: [...ENTRY_POINT_LABELS] },
+              requested_url: { type: "string", description: "The address requested, for example http://example.com/." },
+              ok: { type: "boolean", description: "A response came back at all. Not the same as a healthy status." },
+              http_status: { type: "integer", description: "Final status after redirects." },
+              final_url: { type: "string", description: "Where the request ended after redirects." },
+              error: { type: "string", maxLength: 300, description: "The request error when no response came back." },
+              redirect_hops: { type: "integer" },
+              skipped: { type: "boolean", description: "True when this entry point was deliberately not requested." },
+            },
+          },
+        },
+        collection: {
+          type: "object",
+          additionalProperties: false,
+          required: ["status"],
+          description: "How trustworthy this collection was. Leave out for a normal run.",
+          properties: {
+            status: { type: "string", enum: [...COLLECTION_STATUSES], description: "ok; partial (some checks could not be collected: say which in reason); untrusted (do not believe this run: stored as unknown)." },
+            reason: { type: "string", maxLength: 500, description: "Required for partial and untrusted." },
+          },
+        },
+        confirmed: { type: "boolean", description: "An independent second look (another network or a browser) agreed with this report." },
         probe: {
           type: "object",
           additionalProperties: false,
@@ -2012,6 +2047,8 @@ const MODULE_TOOLS: Tool[] = [
             tls_valid: { type: "boolean" },
             tls_expires_on: { type: "string", format: "date" },
             domain_expires_on: { type: "string", format: "date" },
+            domain_expiry_source: { type: "string", enum: ["rdap", "whois", "registrar_account", "other"], description: "Where domain_expires_on came from. Anything but 'other' is registry evidence and also updates the domain record's expiry date." },
+            domain_lookup_error: { type: "string", maxLength: 200, description: "The registry lookup failed. The check stays unknown: a failed lookup is not an expired domain." },
             redirects_to_https: { type: "boolean" },
             robots_txt_status: { type: "integer" },
             robots_blocks_all: { type: "boolean" },
@@ -2039,23 +2076,42 @@ const MODULE_TOOLS: Tool[] = [
   },
   {
     name: "list_routines",
-    description: "The routine register: every known routine, who triggers it, its schedule and whether it is active, paused, held or only proposed. Read-only. Being listed does not start or approve a routine.",
+    description: "The routine register: every known fulfillment automation wherever it runs, with its purpose, platform, code location, trigger and schedule, clients, sources, destinations, access needs, cost, failure behaviour, dependencies, last run and last successful run. registry_status separates documented (recorded, not checked here), verified_active (an admin confirmed it), proposed, paused, held and retired. Read-only. Being listed does not start or approve a routine.",
     annotations: READ,
-    inputSchema: { type: "object", properties: { client_id: idProp("Also include routines registered for this client.") }, additionalProperties: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: idProp("Also include routines registered for this client."),
+        registry_status: { type: "string", enum: [...REGISTRY_STATUSES] },
+        module_key: { type: "string", description: "Only routines of this module, for example website or seo." },
+        execution_platform: { type: "string", description: "Only routines that run on this platform, for example viktor or supabase_cron." },
+      },
+      additionalProperties: false,
+    },
   },
   {
     name: "report_routine_run",
-    description: "Tell the register how the last run of an ACTIVE registered routine went. It cannot change a routine's state, schedule or approval, and it is refused for a routine that is only proposed.",
+    description: "Tell the register how a run of a registered routine went. Adds one entry to the routine's run history (the same run_id again changes nothing) and updates its last run; the last SUCCESSFUL run is kept separately. Say whether the routine itself worked in collection_ok, separately from what it found. It cannot change a routine's status, schedule or approval, never makes a routine verified, and is refused for a routine that is not registered as running (proposed, held, retired, or documented without a person confirming it runs). Give succeeded or status.",
     annotations: WRITE,
     inputSchema: {
       type: "object",
       properties: {
         routine_key: { type: "string" },
-        succeeded: { type: "boolean" },
+        succeeded: { type: "boolean", description: "True only for a fully successful run. Optional when status is given." },
+        status: { type: "string", enum: [...RUN_STATUSES], description: "succeeded; partial (some of the work failed); failed; skipped (the routine decided not to run, for example a condition was not met)." },
         note: { type: "string", maxLength: 500 },
         client_id: idProp("Only for a routine registered for one client."),
+        run_id: { type: "string", minLength: 8, maxLength: 200, description: "Idempotency key for this run (letters, digits, . : - _)." },
+        started_at: { type: "string", format: "date-time" },
+        finished_at: { type: "string", format: "date-time", description: "Defaults to now. Within the last 35 days." },
+        collection_ok: { type: "boolean", description: "Did the routine collect and deliver what it was meant to? Not what it found." },
+        items_processed: { type: "integer", minimum: 0 },
+        items_failed: { type: "integer", minimum: 0 },
+        cost: { type: "number", minimum: 0 },
+        cost_unit: { type: "string", enum: ["viktor_credits", "usd", "none", "unknown"] },
+        evidence_url: { type: "string", description: "Where the evidence of this run can be read (http or https)." },
       },
-      required: ["routine_key", "succeeded"],
+      required: ["routine_key"],
       additionalProperties: false,
     },
   },
