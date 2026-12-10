@@ -50,14 +50,20 @@ Status key: `[x]` done and evidenced, `[~]` partly done, `[ ]` not started, `[!]
 - [x] Tests: unauthorized, cross-client, disabled-module (92 API/MCP checks, 37 database checks); one page update visible in every related view; unknown coverage kept apart from confirmed gaps
 - [x] Query speed checked at 2,000 questions (12 ms after an access-rule fix; 1.4 s before)
 - [~] Not done: real MCP client connection, agent credentials, rate limiting, request log, write paths, AI Visibility tables (2.9), Preview check
-- [ ] **Review gate: Garrett approves before Phase 3.** Evidence: `evidence/2026-12-10-phase2/README.md`
+- [x] **Review gate: Garrett approved moving to Phase 3 (2026-12-10).** Evidence: `evidence/2026-12-10-phase2/README.md`
 
 ## Phase 3: work coordination and QA
 
-- [ ] Task references, outbox, receipts, QA adapter, approvals
-- [ ] End-to-end path in Clients Sandbox with synthetic records
-- [ ] Failure tests: replay, duplicate, timeout, wrong board, cross-client, failed QA, expired approval
-- [ ] Legacy task entry points reviewed with Garrett; none removed
+Started 2026-12-10 on Garrett's instruction (Phase 2 gate approved; ClickUp destination is `Active Clients`). Dev only.
+
+- [x] Task references, outbox, receipts, QA requests, approvals (migration `20261210160000`, applied to Dev)
+- [x] One revocable account per agent (D11); agents see only assigned clients
+- [x] API and MCP work tools; worker and webhook receiver deployed to Dev (worker not scheduled, webhook not registered)
+- [~] End-to-end path in Clients Sandbox with synthetic records: done up to the ClickUp call. **Blocked:** no ClickUp API token in Dev (D9) and no synthetic client folder in `Active Clients`
+- [x] Failure tests: replay, duplicate, timeout, wrong board, cross-client, failed QA, expired approval (83 database, 23 worker, 80 API/MCP checks; timeout and wrong board against a fake ClickUp)
+- [~] Legacy task entry points listed with a proposed treatment; none changed or removed. **Still to review with Garrett**
+- [~] Not done: `update_client_task`, long-lived agent keys, real MCP client connection, rate limiting, request log
+- [ ] **Review gate: Garrett approves before Phase 4.** Evidence: `evidence/2026-12-10-phase3/README.md`
 
 ## Phase 4: remaining modules
 

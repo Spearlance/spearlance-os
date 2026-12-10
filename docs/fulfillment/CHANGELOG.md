@@ -2,6 +2,24 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: Phase 3 built in Dev (work coordination and QA)
+
+Requested by Garrett on 2026-12-10 ("move on to Phase 3. Use Active Clients"). Dev only; production not contacted; nothing written to ClickUp.
+
+**Decision recorded:** D6, ClickUp destination is the `Active Clients` structure (one folder per client, one list per service).
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261210160000_fulfillment_work_coordination`: nine new tables, typed write functions, worker functions. Changed existing objects: `can_access_fulfillment` now also accepts an active agent assigned to the client; two read policies (module catalogue, journey stages) now also admit agents; two added read policies let agents read assigned clients' pages and services.
+- Deployed `fulfillment-api` v2 and `fulfillment-mcp` v2 (work operations added) and two new functions, `fulfillment-worker` and `clickup-webhook`. No other function changed. No secret added. No schedule added.
+- Created three synthetic agent accounts, a fake (labelled) ClickUp mapping for Demo Construction Co and six synthetic tasks. A temporary synthetic admin was created and deleted.
+
+**Repository:** migration, rollback, test, service layer, worker logic with unit tests, two new functions, `config.toml` entries, the Work panel, hand-added types.
+
+**Production, ClickUp and Vercel:** not touched.
+
+Results and limits: `evidence/2026-12-10-phase3/README.md`.
+
 ## 2026-12-10: agent sign-in decided (D11)
 
 Garrett agreed: one separate, revocable account per agent; no shared key. Recorded in `AUDIT.md` section 12. Nothing built or changed in any environment.
