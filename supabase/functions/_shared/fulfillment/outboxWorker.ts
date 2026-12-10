@@ -107,6 +107,11 @@ export interface RowResult {
 
 export const NOT_CONNECTED = "ClickUp is not connected in this environment. Nothing was sent.";
 
+/** ClickUp can hand markdown back with brackets escaped ("\\[...\\]"). Markers are matched without the backslashes. */
+export function unescaped(text: string): string {
+  return text.replace(/\\/g, "");
+}
+
 export function taskMarker(taskId: string): string {
   return `[SpearlanceOS task ${taskId}]`;
 }
@@ -286,7 +291,7 @@ export interface ReadbackResult {
 
 /** Our own comments come back from ClickUp too; they are already stored, so they are left out. */
 export function foreignComments(state: ClickUpTaskState): ClickUpTaskState["comments"] {
-  return state.comments.filter((c) => !/\[SpearlanceOS comment [0-9a-f-]{36}\]/.test(c.text));
+  return state.comments.filter((c) => !/\[SpearlanceOS comment [0-9a-f-]{36}\]/.test(unescaped(c.text)));
 }
 
 export async function readBackTasks(
@@ -404,7 +409,7 @@ export function createClickUpHttp(token: string, fetchFn: FetchFn, options: { ti
         const tasks = (out.tasks as Array<Record<string, unknown>> | undefined) ?? [];
         for (const t of tasks) {
           const body = `${t.markdown_description ?? ""}\n${t.description ?? ""}\n${t.text_content ?? ""}`;
-          if (body.includes(marker)) return { id: String(t.id), url: String(t.url ?? "") };
+          if (unescaped(body).includes(marker)) return { id: String(t.id), url: String(t.url ?? "") };
         }
         if (tasks.length === 0 || out.last_page === true) break;
       }
@@ -444,7 +449,7 @@ export function createClickUpHttp(token: string, fetchFn: FetchFn, options: { ti
     async findCommentByMarker(taskId, marker) {
       const out = await request("GET", `/task/${encodeURIComponent(taskId)}/comment`);
       const comments = (out.comments as Array<Record<string, unknown>> | undefined) ?? [];
-      const hit = comments.find((c) => String(c.comment_text ?? "").includes(marker));
+      const hit = comments.find((c) => unescaped(String(c.comment_text ?? "")).includes(marker));
       return hit ? { id: String(hit.id) } : null;
     },
     async readTask(taskId) {

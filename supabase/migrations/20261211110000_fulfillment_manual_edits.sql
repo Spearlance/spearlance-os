@@ -1043,9 +1043,11 @@ BEGIN
 
   BEGIN
     INSERT INTO public.buyer_question_evaluations (client_id, question_id, coverage, answer_score, rationale, current_answer,
-      recommended_answer, method, evaluated_by, verification_status, answer_page_id, evaluator_kind)
+      recommended_answer, method, evaluated_by, verification_status, answer_page_id, evaluator_kind, evaluated_at, created_at)
+    -- The wall clock, not the transaction start: two evaluations written in one
+    -- transaction must still sort in the order they were made.
     VALUES (_client_id, q.id, _coverage, _answer_score, NULLIF(btrim(_rationale), ''), NULLIF(btrim(_current_answer), ''),
-      NULLIF(btrim(_recommended_answer), ''), v_method, auth.uid(), v_status, _answer_page_id, v_kind)
+      NULLIF(btrim(_recommended_answer), ''), v_method, auth.uid(), v_status, _answer_page_id, v_kind, clock_timestamp(), clock_timestamp())
     RETURNING * INTO e;
 
     IF _answer_page_id IS NOT NULL AND _coverage IN ('partial', 'adequate') THEN

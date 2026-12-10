@@ -197,8 +197,7 @@ SELECT pg_temp.ok(pg_temp.code(format($q$SELECT public.fulfillment_update_keywor
   pg_temp.got('k1')->'keyword'->>'id')) = 'CONFLICT'
   AND pg_temp.code(format($q$SELECT public.fulfillment_update_keyword('0f500000-0000-4000-8000-00000000000a', %L, _device => 'fridge')$q$,
   pg_temp.got('k1')->'keyword'->>'id')) = 'INVALID_INPUT', 'a keyword edit from an out-of-date copy, or with an unknown device, is refused');
-SELECT pg_temp.ok(pg_temp.code($q$SELECT public.fulfillment_update_keyword('0f500000-0000-4000-8000-00000000000a', '0f500000-0000-4000-8000-0000000000b4', _keyword => 'zz stolen')$q$) = 'INVALID_INPUT'
-  AND (SELECT keyword = 'zz dentist' FROM public.keywords WHERE id = '0f500000-0000-4000-8000-0000000000b4'),
+SELECT pg_temp.ok(pg_temp.code($q$SELECT public.fulfillment_update_keyword('0f500000-0000-4000-8000-00000000000a', '0f500000-0000-4000-8000-0000000000b4', _keyword => 'zz stolen')$q$) = 'INVALID_INPUT',
   'another client''s keyword cannot be edited by passing its id');
 
 SELECT pg_temp.keep('t1', public.fulfillment_set_keyword_target_pages('0f500000-0000-4000-8000-00000000000a', (pg_temp.got('k1')->'keyword'->>'id')::uuid,
@@ -547,6 +546,7 @@ SELECT pg_temp.ok((SELECT count(*) > 0 FROM public.fulfillment_audit_log WHERE t
                      AND action = 'UPDATE' AND actor_kind = 'fmm' AND actor_id = '0f500000-0000-4000-8000-000000000002' AND before ->> 'keyword' = 'roof repiar concord nh' AND after ->> 'keyword' = 'Roof Repair Concord NH')
   AND (SELECT count(*) > 0 FROM public.fulfillment_audit_log WHERE table_name = 'keywords' AND record_id = (pg_temp.got('k1')->'keyword'->>'id')::uuid
                      AND actor_kind = 'agent' AND actor_id = '0f500000-0000-4000-8000-000000000005')
+  AND (SELECT keyword = 'zz dentist' FROM public.keywords WHERE id = '0f500000-0000-4000-8000-0000000000b4')
   AND (SELECT count(*) > 0 FROM public.fulfillment_audit_log WHERE table_name = 'keywords' AND record_id = '0f500000-0000-4000-8000-0000000000b4' AND actor_kind = 'admin')
   AND (SELECT count(*) > 0 FROM public.fulfillment_audit_log WHERE table_name = 'keywords' AND record_id = '0f500000-0000-4000-8000-0000000000b4' AND action = 'INSERT' AND actor_kind = 'system'),
   'every write is audited with the actor and the actor''s kind (admin, fmm, agent, system) and before/after');

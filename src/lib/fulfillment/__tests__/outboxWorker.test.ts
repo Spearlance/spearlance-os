@@ -642,3 +642,18 @@ describe("ClickUp webhook", () => {
     expect(parseClickUpEvent(JSON.stringify({ webhook_id: "w", event: "x", history_items: [] }))).toBeNull();
   });
 });
+
+describe("markers that ClickUp hands back escaped", () => {
+  it("are still recognised", async () => {
+    const { unescaped, taskMarker, commentMarker, foreignComments } = await import("../../../../supabase/functions/_shared/fulfillment/outboxWorker.ts");
+    const id = "00000000-0000-4000-8000-0000000000c1";
+    const escaped = `text \\[${taskMarker(id).slice(1, -1)}\\]`;
+    expect(unescaped(escaped)).toContain(taskMarker(id));
+    const state = { status: "to do", statusType: "open", assigneeIds: [], dueDate: null, comments: [
+      { id: "1", text: `ours \\[${commentMarker(id).slice(1, -1)}\\]`, author: "a", at: "2026-12-10T00:00:00Z" },
+      { id: "2", text: "someone else's", author: "b", at: "2026-12-10T00:00:00Z" },
+    ] };
+    // deno-lint-ignore no-explicit-any
+    expect(foreignComments(state as any).map((c: { id: string }) => c.id)).toEqual(["2"]);
+  });
+});
