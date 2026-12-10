@@ -8,6 +8,7 @@ import { useClickUpModuleList } from "@/hooks/useClickUpModuleList";
 import { useFulfillmentModules } from "@/hooks/useFulfillmentModules";
 import { FulfillmentGuard } from "@/components/fulfillment/FulfillmentGuard";
 import { OpenClickUpModuleLink } from "@/components/fulfillment/OpenClickUpModuleLink";
+import { AiVisibility } from "@/components/fulfillment/ai-visibility/AiVisibility";
 import { BusinessAuthorityMap } from "@/components/fulfillment/authority/BusinessAuthorityMap";
 import { BuyerQuestionMap } from "@/components/fulfillment/buyer-questions/BuyerQuestionMap";
 import { GoogleAds } from "@/components/fulfillment/google-ads/GoogleAds";
@@ -20,7 +21,7 @@ import { moduleFromSlug, type FulfillmentModuleKey, type ModuleDefinition } from
 import NotFound from "@/pages/NotFound";
 
 /** Modules with working screens. Their tables need the full width of the page. */
-const BUILT_MODULES: readonly FulfillmentModuleKey[] = ["aeo", "seo", "authority", "website", "local_seo", "google_ads"];
+const BUILT_MODULES: readonly FulfillmentModuleKey[] = ["aeo", "seo", "authority", "website", "ai_visibility", "local_seo", "google_ads"];
 
 function ModuleScreen({ definition, clientId }: { definition: ModuleDefinition; clientId: string | undefined }) {
   switch (definition.key) {
@@ -34,6 +35,9 @@ function ModuleScreen({ definition, clientId }: { definition: ModuleDefinition; 
       return <WebsiteManagement clientId={clientId} />;
     // Local SEO and Google Ads show and record information only. Live collection and
     // any change at Google stay off until access and scope are confirmed.
+    // AI Visibility shows recorded answers only; nothing is asked of any AI platform.
+    case "ai_visibility":
+      return <AiVisibility clientId={clientId} />;
     case "local_seo":
       return <LocalSeo clientId={clientId} />;
     case "google_ads":
