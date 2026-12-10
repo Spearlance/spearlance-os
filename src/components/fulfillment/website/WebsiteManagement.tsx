@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLinkedTasks } from "@/hooks/useLinkedTasks";
-import { useWebsiteManagement } from "@/hooks/useWebsiteManagement";
+import { useMonitoredSites, useRoutineRegistry, useWebsiteHealth, useWebsiteManagement } from "@/hooks/useWebsiteManagement";
 import { EditScopeProvider } from "../shared/edit/EditScope";
 import { useEditScope } from "../shared/edit/scope";
 import { ErrorCard, LoadingCard } from "../shared/states";
@@ -30,6 +30,10 @@ export function WebsiteManagement({ clientId }: { clientId: string | undefined }
 function WebsiteManagementContent({ clientId }: { clientId: string | undefined }) {
   const { data, isLoading, isError, refetch, isFetching } = useWebsiteManagement(clientId);
   const linked = useLinkedTasks(clientId, LINKED_SOURCES);
+  // Monitoring and the registry come through the Fulfillment API. When it gives no answer, each tab shows what the direct reads loaded.
+  const health = useWebsiteHealth(clientId);
+  const monitoredSites = useMonitoredSites(clientId);
+  const registry = useRoutineRegistry(clientId);
   const [tab, setTab] = useState("pages");
   const { canEdit } = useEditScope();
 
@@ -51,7 +55,15 @@ function WebsiteManagementContent({ clientId }: { clientId: string | undefined }
         <WebsitePagesTab data={data} linked={linked} />
       </TabsContent>
       <TabsContent value="health" className="mt-0">
-        <HealthLogTab rows={data.healthChecks} linked={linked} />
+        <HealthLogTab
+          rows={data.healthChecks}
+          linked={linked}
+          monitoring={{
+            loading: health.isLoading || monitoredSites.isLoading,
+            health: health.data,
+            sites: monitoredSites.data,
+          }}
+        />
       </TabsContent>
       <TabsContent value="domains" className="mt-0">
         <DomainsToolsTab data={data} />
@@ -62,7 +74,7 @@ function WebsiteManagementContent({ clientId }: { clientId: string | undefined }
         </TabsContent>
       )}
       <TabsContent value="routines" className="mt-0">
-        <RoutinesTab routines={data.routines} />
+        <RoutinesTab routines={data.routines} registry={{ data: registry.data, isLoading: registry.isLoading }} />
       </TabsContent>
     </Tabs>
   );

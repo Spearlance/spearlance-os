@@ -3,7 +3,18 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 
 // These tests cover what a viewer without edit rights sees; the edit controls have their own tests (RecordEdits.test.tsx).
 vi.mock("@/hooks/useUserRole", () => ({ useUserRole: () => ({ role: null }) }));
-vi.mock("@/hooks/useWebsiteManagement", () => ({ useWebsiteManagement: vi.fn() }));
+// The Fulfillment API gives no answer in these tests, so every tab is the view built from the direct reads.
+vi.mock("@/hooks/useWebsiteManagement", () => {
+  const noAnswer = () => ({ data: undefined, isLoading: false, isError: true });
+  return {
+    useWebsiteManagement: vi.fn(),
+    useWebsiteHealth: noAnswer,
+    useMonitoredSites: noAnswer,
+    useRoutineRegistry: noAnswer,
+    useHealthReports: noAnswer,
+    useRoutineHistory: noAnswer,
+  };
+});
 vi.mock("@/hooks/useLinkedTasks", () => ({ useLinkedTasks: vi.fn() }));
 
 import { useLinkedTasks, type LinkedTask } from "@/hooks/useLinkedTasks";
@@ -284,32 +295,57 @@ describe("WebsiteManagement", () => {
     expect(issues).toHaveTextContent("Came back");
   });
 
-  it("shows the routines register with its plain warning and nothing that starts a routine", () => {
+  it("falls back to the older routines register, with the plain warning and nothing that starts a routine", () => {
     setup({ data: DATA });
     openTab("Routines");
+    const panel = screen.getByRole("tabpanel", { name: "Routines" });
     expect(
-      screen.getByText("This is a register of routines. Listing a routine here does not start it, schedule it or approve it."),
+      within(panel).getByText("This is an inventory. Recording or editing a routine here does not start, stop or schedule anything."),
     ).toBeInTheDocument();
+    // The registry gave no answer, so this is the older register and it says so.
+    expect(within(panel).getByRole("status")).toHaveTextContent("this is the older register");
     const table = screen.getByRole("table", { name: /Routines/ });
     const proposed = within(table).getByRole("row", { name: /Daily website health collection/ });
-    expect(proposed).toHaveTextContent("Proposed");
-    expect(proposed).toHaveTextContent("Database schedule");
-    expect(proposed).toHaveTextContent("Not reported");
+    expect(proposed).toHaveTextContent("Not classified (listed as proposed)");
+    expect(proposed).toHaveTextContent("Daily");
     expect(proposed).toHaveTextContent("No run reported");
-    // The only buttons are the column sorters and the export: nothing in a row can be pressed.
-    const panel = screen.getByRole("tabpanel", { name: "Routines" });
-    expect(within(panel).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+    // An entry the older register lists as active is not shown as verified.
+    const active = within(table).getByRole("row", { name: /Lighthouse weekly audit/ });
+    expect(active).toHaveTextContent("Not classified (listed as active)");
+    expect(active).not.toHaveTextContent("Verified");
+    // Nothing can be added, edited, started or stopped: the buttons only export, sort and open a row's details.
+    const labels = within(panel).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent ?? "");
+    expect(labels).toEqual([
       "Export routines as CSV",
       "Routine",
-      "Started by",
+      "Module",
+      "Platform",
       "Schedule",
-      "State",
+      "Status",
       "Last run",
-      "Last run time",
+      "Last successful run",
+      "Estimated monthly cost",
+      "Daily website health collection",
+      "Lighthouse weekly audit",
     ]);
-    for (const row of within(table).getAllByRole("row").slice(1)) {
-      expect(within(row).queryByRole("button")).not.toBeInTheDocument();
-    }
+    for (const label of labels) expect(label).not.toMatch(/activate|start|run now|enable|resume|approve|schedule it/i);
+
+    fireEvent.click(within(table).getByRole("button", { name: "Daily website health collection" }));
+    const detail = screen.getByRole("complementary", { name: "Routine details" });
+    expect(detail).toHaveTextContent("Run history is not available from the older register.");
+    expect(within(detail).queryByRole("button", { name: /edit/i })).not.toBeInTheDocument();
+  });
+
+  it("says the health log is the basic one when monitoring details did not load", () => {
+    setup({ data: DATA });
+    openTab("Daily Health Log");
+    const panel = screen.getByRole("tabpanel", { name: "Daily Health Log" });
+    expect(within(panel).getByRole("status")).toHaveTextContent("this is the basic log");
+    expect(within(panel).getByRole("table", { name: /Daily health log/ })).toBeInTheDocument();
+    expect(within(panel).getByRole("region", { name: "Monitored websites" })).toHaveTextContent(
+      "The list of monitored websites could not be loaded.",
+    );
+    expect(within(panel).queryByRole("region", { name: "Other checks" })).not.toBeInTheDocument();
   });
 });
 
@@ -365,6 +401,18 @@ describe("HealthLogTab", () => {
     const passed = within(cell("2026-12-08", "reachability")).getByText("Pass").closest("[data-result]") as HTMLElement;
     expect(passed).toHaveAttribute("data-result", "pass");
     expect(passed.className).toMatch(GREEN);
+  });
+
+  it("shows a partly tested day as passing so far, never as a pass", () => {
+    show();
+    // Three of eight checks passed on Dec 8 and the older field says "pass".
+    const overall = cell("2026-12-08", "overall");
+    expect(overall).toHaveTextContent(/^Passing so far$/);
+    const badge = overall.querySelector("[data-summary]") as HTMLElement;
+    expect(badge).toHaveAttribute("data-summary", "partial_pass");
+    expect(badge.className).not.toMatch(GREEN);
+    expect(badge.className).toMatch(/border-dashed/);
+    expect(cell("2026-12-08", "tested")).toHaveTextContent("3 of 8 tested");
   });
 
   it("shows a day where nothing was tested as not tested overall", () => {

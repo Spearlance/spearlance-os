@@ -77,6 +77,19 @@ function OverviewContent() {
         </div>
       )}
 
+      <p className="text-sm">
+        <Link
+          to="/fulfillment/automations"
+          className="inline-flex items-center gap-1 text-primary underline underline-offset-2"
+        >
+          Automation registry
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+        <span className="ml-2 text-muted-foreground">
+          An inventory of the routines behind these services. Nothing can be started from it.
+        </span>
+      </p>
+
       {inactive.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-sm font-medium text-muted-foreground">Not active (visible to admins only)</h2>

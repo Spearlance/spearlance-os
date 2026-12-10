@@ -1,10 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows, fetchByIds } from "@/hooks/useBuyerQuestionMap";
+import { callFulfillmentApi } from "@/hooks/useTaskLifecycle";
 import { todayISO } from "@/lib/fulfillment/modules";
 import {
   WEBSITE_PAGE_COLUMNS,
   healthLogSince,
+  parseHealthReports,
+  parseMonitoredSites,
+  parseRoutineHistory,
+  parseRoutines,
+  parseWebsiteHealth,
+  type RegistryRoutine,
+  type WebsiteHealthData,
   type ContactRow,
   type DomainAccountRow,
   type DomainRow,
@@ -228,5 +236,156 @@ export function useWebsiteManagement(clientId: string | undefined, enabled = tru
     queryFn: () => fetchWebsiteManagement(clientId as string),
     enabled: enabled && !!clientId,
     staleTime: 60 * 1000,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Monitoring and the automation registry (through the Fulfillment API) */
+/* ------------------------------------------------------------------ */
+
+/*
+ * These reads go through the Fulfillment API, which returns what the older
+ * direct reads above cannot: coverage, collection validity, entry points,
+ * monitored sites and the registry fields. None of them is retried, and a
+ * screen that gets no answer falls back to what the direct reads loaded.
+ * Every key sits under ["fulfillment", clientId], so a save refreshes them.
+ */
+
+const HEALTH_PAGE_SIZE = 200;
+const HEALTH_MAX_PAGES = 10;
+
+/** The Daily Health Log of the last 30 days with coverage, the client's monitored sites, the other checks and the catalogue. */
+export async function fetchWebsiteHealth(clientId: string, today: string = todayISO()): Promise<WebsiteHealthData> {
+  let cursor: string | null = null;
+  let result: WebsiteHealthData | null = null;
+  for (let page = 0; page < HEALTH_MAX_PAGES; page += 1) {
+    const parsed = parseWebsiteHealth(
+      await callFulfillmentApi<unknown>("get_website_health", {
+        client_id: clientId,
+        from: healthLogSince(today),
+        limit: HEALTH_PAGE_SIZE,
+        ...(cursor ? { cursor } : {}),
+      }),
+    );
+    result = result ? { ...result, days: [...result.days, ...parsed.days] } : parsed;
+    cursor = parsed.nextCursor;
+    if (!cursor) break;
+  }
+  return result as WebsiteHealthData;
+}
+
+export const websiteHealthQueryKey = (clientId: string | undefined) => ["fulfillment", clientId, "website-health"] as const;
+
+export function useWebsiteHealth(clientId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: websiteHealthQueryKey(clientId),
+    queryFn: () => fetchWebsiteHealth(clientId as string),
+    enabled: enabled && !!clientId,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
+export const monitoredSitesQueryKey = (clientId: string | undefined) => ["fulfillment", clientId, "monitored-sites"] as const;
+
+/** The websites recorded for monitoring for this client. Only an active one accepts health reports. */
+export function useMonitoredSites(clientId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: monitoredSitesQueryKey(clientId),
+    queryFn: async () => parseMonitoredSites(await callFulfillmentApi<unknown>("list_monitored_sites", { client_id: clientId as string })),
+    enabled: enabled && !!clientId,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
+export const healthReportsQueryKey = (clientId: string | undefined, siteUrl: string, checkDate: string) =>
+  ["fulfillment", clientId, "health-reports", siteUrl, checkDate] as const;
+
+/** Every report received for one site on one day, oldest first, including the ones that were not applied. */
+export function useHealthReports(clientId: string | undefined, siteUrl: string, checkDate: string, enabled = true) {
+  return useQuery({
+    queryKey: healthReportsQueryKey(clientId, siteUrl, checkDate),
+    queryFn: async () =>
+      parseHealthReports(
+        await callFulfillmentApi<unknown>("get_health_reports", {
+          client_id: clientId as string,
+          site_url: siteUrl,
+          check_date: checkDate,
+        }),
+      ),
+    enabled: enabled && !!clientId && !!siteUrl && !!checkDate,
+    staleTime: 30 * 1000,
+    retry: false,
+  });
+}
+
+export interface RoutineRegistryData {
+  routines: RegistryRoutine[];
+  /**
+   * "api": the registry as the Fulfillment API returns it. "direct": the API
+   * gave no answer, so this is the older register read straight from its
+   * table, which may lack the registry fields.
+   */
+  source: "api" | "direct";
+}
+
+/**
+ * The routines shared by all clients plus the ones registered for this
+ * client, across every module. Read-only: nothing here starts anything.
+ */
+export async function fetchRoutineRegistry(clientId: string): Promise<RoutineRegistryData> {
+  if (!UUID.test(clientId)) throw new Error("The client id is not valid.");
+  try {
+    const data = await callFulfillmentApi<{ routines?: unknown }>("list_routines", { client_id: clientId });
+    return { routines: parseRoutines(data?.routines), source: "api" };
+  } catch {
+    const rows = await fetchAllRows<RoutineRow>((from, to) =>
+      supabase
+        .from("automation_routines")
+        .select("*")
+        .or(`client_id.is.null,client_id.eq.${clientId}`)
+        .order("name")
+        .order("id")
+        .range(from, to),
+    );
+    return { routines: parseRoutines(rows), source: "direct" };
+  }
+}
+
+export const routineRegistryQueryKey = (clientId: string | undefined) => ["fulfillment", clientId, "routine-registry"] as const;
+
+export function useRoutineRegistry(clientId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: routineRegistryQueryKey(clientId),
+    queryFn: () => fetchRoutineRegistry(clientId as string),
+    enabled: enabled && !!clientId,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
+export const routineHistoryQueryKey = (clientId: string | undefined, routineId: string) =>
+  ["fulfillment", clientId, "routine-history", routineId] as const;
+
+/** One registry entry with its reported runs, newest first, and its 30-day totals. */
+export function useRoutineHistory(
+  clientId: string | undefined,
+  routine: Pick<RegistryRoutine, "id" | "routineKey" | "clientId">,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: routineHistoryQueryKey(clientId, routine.id),
+    queryFn: async () =>
+      parseRoutineHistory(
+        await callFulfillmentApi<unknown>("get_routine_history", {
+          routine_key: routine.routineKey,
+          ...(routine.clientId ? { client_id: routine.clientId } : {}),
+          limit: 50,
+        }),
+      ),
+    enabled,
+    staleTime: 30 * 1000,
+    retry: false,
   });
 }

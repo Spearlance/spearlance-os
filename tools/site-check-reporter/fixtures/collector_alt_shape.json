@@ -1,0 +1,178 @@
+{
+ "_fixture_note": "SYNTHETIC FIXTURE. Invented sites on reserved names (.invalid / example.com). Not real client data. Alternative layout: routes in a list with their URL, a run_valid field, and second-pass rows.",
+ "checked_at": "2026-12-09T12:31:04Z",
+ "site_count": 2,
+ "run_valid": true,
+ "rows": [
+  {
+   "site_name": "s-alpha001",
+   "domain": "www.alpha-client.invalid",
+   "bare": "alpha-client.invalid",
+   "is_subdomain": false,
+   "entries": [
+    {
+     "url": "https://alpha-client.invalid/",
+     "ok": false,
+     "status": null,
+     "final_url": null,
+     "hsts": true,
+     "hops": [],
+     "error": "ConnectTimeout after 20s"
+    },
+    {
+     "url": "http://alpha-client.invalid/",
+     "ok": false,
+     "status": null,
+     "final_url": null,
+     "hsts": true,
+     "hops": [],
+     "error": "ConnectTimeout after 20s"
+    },
+    {
+     "url": "https://www.alpha-client.invalid/",
+     "ok": true,
+     "status": 200,
+     "final_url": "https://www.alpha-client.invalid/",
+     "hsts": true,
+     "hops": [],
+     "error": null
+    },
+    {
+     "url": "http://www.alpha-client.invalid/",
+     "ok": true,
+     "status": 200,
+     "final_url": "https://www.alpha-client.invalid/",
+     "hsts": true,
+     "hops": [
+      "https://www.alpha-client.invalid/"
+     ],
+     "error": null
+    }
+   ],
+   "tls": {
+    "not_after": "Mar  1 12:00:00 2027 GMT",
+    "issuer": "Synthetic CA",
+    "error": null
+   },
+   "second_pass": {
+    "checked_at": "2026-12-09T12:31:20Z",
+    "entries": [
+     {
+      "url": "https://alpha-client.invalid/",
+      "ok": true,
+      "status": 200,
+      "final_url": "https://www.alpha-client.invalid/",
+      "hsts": true,
+      "hops": [
+       "https://www.alpha-client.invalid/"
+      ],
+      "error": null
+     },
+     {
+      "url": "http://alpha-client.invalid/",
+      "ok": true,
+      "status": 200,
+      "final_url": "https://www.alpha-client.invalid/",
+      "hsts": true,
+      "hops": [
+       "a",
+       "b"
+      ],
+      "error": null
+     },
+     {
+      "url": "https://www.alpha-client.invalid/",
+      "ok": true,
+      "status": 200,
+      "final_url": "https://www.alpha-client.invalid/",
+      "hsts": true,
+      "hops": [],
+      "error": null
+     },
+     {
+      "url": "http://www.alpha-client.invalid/",
+      "ok": true,
+      "status": 200,
+      "final_url": "https://www.alpha-client.invalid/",
+      "hsts": true,
+      "hops": [
+       "https://www.alpha-client.invalid/"
+      ],
+      "error": null
+     }
+    ]
+   }
+  },
+  {
+   "site_name": "s-bravo003",
+   "domain": "hub.bravo-client.invalid",
+   "bare": "bravo-client.invalid",
+   "is_subdomain": true,
+   "entries": [
+    {
+     "url": "https://hub.bravo-client.invalid/",
+     "ok": true,
+     "status": 200,
+     "final_url": "https://hub.bravo-client.invalid/",
+     "hsts": true,
+     "hops": [],
+     "error": null
+    },
+    {
+     "url": "http://hub.bravo-client.invalid/",
+     "ok": true,
+     "status": 200,
+     "final_url": "https://hub.bravo-client.invalid/",
+     "hsts": true,
+     "hops": [
+      "x"
+     ],
+     "error": null
+    },
+    {
+     "url": "https://www.hub.bravo-client.invalid/",
+     "skipped": true,
+     "error": "skipped: synthesized host"
+    },
+    {
+     "url": "http://www.hub.bravo-client.invalid/",
+     "skipped": true,
+     "error": "skipped: synthesized host"
+    }
+   ],
+   "tls": {
+    "expires": "2027-02-14T00:00:00Z",
+    "error": null
+   }
+  }
+ ],
+ "domains": {
+  "alpha-client.invalid": {
+   "host": "alpha-client.invalid",
+   "registrable": "alpha-client.invalid",
+   "nameservers": [
+    "ns1.dns.invalid",
+    "ns2.dns.invalid"
+   ],
+   "expiry": "2027-11-30",
+   "registered": "2019-04-02",
+   "days_remaining": 356,
+   "days_since_registration": 2808,
+   "error": null
+  },
+  "bravo-client.invalid": {
+   "host": "bravo-client.invalid",
+   "registrable": "bravo-client.invalid",
+   "nameservers": [
+    "ns1.dns.invalid",
+    "ns2.dns.invalid"
+   ],
+   "expiry": "2028-01-15",
+   "registered": "2019-04-02",
+   "days_remaining": 402,
+   "days_since_registration": 2808,
+   "error": null
+  }
+ },
+ "findings": []
+}
