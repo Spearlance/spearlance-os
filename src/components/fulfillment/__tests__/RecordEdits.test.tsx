@@ -67,6 +67,16 @@ import { DomainsToolsTab } from "../website/DomainsToolsTab";
 import { WebsitePageForm } from "../website/WebsitePageForm";
 import { WebsitePagesTab } from "../website/WebsitePagesTab";
 
+// The tick boxes measure themselves; jsdom has no layout, so give them a no-op observer.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 const CLIENT = "c1";
 const VERSION = "2026-12-01T10:00:00.123456+00:00";
 
@@ -585,7 +595,7 @@ describe("Pages tab", () => {
     expect(detail).toHaveTextContent("Registrar: Duda");
     expect(within(detail).getByRole("button", { name: "Edit domain" })).toBeInTheDocument();
     expect(within(detail).getByRole("button", { name: "Set linked accounts" })).toBeInTheDocument();
-    press("Alex Example");
+    press(/Alex Example/);
     const contact = screen.getByRole("complementary", { name: "Contact details" });
     expect(within(contact).getByRole("button", { name: "Edit contact" })).toBeInTheDocument();
     // A contact has no verification status of its own; its history is still offered.
