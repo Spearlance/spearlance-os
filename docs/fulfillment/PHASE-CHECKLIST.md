@@ -63,14 +63,19 @@ Started 2026-12-10 on Garrett's instruction (Phase 2 gate approved; ClickUp dest
 - [x] Failure tests: replay, duplicate, timeout, wrong board, cross-client, failed QA, expired approval (83 database, 23 worker, 80 API/MCP checks; timeout and wrong board against a fake ClickUp)
 - [~] Legacy task entry points listed with a proposed treatment; none changed or removed. **Still to review with Garrett**
 - [~] Not done: `update_client_task`, long-lived agent keys, real MCP client connection, rate limiting, request log
-- [ ] **Review gate: Garrett approves before Phase 4.** Evidence: `evidence/2026-12-10-phase3/README.md`
+- [x] **Review gate: Garrett approved moving to Phase 4 (2026-12-10).** The items marked [~] above stay open. Evidence: `evidence/2026-12-10-phase3/README.md`
 
 ## Phase 4: remaining modules
 
-- [ ] SEO Workbook and Business Authority Map
-- [ ] Website Management and Daily Health Log (reusing the existing monitor)
-- [ ] Local SEO and Google Ads, only after API access and contract scope are validated
-- [ ] Module-specific MCP tools; skills manifest and routine registry
+Started 2026-12-10 on Garrett's instruction. Dev only.
+
+- [x] SEO Workbook and Business Authority Map: records, typed writes, read-only screens with table and map views (migrations `20261210180000`, `20261210190000`, applied to Dev)
+- [~] Website Management and Daily Health Log: records, rules and screen built and tested on mock responses (migration `20261210200000`). **Not done:** the existing monitor is not connected; it is external and undocumented. No second monitor was built or scheduled
+- [ ] Local SEO and Google Ads: **gated, not built.** Waiting on validated API access and contract scope
+- [x] Module-specific MCP tools (13 added, 25 in all, narrow upserts only); routine register (12 routines listed, none started)
+- [~] Skills manifest: draft in `skills-manifest.json`; nothing approved for execution
+- [~] Not done: editing from the screens (read-only for now); real provider data
+- [ ] **Review gate: Garrett approves before Phase 5.** Evidence: `evidence/2026-12-10-phase4/README.md`
 
 ## Phase 5: pilot and migration
 

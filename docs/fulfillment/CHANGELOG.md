@@ -2,6 +2,25 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: Phase 4 built in Dev (SEO Workbook, Authority Map, Website Management)
+
+Requested by Garrett on 2026-12-10 ("Let's do Phase 4"), which also approved the Phase 3 gate. Dev only; production not contacted; nothing written to ClickUp; no routine started or scheduled.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261210180000_fulfillment_seo_workbook`, `20261210190000_fulfillment_authority_map` and `20261210200000_fulfillment_website_management`: 32 new tables, typed write functions, one graph function, 12 routines listed in the register.
+- Changed existing objects: nullable columns, constraints and indexes added to `serp_snapshots`, `competitors`, `seo_reports` and `marketing_tools`; three added read policies (competitors, SEO reports, SERP snapshots) for fulfillment SEO callers; the `fulfillment_task_refs_source` check widened to the new record types; `fulfillment_create_task` replaced with the same signature (it now checks the source record belongs to the client). No existing column, policy or row was removed.
+- Deployed `fulfillment-api` v3 and `fulfillment-mcp` v3 (13 operations added). No other function changed. No secret added. No schedule added.
+- Seeded synthetic SEO, authority and website records for Demo Construction Co and switched its Authority module to active. Rows left by the API test were removed afterwards, and a test-written "last run" on the Daily Duda monitor register entry was reset.
+
+**Repository:** three migrations with rollbacks and a test, health rules with unit tests, service operations, three read-only screens, hand-added types, a draft skills manifest. Existing files touched: `core.ts`, `fulfillment-mcp/index.ts`, `types.ts`, `FulfillmentModule.tsx` (new branches only) and `useBuyerQuestionMap.ts` (two helpers exported).
+
+**Not built:** Local SEO and Google Ads (gated on API access and contract scope).
+
+**Production, ClickUp and Vercel:** not touched.
+
+Results and limits: `evidence/2026-12-10-phase4/README.md`.
+
 ## 2026-12-10: Phase 3 built in Dev (work coordination and QA)
 
 Requested by Garrett on 2026-12-10 ("move on to Phase 3. Use Active Clients"). Dev only; production not contacted; nothing written to ClickUp.

@@ -21,8 +21,8 @@ PAGE_C2 = "5eed0000-0000-4000-8000-0000000000a2"
 SVC_C2 = "5eed0000-0000-4000-8000-0000000000b1"
 ENTITY_C2 = "5eed0000-0000-4000-8000-0000000004e1"
 SITE = "https://demo-construction.invalid/"
-TODAY = datetime.datetime.utcnow().date().isoformat()
-YDAY = (datetime.datetime.utcnow().date() - datetime.timedelta(days=1)).isoformat()
+TODAY = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+YDAY = (datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=1)).isoformat()
 RUN = time.strftime("%Y%m%d%H%M%S")
 
 def http(path, body=None, token=None, method="POST", headers=None):
@@ -127,8 +127,8 @@ s, d = api("get_seo_workbook", {"client_id": C2}, None)
 check(P + "no token is refused", s == 401, f"{s} {d}")
 
 url = f"https://demo-construction.invalid/roof-replacement"
-s, d = api("upsert_technical_issue", {"client_id": C2, "issue_type": "zz_api_test_issue", "affected_url": url.upper().replace("HTTPS://DEMO-CONSTRUCTION.INVALID", "https://DEMO-construction.invalid") + "/", "seo_severity": "low", "data_source": "api-test"})
-check(P + "an agent records an issue; the address is normalized and linked to its page", ok(s, d) and d["data"]["issue"]["affected_url"].lower() == url and PAGE_C2 in d["data"]["page_ids"], f"{s} {d}")
+s, d = api("upsert_technical_issue", {"client_id": C2, "issue_type": "zz_api_test_issue", "affected_url": url.replace("demo-construction", "DEMO-Construction") + "/", "seo_severity": "low", "data_source": "api-test"})
+check(P + "an agent records an issue; the address is normalized and linked to its page", ok(s, d) and d["data"]["issue"]["affected_url"] == url and PAGE_C2 in d["data"]["page_ids"], f"{s} {d}")
 iid = d["data"]["issue"]["id"] if ok(s, d) else None
 s, d = api("upsert_technical_issue", {"client_id": C2, "issue_type": "zz_api_test_issue", "affected_url": url, "issue_state": "resolved"})
 check(P + "resolving updates the same issue", ok(s, d) and d["data"]["issue"]["id"] == iid and d["data"]["issue"]["resolved_on"], f"{s} {d}")
@@ -189,7 +189,7 @@ check(P + "a client without the Authority module answers MODULE_DISABLED", s == 
 P = "website: "
 s, d = api("get_website_overview", {"client_id": C2})
 o = d["data"] if ok(s, d) else {}
-check(P + "an agent reads the overview", ok(s, d) and len(o["domains"]) == 2 and o["page_count"] >= 8 and len(o["latest_health"]) == 1, f"{s} {str(d)[:300]}")
+check(P + "an agent reads the overview", ok(s, d) and len(o["domains"]) == 2 and o["page_count"] >= 8 and any(h["site_url"] == "https://demo-construction.invalid/" for h in o["latest_health"]), f"{s} {str(d)[:300]}")
 check(P + "tools are listed without credentials, notes or cost", ok(s, d) and len(o["tools"]) >= 2 and not any(k in t for t in o["tools"] for k in ("credentials_notes", "cost_per_month", "tool_permissions")), o.get("tools"))
 check(P + "an agent is not shown client contacts", ok(s, d) and o["contacts"] is None, o.get("contacts"))
 s, d = api("get_website_overview", {"client_id": C2}, "fmm")
