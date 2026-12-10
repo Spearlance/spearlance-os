@@ -4,9 +4,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useClient } from "@/contexts/ClientContext";
 import { useUserRole } from "@/hooks/useUserRole";
+import { useClickUpModuleList } from "@/hooks/useClickUpModuleList";
 import { useFulfillmentModules } from "@/hooks/useFulfillmentModules";
 import { FulfillmentGuard } from "@/components/fulfillment/FulfillmentGuard";
-import { OpenClickUpBoard } from "@/components/fulfillment/OpenClickUpBoard";
+import { OpenClickUpModuleLink } from "@/components/fulfillment/OpenClickUpModuleLink";
 import { BusinessAuthorityMap } from "@/components/fulfillment/authority/BusinessAuthorityMap";
 import { BuyerQuestionMap } from "@/components/fulfillment/buyer-questions/BuyerQuestionMap";
 import { SeoWorkbook } from "@/components/fulfillment/seo/SeoWorkbook";
@@ -58,6 +59,8 @@ function ModuleContent({ definition }: { definition: ModuleDefinition }) {
   const { selectedClient } = useClient();
   const { isAdmin } = useUserRole();
   const { mapping, isLoading } = useFulfillmentModules(selectedClient?.id);
+  // If the list cannot be read, the link falls back to the client's folder.
+  const { list, isLoading: listLoading } = useClickUpModuleList(selectedClient?.id, definition.key);
 
   const isBuilt = BUILT_MODULES.includes(definition.key);
 
@@ -76,7 +79,15 @@ function ModuleContent({ definition }: { definition: ModuleDefinition }) {
           </div>
           <p className="text-sm text-muted-foreground">{selectedClient?.name}</p>
         </div>
-        {!isLoading && <OpenClickUpBoard mapping={mapping} isAdmin={isAdmin} />}
+        {!isLoading && !listLoading && (
+          <OpenClickUpModuleLink
+            mapping={mapping}
+            list={list}
+            clientName={selectedClient?.name}
+            moduleLabel={definition.label}
+            isAdmin={isAdmin}
+          />
+        )}
       </div>
 
       <ModuleScreen definition={definition} clientId={selectedClient?.id} />

@@ -15,6 +15,7 @@ import type {
 } from "@/lib/fulfillment/website";
 import { DomainsToolsTab } from "../website/DomainsToolsTab";
 import { HealthLogTab } from "../website/HealthLogTab";
+import { HEALTH_CHECKS, HEALTH_CHECK_LABELS } from "@/lib/fulfillment/website";
 import { WebsiteManagement } from "../website/WebsiteManagement";
 
 const TODAY = "2026-12-10";
@@ -316,7 +317,8 @@ describe("HealthLogTab", () => {
   it("shows one row per day, newest first, with the eight checks and the overall result", () => {
     show();
     const table = screen.getByRole("table", { name: /Daily health log/ });
-    expect(within(table).getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
+    // Short headings are shown; the full name is what a screen reader hears and what shows on hover.
+    const FULL = [
       "Day",
       "Overall",
       "Site loads",
@@ -330,7 +332,16 @@ describe("HealthLogTab", () => {
       "Tested",
       "Response time",
       "Response code",
-    ]);
+    ];
+    const SHOWN = ["Day", "Overall", "Loads", "Cert", "Domain", "HTTPS", "Robots", "Sitemap", "Home", "Index", "Tested", "Time", "Code"];
+    const headers = within(table).getAllByRole("columnheader");
+    expect(headers).toHaveLength(FULL.length);
+    headers.forEach((th, index) => {
+      expect(th).toHaveAccessibleName(FULL[index]);
+      const shown = th.querySelector('[aria-hidden="true"]')?.textContent ?? th.textContent;
+      expect(shown).toBe(SHOWN[index]);
+      if (shown !== FULL[index]) expect(th).toHaveAttribute("title", FULL[index]);
+    });
     expect(within(table).getAllByRole("rowheader").map((th) => th.textContent)).toEqual([
       "Dec 10, 2026",
       "Dec 9, 2026",
@@ -344,12 +355,12 @@ describe("HealthLogTab", () => {
     const untested = cell("2026-12-08", "robots_txt");
     expect(untested).toHaveTextContent("Not tested");
     expect(untested).not.toHaveTextContent("Pass");
-    const badge = within(untested).getByText("Not tested");
+    const badge = within(untested).getByText("Not tested").closest("[data-result]") as HTMLElement;
     expect(badge).toHaveAttribute("data-result", "unknown");
     expect(badge.className).not.toMatch(GREEN);
     expect(badge.className).toMatch(/border-dashed/);
 
-    const passed = within(cell("2026-12-08", "reachability")).getByText("Pass");
+    const passed = within(cell("2026-12-08", "reachability")).getByText("Pass").closest("[data-result]") as HTMLElement;
     expect(passed).toHaveAttribute("data-result", "pass");
     expect(passed.className).toMatch(GREEN);
   });
@@ -358,7 +369,7 @@ describe("HealthLogTab", () => {
     show();
     const overall = within(cell("2026-12-07", "overall")).getByText("Not tested");
     expect(overall.className).not.toMatch(GREEN);
-    expect(within(screen.getByRole("row", { name: /Dec 7, 2026/ })).getByText("0 of 8 tested")).toBeInTheDocument();
+    expect(cell("2026-12-07", "tested")).toHaveTextContent("0 of 8 tested");
     expect(within(screen.getByRole("row", { name: /Dec 7, 2026/ })).queryByText("Pass")).not.toBeInTheDocument();
   });
 
@@ -370,9 +381,47 @@ describe("HealthLogTab", () => {
       ["2026-12-10", "https_redirect", "Pass"],
       ["2026-12-10", "indexability", "Not tested"],
     ] as const) {
-      const badge = within(cell(date, check)).getByText(label);
+      const badge = within(cell(date, check)).getByText(label).closest("[data-result]") as HTMLElement;
       expect(badge.querySelector("svg")).not.toBeNull();
     }
+  });
+
+  it("gives every compact check cell its status as text a screen reader can read, and on hover", () => {
+    show();
+    const LABELS = { pass: "Pass", warn: "Warning", fail: "Fail", unknown: "Not tested" } as const;
+    let seen = 0;
+    for (const row of HEALTH) {
+      for (const check of HEALTH_CHECKS) {
+        const td = cell(row.check_date, check);
+        const badge = td.querySelector("[data-result]") as HTMLElement;
+        const label = LABELS[badge.getAttribute("data-result") as keyof typeof LABELS];
+        const raw = row[check];
+        expect(label).toBe(raw === "pass" || raw === "warn" || raw === "fail" ? LABELS[raw] : "Not tested");
+        // The words are in the page, not only in a colour, an icon or a tooltip.
+        expect(td).toHaveTextContent(new RegExp(`^${label}$`));
+        expect(within(td).getByText(label)).not.toHaveAttribute("aria-hidden");
+        expect(badge.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+        expect(badge).toHaveAttribute("title", `${HEALTH_CHECK_LABELS[check]}: ${label}`);
+        seen += 1;
+      }
+    }
+    expect(seen).toBe(HEALTH.length * 8);
+  });
+
+  it("keeps a visible legend that explains the icons and says not tested is not a pass", () => {
+    show();
+    const legend = screen.getByTestId("health-legend");
+    const items = within(within(legend).getByRole("list", { name: "What the icons mean" })).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual(["Pass", "Warning", "Fail", "Not tested"]);
+    for (const li of items) expect(li.querySelector("svg")).not.toBeNull();
+    expect(legend).toHaveTextContent("Not tested is not a pass");
+    expect(legend).toHaveTextContent("Cert = Security certificate");
+  });
+
+  it("shows a dash with the words Not measured for a day with no response measurements", () => {
+    show([health("2026-12-10", { response_time_ms: null, http_status: null })]);
+    const row = screen.getByRole("row", { name: /Dec 10, 2026/ });
+    expect(within(row).getAllByText("Not measured")).toHaveLength(2);
   });
 
   it("sums up the latest day and any date that is close", () => {

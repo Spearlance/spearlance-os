@@ -5,7 +5,12 @@
 //   * The caller is whoever the bearer token says. A client_id in the request
 //     is a filter, never proof of access.
 //   * All data is read with the caller's own token, so row-level security in
-//     the database applies as well. This file never uses the service role key.
+//     the database applies as well.
+//   * The service role key is used for one thing only: to check an agent key
+//     (slos_...) and exchange it for that agent account's own short-lived
+//     session. Every read and write after that runs as the agent, under
+//     row-level security. The service client never touches client data.
+//   * Every request is counted against a per-caller limit.
 //   * Typed operations only. There is no generic query or update operation.
 //   * Writes go through typed database functions that check access, the
 //     module, duplicates, maker/verifier separation and approvals themselves.
@@ -33,6 +38,7 @@ export type ErrorCode =
   | "MAPPING_MISSING"
   | "CONFLICT"
   | "APPROVAL_REQUIRED"
+  | "RATE_LIMITED"
   | "UPSTREAM_UNAVAILABLE";
 
 const STATUS: Record<ErrorCode, number> = {
@@ -44,6 +50,7 @@ const STATUS: Record<ErrorCode, number> = {
   MAPPING_MISSING: 409,
   CONFLICT: 409,
   APPROVAL_REQUIRED: 403,
+  RATE_LIMITED: 429,
   UPSTREAM_UNAVAILABLE: 503,
 };
 
@@ -94,11 +101,62 @@ export function environmentRef(): string {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Agent keys. A key (slos_...) stands for one agent account. It is checked on
+// every request, so revoking it works at once. The session it is exchanged for
+// is the agent's own and is kept in memory only, until shortly before it expires.
+// ---------------------------------------------------------------------------
+const AGENT_KEY = /^slos_[0-9a-f]{64}$/;
+const keySessions = new Map<string, { token: string; expiresAtMs: number }>();
+
+async function sha256Hex(text: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function tokenForAgentKey(key: string): Promise<string> {
+  const refused = new FulfillmentError("UNAUTHENTICATED", "The token is missing, invalid or expired.");
+  if (!AGENT_KEY.test(key)) throw refused;
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!serviceKey) throw new FulfillmentError("UPSTREAM_UNAVAILABLE", "Agent keys are not available in this environment.");
+  const service = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  const hash = await sha256Hex(key);
+  const { data, error } = await service.rpc("fulfillment_resolve_agent_key", { _key_hash: hash });
+  if (error) throw upstream("fulfillment_resolve_agent_key", error);
+  const row = (Array.isArray(data) ? data[0] : data) as { agent_user_id?: string; agent_email?: string } | undefined;
+  if (!row?.agent_user_id || !row.agent_email) {
+    keySessions.delete(hash);
+    throw refused;
+  }
+
+  const cached = keySessions.get(hash);
+  if (cached && cached.expiresAtMs - Date.now() > 120_000) return cached.token;
+
+  // Exchange for the agent's own session: a one-time sign-in link is created
+  // and used here, inside the function. Nothing is emailed.
+  const link = await service.auth.admin.generateLink({ type: "magiclink", email: row.agent_email });
+  const tokenHash = link.data?.properties?.hashed_token;
+  if (link.error || !tokenHash) throw upstream("agent key exchange (link)", link.error ?? "no token");
+  const anon = createClient(url, Deno.env.get("SUPABASE_ANON_KEY") ?? "", { auth: { persistSession: false, autoRefreshToken: false } });
+  const verified = await anon.auth.verifyOtp({ type: "magiclink", token_hash: tokenHash });
+  const session = verified.data?.session;
+  if (verified.error || !session?.access_token || session.user?.id !== row.agent_user_id) {
+    throw upstream("agent key exchange (verify)", verified.error ?? "no session");
+  }
+  keySessions.set(hash, { token: session.access_token, expiresAtMs: (session.expires_at ?? 0) * 1000 });
+  return session.access_token;
+}
+
 export async function resolveCaller(req: Request): Promise<Caller> {
   const header = req.headers.get("Authorization") ?? "";
-  const token = header.replace(/^Bearer\s+/i, "").trim();
+  let token = header.replace(/^Bearer\s+/i, "").trim();
   if (!token) {
     throw new FulfillmentError("UNAUTHENTICATED", "A bearer token is required.");
+  }
+  if (token.startsWith("slos_")) {
+    token = await tokenForAgentKey(token);
   }
 
   const db = createClient(
@@ -116,23 +174,23 @@ export async function resolveCaller(req: Request): Promise<Caller> {
   }
   const userId = userData.user.id;
 
-  // Who this is comes from the database, never from the token's editable
-  // metadata: admin, account manager, or an active (not revoked) agent account.
-  const { data: kind, error: kindError } = await db.rpc("fulfillment_caller_kind");
-  if (kindError) throw upstream("fulfillment_caller_kind", kindError);
-  const role = kind === "admin" || kind === "fmm" || kind === "agent" ? kind : null;
+  // One database call answers: who this is (from the database, never from the
+  // token's editable metadata), whether Fulfillment is switched on, and
+  // whether the caller is within its request limit.
+  const { data: entry, error: entryError } = await db.rpc("fulfillment_enter");
+  if (entryError) throw upstream("fulfillment_enter", entryError);
+  const e = (entry ?? {}) as { kind?: string | null; enabled?: boolean; allowed?: boolean; limit_per_minute?: number; retry_after_seconds?: number };
+  const role = e.kind === "admin" || e.kind === "fmm" || e.kind === "agent" ? e.kind : null;
   if (!role) {
     throw new FulfillmentError("FORBIDDEN", "This account cannot use Fulfillment.");
   }
-
-  const { data: flag, error: flagError } = await db
-    .from("feature_flags")
-    .select("enabled")
-    .eq("key", "fulfillment")
-    .maybeSingle();
-  if (flagError) throw upstream("feature_flags", flagError);
-  if (!flag?.enabled) {
+  if (!e.enabled) {
     throw new FulfillmentError("FORBIDDEN", "Fulfillment is not switched on in this environment.");
+  }
+  if (!e.allowed) {
+    throw new FulfillmentError("RATE_LIMITED", `Too many requests. The limit is ${e.limit_per_minute} a minute for this account.`, {
+      retry_after_seconds: e.retry_after_seconds ?? 60,
+    });
   }
 
   return { userId, role, db };
@@ -273,6 +331,19 @@ const schemas = {
     reason: z.string().trim().max(2000).optional(),
   }).strict(),
   get_run_status: z.object({ task_id: uuid }).strict(),
+  update_client_task: z.object({
+    task_id: uuid,
+    title: text(300).optional(),
+    description: z.string().max(8000).optional(),
+    acceptance_criteria: text(4000).optional(),
+    due_date: isoDate.optional(),
+    clear_due_date: z.boolean().default(false),
+    expected_revision: z.number().int().min(0).optional(),
+  }).strict(),
+  assign_client_task: z.object({ task_id: uuid, assignee_ids: z.array(z.string().regex(/^[0-9]{1,20}$/)).max(10) }).strict(),
+  add_task_comment: z.object({ task_id: uuid, body: text(5000), idempotency_key: key }).strict(),
+  get_task_history: z.object({ task_id: uuid }).strict(),
+  list_task_assignees: z.object({}).strict(),
   get_seo_workbook: z.object({
     client_id: uuid,
     section: z.enum(SEO_SECTIONS).default("summary"),
@@ -693,7 +764,7 @@ async function listBuyerQuestions(caller: Caller, input: z.infer<typeof schemas.
 // typed database function.
 // ---------------------------------------------------------------------------
 const TASK_COLUMNS =
-  "id, client_id, module_key, title, description, acceptance_criteria, source_type, source_id, dedupe_key, risk_level, action_scope, sync_state, work_state, clickup_task_id, clickup_task_url, cached_status, cached_status_type, cached_at, created_by, completed_at, created_at, updated_at";
+  "id, client_id, module_key, title, description, acceptance_criteria, source_type, source_id, dedupe_key, risk_level, action_scope, sync_state, work_state, clickup_task_id, clickup_task_url, cached_status, cached_status_type, cached_at, due_date, assignee_ids, revision, clickup_synced_at, created_by, completed_at, created_at, updated_at";
 
 // What a caller is shown of a task (no internal list or folder ids).
 function publicTask(t: Record<string, unknown> | null) {
@@ -772,13 +843,14 @@ async function getRunStatus(caller: Caller, input: z.infer<typeof schemas.get_ru
   // Same answer for "no such task" and "not your client's task".
   if (!task) throw new FulfillmentError("FORBIDDEN", "You do not have access to this task.");
   const id = input.task_id;
-  const [outbox, receipts, qa, approvals] = await Promise.all([
+  const [outbox, receipts, qa, approvals, comments] = await Promise.all([
     caller.db.from("fulfillment_outbox").select("kind, state, attempts, max_attempts, last_error, next_attempt_at, updated_at").eq("task_ref_id", id).order("created_at"),
     caller.db.from("execution_receipts").select("id, run_id, idempotency_key, actor_id, actor_kind, result, summary, changes, external_ids, evidence, cost, created_at").eq("task_ref_id", id).order("created_at"),
     caller.db.from("fulfillment_qa_requests").select("id, receipt_id, maker_id, requested_by, state, verifier_id, result_notes, checks, decided_at, created_at").eq("task_ref_id", id).order("created_at"),
     caller.db.from("approval_records").select("id, action_scope, target, payload_hash, state, requested_by, decided_by, decided_at, reason, expires_at, created_at").eq("task_ref_id", id).order("created_at"),
+    caller.db.from("fulfillment_task_comments").select("id, body, origin, author_kind, author_label, sync_state, commented_at").eq("task_ref_id", id).order("commented_at"),
   ]);
-  for (const [name, r] of Object.entries({ outbox, receipts, qa, approvals })) {
+  for (const [name, r] of Object.entries({ outbox, receipts, qa, approvals, comments })) {
     if (r.error) throw upstream(name, r.error);
   }
   const now = Date.now();
@@ -787,6 +859,7 @@ async function getRunStatus(caller: Caller, input: z.infer<typeof schemas.get_ru
     clickup_sync: outbox.data ?? [],
     receipts: receipts.data ?? [],
     qa_requests: qa.data ?? [],
+    comments: comments.data ?? [],
     approvals: (approvals.data ?? []).map((a: { state: string; expires_at: string }) => ({
       ...a,
       expired: new Date(a.expires_at).getTime() <= now,
@@ -1219,6 +1292,36 @@ export async function runOperation(caller: Caller, name: string, rawInput: unkno
     }
     case "get_run_status":
       return await getRunStatus(caller, d);
+    case "update_client_task": {
+      const i = d as z.infer<typeof schemas.update_client_task>;
+      if (i.title === undefined && i.description === undefined && i.acceptance_criteria === undefined && i.due_date === undefined && !i.clear_due_date) {
+        throw new FulfillmentError("INVALID_INPUT", "Give at least one field to change.");
+      }
+      const out = await call(caller, "fulfillment_update_task", {
+        _task_ref_id: i.task_id, _title: i.title ?? null, _description: i.description ?? null,
+        _acceptance_criteria: i.acceptance_criteria ?? null, _due_date: i.due_date ?? null,
+        _clear_due_date: i.clear_due_date, _expected_revision: i.expected_revision ?? null,
+      });
+      return { task: publicTask(out.task as Record<string, unknown>), changed: out.changed };
+    }
+    case "assign_client_task": {
+      const i = d as z.infer<typeof schemas.assign_client_task>;
+      const out = await call(caller, "fulfillment_assign_task", { _task_ref_id: i.task_id, _assignee_ids: i.assignee_ids });
+      return { task: publicTask(out.task as Record<string, unknown>), changed: out.changed };
+    }
+    case "add_task_comment": {
+      const i = d as z.infer<typeof schemas.add_task_comment>;
+      return await call(caller, "fulfillment_add_task_comment", { _task_ref_id: i.task_id, _body: i.body, _idempotency_key: i.idempotency_key });
+    }
+    case "get_task_history": {
+      const i = d as z.infer<typeof schemas.get_task_history>;
+      return await call(caller, "fulfillment_task_history", { _task_ref_id: i.task_id });
+    }
+    case "list_task_assignees": {
+      const { data, error } = await caller.db.from("clickup_members").select("clickup_user_id, display_name").eq("is_active", true).order("display_name");
+      if (error) throw upstream("clickup_members", error);
+      return { assignees: data ?? [], note: "Only people on this list can be assigned. An admin keeps it." };
+    }
     case "get_seo_workbook":
       return await getSeoWorkbook(caller, d);
     case "upsert_keyword": {
@@ -1447,6 +1550,69 @@ const WORK_TOOLS: Tool[] = [
       required: ["task_id"],
       additionalProperties: false,
     },
+  },
+];
+
+const LIFECYCLE_TOOLS: Tool[] = [
+  {
+    name: "update_client_task",
+    description: "Change a task's title, description, acceptance criteria or due date. The change is queued for ClickUp. A finished or cancelled task cannot be edited. It cannot change the client, module, risk level or ClickUp list.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        task_id: idProp("Task id from get_client_tasks."),
+        title: { type: "string", maxLength: 300 },
+        description: { type: "string", maxLength: 8000 },
+        acceptance_criteria: { type: "string", maxLength: 4000 },
+        due_date: { type: "string", description: "YYYY-MM-DD." },
+        clear_due_date: { type: "boolean" },
+        expected_revision: { type: "integer", minimum: 0, description: "The task's revision when you read it. If it changed since, the call is refused." },
+      },
+      required: ["task_id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "assign_client_task",
+    description: "Set exactly who a task is assigned to in ClickUp. Each id must come from list_task_assignees. An empty list removes all assignees.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        task_id: idProp("Task id from get_client_tasks."),
+        assignee_ids: { type: "array", maxItems: 10, items: { type: "string", pattern: "^[0-9]{1,20}$" } },
+      },
+      required: ["task_id", "assignee_ids"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "add_task_comment",
+    description: "Add a comment to a task. It is stored and queued for the ClickUp task, marked as coming from you. The same idempotency_key returns the same comment. Comments cannot be edited or deleted.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        task_id: idProp("Task id from get_client_tasks."),
+        body: { type: "string", maxLength: 5000 },
+        idempotency_key: { type: "string", minLength: 8, maxLength: 200 },
+      },
+      required: ["task_id", "body", "idempotency_key"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_task_history",
+    description: "Everything recorded about one task, oldest first: creation, edits, assignments, comments (including those read back from ClickUp), executions, QA, approvals and ClickUp sync results. Read-only.",
+    annotations: READ,
+    inputSchema: { type: "object", properties: { task_id: idProp("Task id from get_client_tasks.") }, required: ["task_id"], additionalProperties: false },
+  },
+  {
+    name: "list_task_assignees",
+    description: "The people a task can be assigned to: ClickUp member id and display name. Read-only.",
+    annotations: READ,
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
 ];
 
@@ -1754,4 +1920,4 @@ const MODULE_TOOLS: Tool[] = [
   },
 ];
 
-export const TOOLS: Tool[] = [...READ_TOOLS.map((t) => ({ ...t, annotations: READ })), ...WORK_TOOLS, ...MODULE_TOOLS, ...EXTENSIONS.flatMap((m) => m.tools)];
+export const TOOLS: Tool[] = [...READ_TOOLS.map((t) => ({ ...t, annotations: READ })), ...WORK_TOOLS, ...LIFECYCLE_TOOLS, ...MODULE_TOOLS, ...EXTENSIONS.flatMap((m) => m.tools)];

@@ -320,12 +320,13 @@ verify_jwt = true
 verify_jwt = false
 
 # Fulfillment (Phase 2, read-only). Deployed to Dev only; production needs approval.
-# Both check the caller themselves as well; the gateway check stays on.
+# Both check every caller themselves (session token or agent key). The
+# gateway check is off so an agent key can be sent as the bearer token.
 [functions.fulfillment-api]
-verify_jwt = true
+verify_jwt = false
 
 [functions.fulfillment-mcp]
-verify_jwt = true
+verify_jwt = false
 
 [functions.fulfillment-worker]
 verify_jwt = true

@@ -1,4 +1,8 @@
-// Fulfillment HTTP API (Phase 2 reads, Phase 3 work coordination).
+// Fulfillment HTTP API.
+//
+// Authorization: Bearer <a signed-in session token, or an agent key (slos_...)>.
+// The gateway check is off for this function so an agent key can be sent as the
+// bearer token; the function checks every caller itself.
 //
 // POST /functions/v1/fulfillment-api
 //   { "operation": "list_buyer_questions", "input": { "client_id": "..." } }
@@ -42,7 +46,10 @@ Deno.serve(async (req: Request) => {
     return json(200, { ok: true, data, meta });
   } catch (e) {
     if (e instanceof FulfillmentError) {
-      return json(e.status, { ok: false, error: { code: e.code, message: e.message, details: e.details }, meta });
+      const res = json(e.status, { ok: false, error: { code: e.code, message: e.message, details: e.details }, meta });
+      const wait = (e.details as { retry_after_seconds?: number } | undefined)?.retry_after_seconds;
+      if (e.code === "RATE_LIMITED" && wait) res.headers.set("Retry-After", String(wait));
+      return res;
     }
     console.error("[fulfillment-api] unexpected:", e);
     return json(500, { ok: false, error: { code: "UPSTREAM_UNAVAILABLE", message: "Unexpected error." }, meta });

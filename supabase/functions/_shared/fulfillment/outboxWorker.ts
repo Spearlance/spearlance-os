@@ -12,6 +12,11 @@
 //   * The list must sit in the client's mapped folder. If it does not, the row
 //     is dead: nothing is written to the wrong board.
 //   * Nothing is sent when ClickUp is not connected; rows wait, no attempt used.
+//   * Edits, assignments and comments wait until the task exists in ClickUp.
+//     A comment carries a marker too, so an uncertain send is never repeated
+//     blindly.
+//   * Reading back from ClickUp only stores status, assignees, due date and
+//     comments. It never changes the work state.
 
 export type Outcome = "confirmed" | "retry" | "reconcile" | "dead" | "blocked";
 
@@ -29,11 +34,18 @@ export interface OutboxTask {
   clickup_folder_id: string | null;
   clickup_task_id: string | null;
   created_at: string;
+  due_date?: string | null;
+  assignee_ids?: string[];
+  /** Set by the claim for add_comment rows. */
+  comment?: { id: string; body: string; author_label: string | null; author_kind: string; clickup_comment_id: string | null } | null;
+  outbox_created_at?: string;
 }
+
+export type OutboxKind = "create_task" | "close_task" | "update_task" | "set_assignees" | "add_comment";
 
 export interface ClaimedRow {
   outbox_id: string;
-  kind: "create_task" | "close_task";
+  kind: OutboxKind;
   state: "pending" | "reconciling";
   attempts: number;
   task: OutboxTask;
@@ -68,6 +80,21 @@ export interface ClickUpPort {
   findTaskByMarker(listId: string, marker: string, createdAfterMs: number): Promise<{ id: string; url: string } | null>;
   createTask(listId: string, task: { name: string; markdown: string }): Promise<{ id: string; url: string }>;
   closeTask(taskId: string, listId: string): Promise<void>;
+  updateTask(taskId: string, fields: { name: string; markdown: string; dueDateMs: number | null }): Promise<void>;
+  /** Makes the task's assignees exactly this set. */
+  setAssignees(taskId: string, assigneeIds: string[]): Promise<void>;
+  addComment(taskId: string, text: string): Promise<{ id: string }>;
+  findCommentByMarker(taskId: string, marker: string): Promise<{ id: string } | null>;
+  readTask(taskId: string): Promise<ClickUpTaskState>;
+}
+
+export interface ClickUpTaskState {
+  id: string;
+  status: string;
+  statusType: string;
+  assigneeIds: string[];
+  dueDate: string | null;
+  comments: Array<{ id: string; text: string; author: string | null; at: string | null }>;
 }
 
 export interface RowResult {
@@ -82,6 +109,22 @@ export const NOT_CONNECTED = "ClickUp is not connected in this environment. Noth
 
 export function taskMarker(taskId: string): string {
   return `[SpearlanceOS task ${taskId}]`;
+}
+
+export function commentMarker(commentId: string): string {
+  return `[SpearlanceOS comment ${commentId}]`;
+}
+
+export function commentText(comment: { id: string; body: string; author_label: string | null }): string {
+  const who = comment.author_label ? `${comment.author_label} (via SpearlanceOS)` : "Via SpearlanceOS";
+  return `${who}:\n${comment.body}\n\n${commentMarker(comment.id)}`;
+}
+
+/** A date-only due date is sent as noon UTC so it shows as the same day in US time zones. */
+export function dueDateMs(date: string | null | undefined): number | null {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const ms = Date.parse(`${date}T12:00:00Z`);
+  return Number.isFinite(ms) ? ms : null;
 }
 
 export function taskMarkdown(task: OutboxTask): string {
@@ -161,6 +204,113 @@ async function closeTask(row: ClaimedRow, clickup: ClickUpPort): Promise<[Outcom
   }
 }
 
+const WAIT_FOR_CREATE: [Outcome, SettleFields] = ["blocked", { error: "Waiting for the task to be created in ClickUp first.", retryAfterSeconds: 60 }];
+
+function notCreated(task: OutboxTask): [Outcome, SettleFields] | null {
+  if (task.clickup_task_id) return null;
+  if (task.sync_state === "dead") return ["dead", { error: "The task never reached ClickUp, so there is nothing to change." }];
+  return WAIT_FOR_CREATE;
+}
+
+async function updateTask(row: ClaimedRow, clickup: ClickUpPort): Promise<[Outcome, SettleFields]> {
+  const task = row.task;
+  const wait = notCreated(task);
+  if (wait) return wait;
+  try {
+    // Sends the task as it stands now. Safe to repeat.
+    await clickup.updateTask(task.clickup_task_id!, { name: task.title, markdown: taskMarkdown(task), dueDateMs: dueDateMs(task.due_date) });
+    return ["confirmed", {}];
+  } catch (e) {
+    return beforeSend(e);
+  }
+}
+
+async function setAssignees(row: ClaimedRow, clickup: ClickUpPort): Promise<[Outcome, SettleFields]> {
+  const task = row.task;
+  const wait = notCreated(task);
+  if (wait) return wait;
+  try {
+    // Sets the exact list. Safe to repeat.
+    await clickup.setAssignees(task.clickup_task_id!, task.assignee_ids ?? []);
+    return ["confirmed", {}];
+  } catch (e) {
+    return beforeSend(e);
+  }
+}
+
+async function addComment(row: ClaimedRow, clickup: ClickUpPort): Promise<[Outcome, SettleFields]> {
+  const task = row.task;
+  const comment = task.comment;
+  if (!comment) return ["dead", { error: "The comment for this row no longer exists." }];
+  if (comment.clickup_comment_id) return ["confirmed", { clickupTaskId: comment.clickup_comment_id }];
+  const wait = notCreated(task);
+  if (wait) return wait;
+  const marker = commentMarker(comment.id);
+  try {
+    // Any earlier attempt may have posted it. Look before sending again.
+    if (row.attempts > 0 || row.state === "reconciling") {
+      const existing = await clickup.findCommentByMarker(task.clickup_task_id!, marker);
+      if (existing) return ["confirmed", { clickupTaskId: existing.id }];
+    }
+  } catch (e) {
+    return beforeSend(e);
+  }
+  try {
+    const posted = await clickup.addComment(task.clickup_task_id!, commentText(comment));
+    return ["confirmed", { clickupTaskId: posted.id }];
+  } catch (e) {
+    if (e instanceof ClickUpError) {
+      if (e.kind === "rate_limited") return ["retry", { error: describe(e), retryAfterSeconds: e.retryAfterSeconds }];
+      if (e.kind === "auth") return ["blocked", { error: `ClickUp refused the credential. Nothing was sent. (${describe(e)})` }];
+      if (e.kind === "client" || e.kind === "not_found") return ["dead", { error: describe(e) }];
+    }
+    return ["reconcile", { error: `Result unknown: ${describe(e)}` }];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Read back from ClickUp
+// ---------------------------------------------------------------------------
+export interface ReadbackStore {
+  due(limit: number, taskRefId?: string): Promise<Array<{ task_ref_id: string; clickup_task_id: string }>>;
+  save(taskRefId: string, state: ClickUpTaskState): Promise<{ new_comments: number }>;
+}
+
+export interface ReadbackResult {
+  task_ref_id: string;
+  ok: boolean;
+  status?: string;
+  new_comments?: number;
+  detail?: string;
+}
+
+/** Our own comments come back from ClickUp too; they are already stored, so they are left out. */
+export function foreignComments(state: ClickUpTaskState): ClickUpTaskState["comments"] {
+  return state.comments.filter((c) => !/\[SpearlanceOS comment [0-9a-f-]{36}\]/.test(c.text));
+}
+
+export async function readBackTasks(
+  store: ReadbackStore,
+  clickup: ClickUpPort | null,
+  options: { limit?: number; taskRefId?: string } = {},
+): Promise<{ checked: number; results: ReadbackResult[] }> {
+  if (!clickup) return { checked: 0, results: [] };
+  const rows = await store.due(options.limit ?? 10, options.taskRefId);
+  const results: ReadbackResult[] = [];
+  for (const row of rows) {
+    try {
+      const state = await clickup.readTask(row.clickup_task_id);
+      const saved = await store.save(row.task_ref_id, { ...state, comments: foreignComments(state) });
+      results.push({ task_ref_id: row.task_ref_id, ok: true, status: state.status, new_comments: saved.new_comments });
+    } catch (e) {
+      results.push({ task_ref_id: row.task_ref_id, ok: false, detail: describe(e) });
+      // Stop on a rate limit or a refused credential; the rest would fail the same way.
+      if (e instanceof ClickUpError && (e.kind === "rate_limited" || e.kind === "auth")) break;
+    }
+  }
+  return { checked: results.length, results };
+}
+
 export async function processOutbox(
   store: OutboxStore,
   clickup: ClickUpPort | null,
@@ -178,6 +328,12 @@ export async function processOutbox(
       [outcome, fields] = await createTask(row, clickup);
     } else if (row.kind === "close_task") {
       [outcome, fields] = await closeTask(row, clickup);
+    } else if (row.kind === "update_task") {
+      [outcome, fields] = await updateTask(row, clickup);
+    } else if (row.kind === "set_assignees") {
+      [outcome, fields] = await setAssignees(row, clickup);
+    } else if (row.kind === "add_comment") {
+      [outcome, fields] = await addComment(row, clickup);
     } else {
       [outcome, fields] = ["dead", { error: `Unknown outbox kind.` }];
     }
@@ -264,6 +420,51 @@ export function createClickUpHttp(token: string, fetchFn: FetchFn, options: { ti
       const closed = statuses.find((s) => s.type === "closed") ?? statuses.find((s) => s.type === "done");
       if (!closed) throw new ClickUpError("client", "The ClickUp list has no closed status.");
       await request("PUT", `/task/${encodeURIComponent(taskId)}`, { status: closed.status });
+    },
+    async updateTask(taskId, fields) {
+      await request("PUT", `/task/${encodeURIComponent(taskId)}`, {
+        name: fields.name,
+        markdown_content: fields.markdown,
+        due_date: fields.dueDateMs,
+        due_date_time: false,
+      });
+    },
+    async setAssignees(taskId, assigneeIds) {
+      const t = await request("GET", `/task/${encodeURIComponent(taskId)}`);
+      const current = ((t.assignees as Array<{ id?: unknown }> | undefined) ?? []).map((a) => String(a.id));
+      const add = assigneeIds.filter((id) => !current.includes(id)).map(Number);
+      const rem = current.filter((id) => !assigneeIds.includes(id)).map(Number);
+      if (add.length === 0 && rem.length === 0) return;
+      await request("PUT", `/task/${encodeURIComponent(taskId)}`, { assignees: { add, rem } });
+    },
+    async addComment(taskId, text) {
+      const out = await request("POST", `/task/${encodeURIComponent(taskId)}/comment`, { comment_text: text, notify_all: false });
+      return { id: String(out.id) };
+    },
+    async findCommentByMarker(taskId, marker) {
+      const out = await request("GET", `/task/${encodeURIComponent(taskId)}/comment`);
+      const comments = (out.comments as Array<Record<string, unknown>> | undefined) ?? [];
+      const hit = comments.find((c) => String(c.comment_text ?? "").includes(marker));
+      return hit ? { id: String(hit.id) } : null;
+    },
+    async readTask(taskId) {
+      const t = await request("GET", `/task/${encodeURIComponent(taskId)}`);
+      const s = (t.status as { status?: string; type?: string } | undefined) ?? {};
+      const due = t.due_date != null && Number.isFinite(Number(t.due_date)) ? new Date(Number(t.due_date)).toISOString().slice(0, 10) : null;
+      const out = await request("GET", `/task/${encodeURIComponent(taskId)}/comment`);
+      const comments = ((out.comments as Array<Record<string, unknown>> | undefined) ?? []).map((c) => {
+        const user = c.user as { username?: string } | undefined;
+        const at = c.date != null && Number.isFinite(Number(c.date)) ? new Date(Number(c.date)).toISOString() : null;
+        return { id: String(c.id), text: String(c.comment_text ?? ""), author: user?.username ? String(user.username) : null, at };
+      });
+      return {
+        id: String(t.id),
+        status: String(s.status ?? ""),
+        statusType: String(s.type ?? ""),
+        assigneeIds: ((t.assignees as Array<{ id?: unknown }> | undefined) ?? []).map((a) => String(a.id)),
+        dueDate: due,
+        comments,
+      };
     },
     async getTask(taskId) {
       const t = await request("GET", `/task/${encodeURIComponent(taskId)}`);

@@ -10,7 +10,7 @@
 import { FulfillmentError, TOOLS, environmentRef, resolveCaller, runOperation, type Caller } from "../_shared/fulfillment/core.ts";
 
 const SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
-const SERVER_INFO = { name: "spearlance-fulfillment", version: "0.4.0" };
+const SERVER_INFO = { name: "spearlance-fulfillment", version: "0.5.0" };
 
 interface RpcRequest {
   jsonrpc?: string;
@@ -45,7 +45,10 @@ async function handle(caller: Caller, msg: RpcRequest): Promise<unknown | null> 
           "Before any publish, spend, DNS change or public reply: request_approval, wait for a person, then check_approval with the exact payload." +
           " Module records: every upsert_ tool writes one record of one fixed type; nothing you write is 'verified' until a person confirms it, and an opportunity is a proposal, not a fact. " +
           "In the health log 'unknown' means not tested. Use record_health_check to report measurements; it never runs a check. " +
-          "list_routines is a register only: being listed does not start or approve a routine.",
+          "list_routines is a register only: being listed does not start or approve a routine. " +
+          "Tasks live in ClickUp: update_client_task, assign_client_task and add_task_comment are queued for the ClickUp task, and get_task_history shows what happened. " +
+          "Local SEO and Google Ads tools only record and read data. Nothing is sent to Google, no post is published and no campaign is changed from here. " +
+          "If a call answers RATE_LIMITED, wait the stated seconds before retrying.",
       });
     }
     case "ping":
@@ -100,7 +103,8 @@ Deno.serve(async (req: Request) => {
     caller = await resolveCaller(req);
   } catch (e) {
     if (e instanceof FulfillmentError) {
-      const headers = e.status === 401 ? { "WWW-Authenticate": "Bearer" } : {};
+      const wait = (e.details as { retry_after_seconds?: number } | undefined)?.retry_after_seconds;
+      const headers: Record<string, string> = e.status === 401 ? { "WWW-Authenticate": "Bearer" } : e.code === "RATE_LIMITED" && wait ? { "Retry-After": String(wait) } : {};
       return json(e.status, rpcError(null, -32001, `${e.code}: ${e.message}`), headers);
     }
     console.error("[fulfillment-mcp] unexpected:", e);

@@ -77,6 +77,18 @@ export const HEALTH_CHECK_LABELS: Record<HealthCheckKey, string> = {
   indexability: "Can be indexed",
 };
 
+/** Short column headings for the log table. The full name is always given beside them for screen readers. */
+export const HEALTH_CHECK_SHORT_LABELS: Record<HealthCheckKey, string> = {
+  reachability: "Loads",
+  tls: "Cert",
+  domain_expiry: "Domain",
+  https_redirect: "HTTPS",
+  robots_txt: "Robots",
+  sitemap: "Sitemap",
+  homepage_content: "Home",
+  indexability: "Index",
+};
+
 export const HEALTH_RESULTS = ["pass", "warn", "fail", "unknown"] as const;
 export type HealthResult = (typeof HEALTH_RESULTS)[number];
 

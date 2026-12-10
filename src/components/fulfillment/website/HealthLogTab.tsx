@@ -8,7 +8,9 @@ import { formatDate } from "@/lib/fulfillment/records";
 import {
   HEALTH_CHECKS,
   HEALTH_CHECK_LABELS,
+  HEALTH_CHECK_SHORT_LABELS,
   HEALTH_LOG_DAYS,
+  HEALTH_RESULTS,
   HEALTH_RESULT_LABELS,
   checksTestedLabel,
   expiryInfo,
@@ -41,10 +43,32 @@ const RESULT_STYLES: Record<HealthResult, { icon: LucideIcon; className: string 
   unknown: { icon: CircleDashed, className: TONES.dashed },
 };
 
-export function HealthResultBadge({ result, className }: { result: unknown; className?: string }) {
+interface BadgeProps {
+  result: unknown;
+  className?: string;
+  /** Icon only, for a narrow table cell. The words stay in the page for screen readers and show on hover. */
+  compact?: boolean;
+  /** What was checked, for the hover text of a compact badge, for example "Sitemap". */
+  subject?: string;
+}
+
+export function HealthResultBadge({ result, className, compact, subject }: BadgeProps) {
   const value = healthResult(result);
   const style = RESULT_STYLES[value];
   const Icon = style.icon;
+  const label = HEALTH_RESULT_LABELS[value];
+  if (compact) {
+    return (
+      <span
+        className={cn("inline-flex h-6 w-6 items-center justify-center rounded-full border", style.className, className)}
+        data-result={value}
+        title={subject ? `${subject}: ${label}` : label}
+      >
+        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className="sr-only">{label}</span>
+      </span>
+    );
+  }
   return (
     <span className={cn(pill, style.className, className)} data-result={value}>
       <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -126,6 +150,65 @@ interface Props {
 const focusRing =
   "rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
+/** A dash for a value that was not measured, with the words for screen readers and on hover. */
+function NotMeasured() {
+  return (
+    <span className="text-muted-foreground" title="Not measured">
+      <span aria-hidden="true">–</span>
+      <span className="sr-only">Not measured</span>
+    </span>
+  );
+}
+
+/** A short visible heading with the full name for screen readers and on hover. */
+function ShortHead({ short, full, className }: { short: string; full: string; className?: string }) {
+  return (
+    <TableHead scope="col" title={full} className={cn("h-10 whitespace-nowrap px-1.5 text-xs", className)}>
+      <span aria-hidden="true">{short}</span>
+      <span className="sr-only">{full}</span>
+    </TableHead>
+  );
+}
+
+/** Says what each icon and each short column heading means. Shape and words carry the meaning, not colour. */
+function HealthLegend() {
+  return (
+    <div className="space-y-2 rounded-md border bg-card p-3 text-xs text-muted-foreground" data-testid="health-legend">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="font-medium text-foreground" id="health-legend-title">
+          What the icons mean
+        </span>
+        <ul className="flex flex-wrap items-center gap-x-4 gap-y-2" aria-labelledby="health-legend-title">
+          {HEALTH_RESULTS.map((result) => {
+            const style = RESULT_STYLES[result];
+            const Icon = style.icon;
+            return (
+              <li key={result} className="inline-flex items-center gap-1.5">
+                <span
+                  className={cn("inline-flex h-6 w-6 items-center justify-center rounded-full border", style.className)}
+                  aria-hidden="true"
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                </span>
+                {HEALTH_RESULT_LABELS[result]}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <p>
+        Not tested is not a pass. It means the check was not run that day. Select a day to see its measurements and
+        findings in words.
+      </p>
+      <p>
+        <span className="font-medium text-foreground">Columns: </span>
+        {HEALTH_CHECKS.map((check) => `${HEALTH_CHECK_SHORT_LABELS[check]} = ${HEALTH_CHECK_LABELS[check]}`).join(", ")}
+        , Time = Response time, Code = Response code.
+      </p>
+    </div>
+  );
+}
+
 /** One row per day for one site: the eight checks and the overall result, newest first. */
 export function HealthLogTab({ rows, linked, today = todayISO() }: Props) {
   const sites = useMemo(() => healthSites(rows), [rows]);
@@ -179,12 +262,12 @@ export function HealthLogTab({ rows, linked, today = todayISO() }: Props) {
         <p className="min-w-0 flex-1 basis-64">{summary.text}</p>
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        The last {HEALTH_LOG_DAYS} days, newest first. "Not tested" means the check was not run that day. It is not a
-        pass. Select a day to see its measurements and findings.
-      </p>
+      <p className="text-xs text-muted-foreground">The last {HEALTH_LOG_DAYS} days, newest first.</p>
 
-      <div className={cn("grid items-start gap-4", selected && "xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]")}>
+      <HealthLegend />
+
+      {/* The details sit beside the table only on a very wide screen, so the table fits a laptop without scrolling sideways. */}
+      <div className={cn("grid min-w-0 items-start gap-4", selected && "2xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]")}>
         <div className="min-w-0 overflow-x-auto rounded-md border">
           <Table>
             <caption className="sr-only">Daily health log for {site}. Select a day to see its details.</caption>
@@ -193,23 +276,22 @@ export function HealthLogTab({ rows, linked, today = todayISO() }: Props) {
                 <TableHead scope="col" className="h-10 whitespace-nowrap px-3">
                   Day
                 </TableHead>
-                <TableHead scope="col" className="h-10 whitespace-nowrap px-3">
+                <TableHead scope="col" className="h-10 whitespace-nowrap px-2">
                   Overall
                 </TableHead>
                 {HEALTH_CHECKS.map((check) => (
-                  <TableHead key={check} scope="col" className="h-10 whitespace-nowrap px-3">
-                    {HEALTH_CHECK_LABELS[check]}
-                  </TableHead>
+                  <ShortHead
+                    key={check}
+                    short={HEALTH_CHECK_SHORT_LABELS[check]}
+                    full={HEALTH_CHECK_LABELS[check]}
+                    className="text-center"
+                  />
                 ))}
-                <TableHead scope="col" className="h-10 whitespace-nowrap px-3">
+                <TableHead scope="col" className="h-10 whitespace-nowrap px-2 text-xs">
                   Tested
                 </TableHead>
-                <TableHead scope="col" className="h-10 whitespace-nowrap px-3 text-right">
-                  Response time
-                </TableHead>
-                <TableHead scope="col" className="h-10 whitespace-nowrap px-3 text-right">
-                  Response code
-                </TableHead>
+                <ShortHead short="Time" full="Response time" className="px-2 text-right" />
+                <ShortHead short="Code" full="Response code" className="px-2 pr-3 text-right" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -240,22 +322,34 @@ export function HealthLogTab({ rows, linked, today = todayISO() }: Props) {
                         {formatDate(row.check_date)}
                       </button>
                     </th>
-                    <TableCell className="px-3 py-2" data-testid={`health-${row.check_date}-overall`}>
+                    <TableCell className="px-2 py-2" data-testid={`health-${row.check_date}-overall`}>
                       <HealthResultBadge result={row.overall_status} />
                     </TableCell>
                     {HEALTH_CHECKS.map((check) => (
-                      <TableCell key={check} className="px-3 py-2" data-testid={`health-${row.check_date}-${check}`}>
-                        <HealthResultBadge result={row[check]} />
+                      <TableCell
+                        key={check}
+                        className="px-1.5 py-2 text-center"
+                        data-testid={`health-${row.check_date}-${check}`}
+                      >
+                        <HealthResultBadge result={row[check]} compact subject={HEALTH_CHECK_LABELS[check]} />
                       </TableCell>
                     ))}
-                    <TableCell className="whitespace-nowrap px-3 py-2 text-muted-foreground">
-                      {checksTestedLabel(row)}
+                    <TableCell
+                      className="whitespace-nowrap px-2 py-2 text-xs text-muted-foreground"
+                      data-testid={`health-${row.check_date}-tested`}
+                    >
+                      {row.checks_tested ?? 0} of {HEALTH_CHECKS.length}
+                      <span className="sr-only"> tested</span>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
-                      {responseTimeLabel(row.response_time_ms)}
+                    <TableCell className="whitespace-nowrap px-2 py-2 text-right text-xs tabular-nums">
+                      {row.response_time_ms === null || row.response_time_ms === undefined ? (
+                        <NotMeasured />
+                      ) : (
+                        responseTimeLabel(row.response_time_ms)
+                      )}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
-                      {row.http_status ?? <span className="text-muted-foreground">Not measured</span>}
+                    <TableCell className="whitespace-nowrap px-2 py-2 pr-3 text-right text-xs tabular-nums">
+                      {row.http_status ?? <NotMeasured />}
                     </TableCell>
                   </TableRow>
                 );

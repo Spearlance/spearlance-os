@@ -5,10 +5,16 @@ import {
   createClickUpHttp,
   parseClickUpEvent,
   processOutbox,
+  readBackTasks,
+  commentMarker,
+  dueDateMs,
+  foreignComments,
   taskMarker,
   verifyClickUpSignature,
   type ClaimedRow,
   type ClickUpPort,
+  type ClickUpTaskState,
+  type ReadbackStore,
   type Outcome,
   type OutboxStore,
   type OutboxTask,
@@ -117,6 +123,71 @@ class FakeClickUp implements ClickUpPort {
     t.closed = true;
     return Promise.resolve();
   }
+  updates: Array<{ taskId: string; name: string; markdown: string; dueDateMs: number | null }> = [];
+  assignees = new Map<string, string[]>();
+  comments: Array<{ id: string; taskId: string; text: string }> = [];
+  commentCalls = 0;
+  failComment: Array<{ error: ClickUpError; stillPosts: boolean }> = [];
+  failNext: ClickUpError | null = null;
+  status = { status: "in progress", statusType: "custom" };
+  private check(taskId: string) {
+    if (this.failNext) {
+      const e = this.failNext;
+      this.failNext = null;
+      throw e;
+    }
+    if (!this.tasks.some((x) => x.id === taskId)) throw new ClickUpError("not_found", "404");
+  }
+  async updateTask(taskId: string, f: { name: string; markdown: string; dueDateMs: number | null }) {
+    this.check(taskId);
+    this.updates.push({ taskId, ...f });
+    const t = this.tasks.find((x) => x.id === taskId)!;
+    t.name = f.name;
+    t.markdown = f.markdown;
+  }
+  async setAssignees(taskId: string, ids: string[]) {
+    this.check(taskId);
+    this.assignees.set(taskId, [...ids]);
+  }
+  async addComment(taskId: string, text: string) {
+    this.check(taskId);
+    this.commentCalls += 1;
+    const failure = this.failComment.shift();
+    const post = () => {
+      const id = `c${this.comments.length + 1}`;
+      this.comments.push({ id, taskId, text });
+      return { id };
+    };
+    if (failure) {
+      if (failure.stillPosts) post();
+      throw failure.error;
+    }
+    return post();
+  }
+  async findCommentByMarker(taskId: string, marker: string) {
+    const c = this.comments.find((x) => x.taskId === taskId && x.text.includes(marker));
+    return c ? { id: c.id } : null;
+  }
+  async readTask(taskId: string): Promise<ClickUpTaskState> {
+    this.check(taskId);
+    return {
+      id: taskId,
+      ...this.status,
+      assigneeIds: this.assignees.get(taskId) ?? [],
+      dueDate: null,
+      comments: this.comments.filter((c) => c.taskId === taskId).map((c) => ({ id: c.id, text: c.text, author: "Pat", at: "2026-12-11T10:00:00.000Z" })),
+    };
+  }
+}
+
+const COMMENT_ID = "22222222-2222-4222-8222-222222222222";
+function withComment(t: OutboxTask, body = "Draft is ready for review."): OutboxTask {
+  return { ...t, comment: { id: COMMENT_ID, body, author_label: "Viktor", author_kind: "agent", clickup_comment_id: null } };
+}
+/** A ClickUp that already holds the task. */
+function existing(cu: FakeClickUp, id = "cu1") {
+  cu.tasks.push({ id, listId: LIST_A, name: "old", markdown: "old", closed: false });
+  return task({ clickup_task_id: id, sync_state: "confirmed" });
 }
 
 describe("outbox worker", () => {
@@ -294,7 +365,201 @@ describe("outbox worker", () => {
   });
 });
 
+describe("task lifecycle: edit, assign, comment", () => {
+  it("an edit waits for the create and uses no attempt", async () => {
+    const store = new FakeStore();
+    const cu = new FakeClickUp();
+    store.add("update_task", task());
+    const out = await processOutbox(store, cu);
+    expect(out.results[0].outcome).toBe("blocked");
+    expect(store.rows[0].attempts).toBe(0);
+    expect(cu.updates).toHaveLength(0);
+  });
+
+  it("create then edit in one run: the task is created, then updated with the same marker", async () => {
+    const store = new FakeStore();
+    const cu = new FakeClickUp();
+    const t = task({ title: "New title", due_date: "2026-12-20" });
+    store.add("create_task", t);
+    store.add("update_task", t);
+    await processOutbox(store, cu);
+    const out = await processOutbox(store, cu);
+    expect(cu.tasks).toHaveLength(1);
+    expect(cu.updates).toHaveLength(1);
+    expect(cu.updates[0].name).toBe("New title");
+    expect(cu.updates[0].markdown).toContain(taskMarker(t.id));
+    expect(cu.updates[0].dueDateMs).toBe(Date.parse("2026-12-20T12:00:00Z"));
+    expect([...store.rows.map((r) => r.done)]).toEqual(["confirmed", "confirmed"]);
+    expect(out.claimed).toBeLessThanOrEqual(1);
+  });
+
+  it("an edit of a task that never reached ClickUp is dead", async () => {
+    const store = new FakeStore();
+    store.add("update_task", task({ sync_state: "dead" }));
+    const out = await processOutbox(store, new FakeClickUp());
+    expect(out.results[0].outcome).toBe("dead");
+  });
+
+  it("a cleared due date is sent as null, and a malformed date is never sent", () => {
+    expect(dueDateMs(null)).toBeNull();
+    expect(dueDateMs("2026-13-45")).toBeNull();
+    expect(dueDateMs("tomorrow")).toBeNull();
+  });
+
+  it("assignment sets the exact list and is safe to repeat", async () => {
+    const store = new FakeStore();
+    const cu = new FakeClickUp();
+    const t = { ...existing(cu), assignee_ids: ["101", "102"] };
+    store.add("set_assignees", t);
+    store.add("set_assignees", { ...t, assignee_ids: ["102"] });
+    await processOutbox(store, cu);
+    expect(cu.assignees.get("cu1")).toEqual(["102"]);
+  });
+
+  it("a comment is posted once with the author and a marker", async () => {
+    const store = new FakeStore();
+    const cu = new FakeClickUp();
+    store.add("add_comment", withComment(existing(cu)));
+    const out = await processOutbox(store, cu);
+    expect(out.results[0].outcome).toBe("confirmed");
+    expect(store.settled[0].fields?.clickupTaskId).toBe("c1");
+    expect(cu.comments[0].text).toContain("Viktor (via SpearlanceOS)");
+    expect(cu.comments[0].text).toContain(commentMarker(COMMENT_ID));
+  });
+
+  it("comment timeout after ClickUp posted it: found by its marker, not posted twice", async () => {
+    const store = new FakeStore();
+    const cu = new FakeClickUp();
+    cu.failComment.push({ error: new ClickUpError("timeout", "no answer"), stillPosts: true });
+    store.add("add_comment", withComment(existing(cu)));
+    const first = await processOutbox(store, cu);
+    expect(first.results[0].outcome).toBe("reconcile");
+    const second = await processOutbox(store, cu);
+    expect(second.results[0].outcome).toBe("confirmed");
+    expect(cu.comments).toHaveLength(1);
+    expect(cu.commentCalls).toBe(1);
+  });
+
+  it("comment timeout before ClickUp posted anything: posted once on the next run", async () => {
+    const store = new FakeStore();
+    const cu = new FakeClickUp();
+    cu.failComment.push({ error: new ClickUpError("timeout", "no answer"), stillPosts: false });
+    store.add("add_comment", withComment(existing(cu)));
+    await processOutbox(store, cu);
+    await processOutbox(store, cu);
+    expect(cu.comments).toHaveLength(1);
+    expect(cu.commentCalls).toBe(2);
+  });
+
+  it("a comment already confirmed is not sent again, and a missing comment is dead", async () => {
+    const store = new FakeStore();
+    const cu = new FakeClickUp();
+    const t = existing(cu);
+    store.add("add_comment", { ...withComment(t), comment: { ...withComment(t).comment!, clickup_comment_id: "c9" } });
+    store.add("add_comment", { ...t, comment: null });
+    const out = await processOutbox(store, cu);
+    expect(out.results.map((r) => r.outcome)).toEqual(["confirmed", "dead"]);
+    expect(cu.commentCalls).toBe(0);
+  });
+
+  it("a rejected credential blocks edits and comments without using attempts", async () => {
+    const store = new FakeStore();
+    const cu = new FakeClickUp();
+    const t = existing(cu);
+    cu.failNext = new ClickUpError("auth", "401");
+    store.add("update_task", t);
+    const out = await processOutbox(store, cu);
+    expect(out.results[0].outcome).toBe("blocked");
+    expect(store.rows[0].attempts).toBe(0);
+  });
+
+  it("not connected: edits, assignments and comments all wait", async () => {
+    const store = new FakeStore();
+    store.add("update_task", task());
+    store.add("set_assignees", task());
+    store.add("add_comment", withComment(task()));
+    const out = await processOutbox(store, null);
+    expect(out.results.every((r) => r.outcome === "blocked" && r.detail === NOT_CONNECTED)).toBe(true);
+  });
+});
+
+describe("read back from ClickUp", () => {
+  class FakeReadStore implements ReadbackStore {
+    saved: Array<{ id: string; state: ClickUpTaskState }> = [];
+    constructor(private rows: Array<{ task_ref_id: string; clickup_task_id: string }>) {}
+    async due(limit: number, taskRefId?: string) {
+      return this.rows.filter((r) => !taskRefId || r.task_ref_id === taskRefId).slice(0, limit);
+    }
+    async save(id: string, state: ClickUpTaskState) {
+      this.saved.push({ id, state });
+      return { new_comments: state.comments.length };
+    }
+  }
+
+  it("stores status, assignees and other people's comments; our own comments are left out", async () => {
+    const cu = new FakeClickUp();
+    existing(cu);
+    cu.assignees.set("cu1", ["101"]);
+    cu.comments.push({ id: "c1", taskId: "cu1", text: `Viktor (via SpearlanceOS):\nDone\n\n${commentMarker(COMMENT_ID)}` });
+    cu.comments.push({ id: "c2", taskId: "cu1", text: "Looks good, publish Friday." });
+    const store = new FakeReadStore([{ task_ref_id: "t1", clickup_task_id: "cu1" }]);
+    const out = await readBackTasks(store, cu);
+    expect(out.results[0]).toMatchObject({ ok: true, status: "in progress", new_comments: 1 });
+    expect(store.saved[0].state.assigneeIds).toEqual(["101"]);
+    expect(store.saved[0].state.comments.map((c) => c.id)).toEqual(["c2"]);
+  });
+
+  it("does nothing when ClickUp is not connected", async () => {
+    const store = new FakeReadStore([{ task_ref_id: "t1", clickup_task_id: "cu1" }]);
+    expect(await readBackTasks(store, null)).toEqual({ checked: 0, results: [] });
+  });
+
+  it("a task missing in ClickUp is reported and the rest continue; a rate limit stops the run", async () => {
+    const cu = new FakeClickUp();
+    existing(cu, "cu2");
+    const store = new FakeReadStore([
+      { task_ref_id: "t1", clickup_task_id: "gone" },
+      { task_ref_id: "t2", clickup_task_id: "cu2" },
+    ]);
+    const out = await readBackTasks(store, cu);
+    expect(out.results.map((r) => r.ok)).toEqual([false, true]);
+    cu.failNext = new ClickUpError("rate_limited", "429", 30);
+    const limited = await readBackTasks(new FakeReadStore([{ task_ref_id: "t2", clickup_task_id: "cu2" }, { task_ref_id: "t3", clickup_task_id: "cu2" }]), cu);
+    expect(limited.checked).toBe(1);
+  });
+
+  it("only real marker comments are treated as ours", () => {
+    const state: ClickUpTaskState = { id: "x", status: "", statusType: "", assigneeIds: [], dueDate: null, comments: [
+      { id: "1", text: "mentions [SpearlanceOS comment] loosely", author: null, at: null },
+      { id: "2", text: commentMarker(COMMENT_ID), author: null, at: null },
+    ] };
+    expect(foreignComments(state).map((c) => c.id)).toEqual(["1"]);
+  });
+});
+
 describe("ClickUp HTTP adapter", () => {
+  it("builds edit, assignee and comment requests", async () => {
+    const calls: Array<{ url: string; method?: string; body?: string }> = [];
+    const fetchFn = async (url: string, init?: { method?: string; body?: string }) => {
+      calls.push({ url, method: init?.method, body: init?.body });
+      const body = url.endsWith("/comment") && init?.method === "GET"
+        ? { comments: [{ id: 7, comment_text: "hello", user: { username: "Pat" }, date: "1765447200000" }] }
+        : url.includes("/comment") ? { id: 55 }
+        : { id: "cu1", status: { status: "review", type: "custom" }, assignees: [{ id: 101 }, { id: 103 }], due_date: String(Date.parse("2026-12-20T12:00:00Z")) };
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => body, text: async () => "" };
+    };
+    const cu = createClickUpHttp("tok", fetchFn);
+    await cu.updateTask("cu1", { name: "N", markdown: "M", dueDateMs: null });
+    expect(JSON.parse(calls[0].body!)).toEqual({ name: "N", markdown_content: "M", due_date: null, due_date_time: false });
+    await cu.setAssignees("cu1", ["101", "102"]);
+    expect(JSON.parse(calls[2].body!)).toEqual({ assignees: { add: [102], rem: [103] } });
+    expect((await cu.addComment("cu1", "hi")).id).toBe("55");
+    expect(JSON.parse(calls[3].body!)).toEqual({ comment_text: "hi", notify_all: false });
+    const state = await cu.readTask("cu1");
+    expect(state).toMatchObject({ status: "review", assigneeIds: ["101", "103"], dueDate: "2026-12-20" });
+    expect(state.comments[0]).toMatchObject({ id: "7", text: "hello", author: "Pat" });
+  });
+
   const res = (status: number, body: unknown, headers: Record<string, string> = {}) => ({
     ok: status >= 200 && status < 300,
     status,
