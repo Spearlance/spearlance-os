@@ -1,8 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Loader2, X } from "lucide-react";
+import { Hourglass, Loader2, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useWorkTaskDetail } from "@/hooks/useFulfillmentWork";
+import { useTaskAssignees, useTaskHistory } from "@/hooks/useTaskLifecycle";
+import {
+  commentsFromHistory,
+  editSyncSummary,
+  formatDueDate,
+  isTaskEditable,
+  type LifecycleTask,
+} from "@/lib/fulfillment/taskLifecycle";
 import {
   actionScopeLabel,
   actorKindLabel,
@@ -16,15 +24,19 @@ import {
   outboxStateLabel,
   qaStateLabel,
   receiptResultLabel,
-  type TaskRow,
+  workStateLabel,
 } from "@/lib/fulfillment/work";
 import { ApprovalDecision } from "./ApprovalDecision";
 import { ClickUpTaskLink, HighRiskBadge, InlineError, SyncStateBadge, WorkStateBadge } from "./badges";
 import { QaDecision } from "./QaDecision";
+import { TaskAssignees } from "./TaskAssignees";
+import { TaskComments } from "./TaskComments";
+import { TaskEditForm } from "./TaskEditForm";
+import { TaskHistory } from "./TaskHistory";
 
 interface Props {
   clientId: string | undefined;
-  task: TaskRow | null;
+  task: LifecycleTask | null;
   onClose: () => void;
 }
 
@@ -52,9 +64,16 @@ function useNow(intervalMs = 30_000): number {
   return now;
 }
 
-/** Everything recorded against one task, plus the two decisions a person can make here. */
+/**
+ * Everything recorded against one task. A person can approve or check work
+ * here and, while the task is still open, edit it, assign it and comment on it.
+ * Those changes are saved here and then sent on to ClickUp.
+ */
 export function WorkTaskDetail({ clientId, task, onClose }: Props) {
   const { data, isLoading, isError, refetch, isFetching } = useWorkTaskDetail(clientId, task?.id ?? null);
+  const history = useTaskHistory(clientId, task?.id ?? null);
+  const people = useTaskAssignees(!!task);
+  const [editing, setEditing] = useState(false);
   const now = useNow();
 
   if (!task) {
@@ -68,6 +87,10 @@ export function WorkTaskDetail({ clientId, task, onClose }: Props) {
   }
 
   const syncError = data ? deadSyncError(data.outbox) : null;
+  const editable = isTaskEditable(task);
+  const showForm = editing && editable;
+  const editSync = data ? editSyncSummary(data.outbox) : null;
+  const lastChecked = history.data?.clickup_synced_at ?? task.clickup_synced_at;
 
   return (
     <Card>
@@ -88,17 +111,67 @@ export function WorkTaskDetail({ clientId, task, onClose }: Props) {
         </Button>
       </CardHeader>
       <CardContent className="space-y-5">
-        <Section title="Acceptance criteria">
-          <p className="whitespace-pre-wrap break-words text-sm">{task.acceptance_criteria}</p>
+        {showForm ? (
+          <Section title="Edit task">
+            <TaskEditForm clientId={clientId} task={task} onDone={() => setEditing(false)} />
+          </Section>
+        ) : (
+          <>
+            {editable ? (
+              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+                Edit task
+              </Button>
+            ) : (
+              <None>This task is {workStateLabel(task.work_state).toLowerCase()}, so it can no longer be edited or reassigned here.</None>
+            )}
+
+            <Section title="Acceptance criteria">
+              <p className="whitespace-pre-wrap break-words text-sm">{task.acceptance_criteria}</p>
+            </Section>
+
+            <Section title="Description">
+              {task.description ? (
+                <p className="whitespace-pre-wrap break-words text-sm">{task.description}</p>
+              ) : (
+                <None>No description was recorded.</None>
+              )}
+            </Section>
+
+            <Section title="Due date">
+              <p className="text-sm">{formatDueDate(task.due_date)}</p>
+            </Section>
+          </>
+        )}
+
+        <Section title="Assigned to">
+          <TaskAssignees clientId={clientId} task={task} />
         </Section>
 
-        <Section title="Description">
-          {task.description ? (
-            <p className="whitespace-pre-wrap break-words text-sm">{task.description}</p>
-          ) : (
-            <None>No description was recorded.</None>
-          )}
-        </Section>
+        {editSync && (editSync.waiting > 0 || editSync.failed > 0) && (
+          <Section title="Changes made here">
+            {editSync.waiting > 0 && (
+              <p className="flex items-start gap-2 text-sm" role="status">
+                <Hourglass className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {editSync.waiting === 1
+                    ? "1 change made here is waiting to be sent to ClickUp."
+                    : `${editSync.waiting} changes made here are waiting to be sent to ClickUp.`}{" "}
+                  Until then, ClickUp still shows the earlier version.
+                </span>
+              </p>
+            )}
+            {editSync.failed > 0 && (
+              <InlineError
+                message={
+                  editSync.failed === 1
+                    ? "1 change made here could not be sent to ClickUp. See ClickUp sync below."
+                    : `${editSync.failed} changes made here could not be sent to ClickUp. See ClickUp sync below.`
+                }
+              />
+            )}
+          </Section>
+        )}
 
         {task.sync_state === "dead" && (
           <Section title="Why it could not be sent to ClickUp">
@@ -261,6 +334,41 @@ export function WorkTaskDetail({ clientId, task, onClose }: Props) {
             </Section>
           </>
         )}
+
+        <Section title="Comments">
+          <TaskComments
+            clientId={clientId}
+            taskId={task.id}
+            comments={history.data ? commentsFromHistory(history.data.events) : undefined}
+          />
+        </Section>
+
+        <Section title="History">
+          {history.isLoading && (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-busy="true">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Loading
+            </p>
+          )}
+          {history.isError && (
+            <div className="space-y-2">
+              <InlineError message="The comments and history for this task could not be loaded, so none are shown." />
+              <Button variant="outline" size="sm" onClick={() => history.refetch()} disabled={history.isFetching}>
+                Try again
+              </Button>
+            </div>
+          )}
+          {history.data && (
+            <>
+              <p className={metaClass}>
+                {lastChecked
+                  ? `This task was last read from ClickUp ${formatDateTime(lastChecked)}.`
+                  : "This task has not been read from ClickUp yet."}
+              </p>
+              <TaskHistory events={history.data.events} assignees={people.data?.assignees} />
+            </>
+          )}
+        </Section>
       </CardContent>
     </Card>
   );

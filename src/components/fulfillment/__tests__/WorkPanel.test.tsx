@@ -39,7 +39,18 @@ vi.mock("@/integrations/supabase/client", () => {
     };
     return chain;
   };
-  return { supabase: { from: (table: string) => builder(table), rpc: db.rpc } };
+  /** The task detail also reads the assignable people and the task history from the Fulfillment API. */
+  const invoke = async (_name: string, options: { body: { operation: string } }) => ({
+    data: {
+      ok: true,
+      data:
+        options.body.operation === "list_task_assignees"
+          ? { assignees: [] }
+          : { task_id: "t", clickup_synced_at: null, events: [] },
+    },
+    error: null,
+  });
+  return { supabase: { from: (table: string) => builder(table), rpc: db.rpc, functions: { invoke } } };
 });
 
 import { WorkPanel } from "../work/WorkPanel";
@@ -405,9 +416,9 @@ describe("WorkPanel", () => {
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["fulfillment", CLIENT, "work"] }));
   });
 
-  it("offers no create, edit or delete controls", async () => {
+  it("offers no create or delete controls", async () => {
     setup();
     await openTask("Publish the roof cost answer");
-    expect(screen.queryByRole("button", { name: /add|new|create|edit|delete|remove|save/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /new|create|delete|remove/i })).not.toBeInTheDocument();
   });
 });

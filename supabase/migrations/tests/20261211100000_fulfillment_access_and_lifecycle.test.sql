@@ -315,6 +315,10 @@ SELECT pg_temp.ok((SELECT assignee_ids = ARRAY['990000001'] AND due_date = CURRE
   'an assignment not yet sent to ClickUp is not overwritten by a read-back');
 
 -- History
+-- This whole test runs in one transaction, so every event carries the same
+-- now(). Move the creation record back a minute so the order can be checked.
+UPDATE public.fulfillment_audit_log SET created_at = created_at - interval '1 minute'
+ WHERE table_name = 'fulfillment_task_refs' AND action = 'INSERT' AND record_id = (pg_temp.got('t1')->'task'->>'id')::uuid;
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.act_as('0f500000-0000-4000-8000-000000000005');
 SELECT pg_temp.keep('h1', public.fulfillment_task_history((pg_temp.got('t1')->'task'->>'id')::uuid));

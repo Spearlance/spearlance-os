@@ -32,9 +32,10 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 /**
- * Tasks for one client and module, with the history of each and the two
- * decisions a person makes here: approving a high-risk action and checking
- * finished work. There is deliberately no way to create, edit or delete a task.
+ * Tasks for one client and module, with the history of each. A person can
+ * approve a high-risk action, check finished work and, on a task that is still
+ * open, edit it, assign it and comment on it. There is deliberately no way to
+ * create or delete a task here.
  */
 export function WorkPanel({ clientId, moduleKey }: Props) {
   const { data: tasks, isLoading, isError, refetch, isFetching } = useWorkTasks(clientId, moduleKey);

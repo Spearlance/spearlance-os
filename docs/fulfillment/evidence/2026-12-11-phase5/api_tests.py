@@ -83,6 +83,13 @@ def issue(agent, label, days=1, who="admin"):
 
 # --------------------------------------------------------------------------
 if "keys" in SECTIONS:
+    P = "browser access: "
+    s, d, h = http("/functions/v1/fulfillment-api", None, None, method="OPTIONS",
+                   headers={"Origin": "http://localhost:8080", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type"}, want_headers=True)
+    hl = {k.lower(): v for k, v in h.items()}
+    check(P + "the browser's permission check is answered", s == 204 and "authorization" in hl.get("access-control-allow-headers", ""), f"{s} {hl}")
+    s, d, h = http("/functions/v1/fulfillment-api", {"operation": "list_assigned_clients", "input": {}}, None, want_headers=True)
+    check(P + "a refusal is still readable by the browser", s == 401 and {k.lower() for k in h} >= {"access-control-allow-origin"}, f"{s}")
     P = "agent keys: "
     s, d = issue("viktor", f"zz p5 test {RUN}")
     key = d.get("key") if isinstance(d, dict) else None

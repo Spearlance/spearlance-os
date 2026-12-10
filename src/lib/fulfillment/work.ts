@@ -94,6 +94,9 @@ export const qaStateLabel = (value: string | null | undefined) => labelFrom(QA_S
 export const OUTBOX_KIND_LABELS = {
   create_task: "Create the ClickUp task",
   close_task: "Close the ClickUp task",
+  update_task: "Send the task edits to ClickUp",
+  set_assignees: "Send the assignees to ClickUp",
+  add_comment: "Send a comment to ClickUp",
 } as const;
 export const outboxKindLabel = (value: string | null | undefined) => labelFrom(OUTBOX_KIND_LABELS, value);
 

@@ -12,16 +12,30 @@
 
 import { FulfillmentError, ALL_OPERATION_NAMES, environmentRef, resolveCaller, runOperation } from "../_shared/fulfillment/core.ts";
 
+// The SpearlanceOS screens call this from the browser. Callers are identified
+// by the bearer token only (no cookies), so any origin may ask; what it gets
+// still depends entirely on the token.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Expose-Headers": "Retry-After",
+  "Access-Control-Max-Age": "600",
+};
+
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS },
   });
 }
 
 Deno.serve(async (req: Request) => {
   const meta = { request_id: crypto.randomUUID(), environment: environmentRef() };
   try {
+    if (req.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: CORS });
+    }
     if (req.method !== "POST") {
       return json(405, { ok: false, error: { code: "INVALID_INPUT", message: "Use POST." }, meta });
     }
