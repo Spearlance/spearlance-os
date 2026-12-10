@@ -1,4 +1,4 @@
-// Fulfillment service layer (Phase 2: read-only).
+// Fulfillment service layer (Phase 2 reads, Phase 3 work coordination).
 //
 // One place for every rule an agent or the HTTP API must obey:
 //   * The caller is whoever the bearer token says. A client_id in the request
@@ -6,6 +6,8 @@
 //   * All data is read with the caller's own token, so row-level security in
 //     the database applies as well. This file never uses the service role key.
 //   * Typed operations only. There is no generic query or update operation.
+//   * Writes go through typed database functions that check access, the
+//     module, duplicates, maker/verifier separation and approvals themselves.
 //   * Explicit columns only. No credentials or free-form settings are returned.
 //
 // Used by supabase/functions/fulfillment-api and supabase/functions/fulfillment-mcp.
@@ -22,6 +24,9 @@ export type ErrorCode =
   | "MODULE_DISABLED"
   | "INVALID_INPUT"
   | "UNKNOWN_OPERATION"
+  | "MAPPING_MISSING"
+  | "CONFLICT"
+  | "APPROVAL_REQUIRED"
   | "UPSTREAM_UNAVAILABLE";
 
 const STATUS: Record<ErrorCode, number> = {
@@ -30,6 +35,9 @@ const STATUS: Record<ErrorCode, number> = {
   MODULE_DISABLED: 403,
   INVALID_INPUT: 400,
   UNKNOWN_OPERATION: 404,
+  MAPPING_MISSING: 409,
+  CONFLICT: 409,
+  APPROVAL_REQUIRED: 403,
   UPSTREAM_UNAVAILABLE: 503,
 };
 
@@ -51,12 +59,24 @@ function upstream(where: string, error: unknown): FulfillmentError {
   return new FulfillmentError("UPSTREAM_UNAVAILABLE", "The data store could not be read. Try again.");
 }
 
+/**
+ * Typed database functions refuse with 'FF|CODE|message'. Those are safe to
+ * show. Anything else is logged and hidden.
+ */
+function fromRpc(where: string, error: { message?: string }): FulfillmentError {
+  const m = /^FF\|([A-Z_]+)\|(.*)$/s.exec(error?.message ?? "");
+  if (m && Object.prototype.hasOwnProperty.call(STATUS, m[1])) {
+    return new FulfillmentError(m[1] as ErrorCode, m[2]);
+  }
+  return upstream(where, error);
+}
+
 // ---------------------------------------------------------------------------
 // Caller
 // ---------------------------------------------------------------------------
 export interface Caller {
   userId: string;
-  role: "admin" | "fmm";
+  role: "admin" | "fmm" | "agent";
   db: SupabaseClient;
 }
 
@@ -90,14 +110,11 @@ export async function resolveCaller(req: Request): Promise<Caller> {
   }
   const userId = userData.user.id;
 
-  // Role comes from the database, never from the token's editable metadata.
-  const { data: roles, error: roleError } = await db
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  if (roleError) throw upstream("user_roles", roleError);
-  const names = (roles ?? []).map((r: { role: string }) => r.role);
-  const role = names.includes("admin") ? "admin" : names.includes("fmm") ? "fmm" : null;
+  // Who this is comes from the database, never from the token's editable
+  // metadata: admin, account manager, or an active (not revoked) agent account.
+  const { data: kind, error: kindError } = await db.rpc("fulfillment_caller_kind");
+  if (kindError) throw upstream("fulfillment_caller_kind", kindError);
+  const role = kind === "admin" || kind === "fmm" || kind === "agent" ? kind : null;
   if (!role) {
     throw new FulfillmentError("FORBIDDEN", "This account cannot use Fulfillment.");
   }
@@ -159,7 +176,75 @@ const STAGES = ["problem_awareness", "solution_discovery", "provider_comparison"
 const COVERAGE = ["unknown", "unanswered", "partial", "adequate", "needs_review"] as const;
 const EVIDENCE = ["heard", "searched", "inferred"] as const;
 
+const MODULES = ["website", "seo", "aeo", "authority", "ai_visibility", "local_seo", "google_ads"] as const;
+const WORK_STATES = ["open", "in_qa", "qa_failed", "awaiting_approval", "complete", "cancelled"] as const;
+const SYNC_STATES = ["pending", "confirmed", "dead"] as const;
+const SCOPES = ["publish", "spend", "dns", "public_reply"] as const;
+const key = z.string().trim().min(8).max(200).regex(/^[A-Za-z0-9._:\-]+$/, "Use letters, digits, dot, colon, dash or underscore.");
+const text = (max: number) => z.string().trim().min(1).max(max);
+// Free-form JSON is size-limited so a receipt cannot be used to store bulk data.
+const smallJson = <T extends z.ZodTypeAny>(shape: T, maxBytes: number) =>
+  shape.refine((v) => JSON.stringify(v ?? null).length <= maxBytes, `Must be under ${maxBytes} bytes of JSON.`);
+const jsonObject = z.record(z.unknown());
+
 const schemas = {
+  get_client_tasks: z.object({
+    client_id: uuid,
+    module_key: z.enum(MODULES).optional(),
+    work_state: z.enum(WORK_STATES).optional(),
+    sync_state: z.enum(SYNC_STATES).optional(),
+    limit,
+    cursor,
+  }).strict(),
+  create_client_task: z.object({
+    client_id: uuid,
+    module_key: z.enum(MODULES),
+    title: text(200),
+    acceptance_criteria: text(4000),
+    dedupe_key: key,
+    description: z.string().trim().max(8000).optional(),
+    source_type: z.enum(["none", "buyer_question", "website_page", "service"]).default("none"),
+    source_id: uuid.optional(),
+    risk_level: z.enum(["standard", "high"]).default("standard"),
+    action_scope: z.enum(SCOPES).optional(),
+  }).strict(),
+  record_execution: z.object({
+    task_id: uuid,
+    run_id: text(200),
+    idempotency_key: key,
+    result: z.enum(["succeeded", "partial", "failed"]),
+    summary: text(4000),
+    changes: smallJson(z.array(jsonObject).max(100), 32_000).default([]),
+    external_ids: smallJson(z.record(z.string().max(500)), 8_000).default({}),
+    evidence: smallJson(z.array(jsonObject).max(100), 32_000).default([]),
+    cost: smallJson(jsonObject, 4_000).default({}),
+  }).strict(),
+  submit_for_qa: z.object({ task_id: uuid, receipt_id: uuid }).strict(),
+  record_qa_result: z.object({
+    qa_request_id: uuid,
+    passed: z.boolean(),
+    notes: text(4000),
+    checks: smallJson(z.array(jsonObject).max(100), 32_000).default([]),
+  }).strict(),
+  request_approval: z.object({
+    task_id: uuid,
+    action_scope: z.enum(SCOPES),
+    target: text(1000),
+    payload: smallJson(jsonObject, 64_000),
+    expires_in_minutes: z.number().int().min(5).max(10080).default(1440),
+  }).strict(),
+  check_approval: z.object({
+    task_id: uuid,
+    action_scope: z.enum(SCOPES),
+    target: text(1000),
+    payload: smallJson(jsonObject, 64_000),
+  }).strict(),
+  decide_approval: z.object({
+    approval_id: uuid,
+    approve: z.boolean(),
+    reason: z.string().trim().max(2000).optional(),
+  }).strict(),
+  get_run_status: z.object({ task_id: uuid }).strict(),
   list_clients: z.object({}).strict(),
   get_client_context: z.object({ client_id: uuid }).strict(),
   list_website_pages: z.object({
@@ -186,6 +271,7 @@ const schemas = {
 };
 
 export type OperationName = keyof typeof schemas;
+export type ToolName = OperationName;
 export const OPERATION_NAMES = Object.keys(schemas) as OperationName[];
 
 function decodeCursor(value: string | undefined): number {
@@ -208,11 +294,9 @@ const NO_MATCH = "00000000-0000-0000-0000-000000000000";
 // Operations
 // ---------------------------------------------------------------------------
 async function listClients(caller: Caller) {
-  const { data: clients, error } = await caller.db
-    .from("clients")
-    .select("id, name, website_url")
-    .order("name");
-  if (error) throw upstream("clients", error);
+  // Returns id, name and website only, for the clients this caller may work on.
+  const { data: clients, error } = await caller.db.rpc("fulfillment_list_clients");
+  if (error) throw upstream("fulfillment_list_clients", error);
 
   const { data: modules, error: modError } = await caller.db
     .from("client_fulfillment_modules")
@@ -226,8 +310,8 @@ async function listClients(caller: Caller) {
     byClient.set(m.client_id, list);
   }
 
-  // Row-level security already limits `clients` to what this caller may see
-  // (all clients for an admin, assigned clients for an account manager).
+  // The database limits this to what the caller may see: all clients for an
+  // admin, assigned clients for an account manager or an agent account.
   return {
     clients: (clients ?? []).map((c: { id: string; name: string; website_url: string | null }) => ({
       id: c.id,
@@ -244,7 +328,10 @@ async function getClientContext(caller: Caller, input: z.infer<typeof schemas.ge
   await assertClientAccess(caller, clientId);
 
   const [client, catalogue, entitlements, services, areas, pageCount] = await Promise.all([
-    caller.db.from("clients").select("id, name, website_url").eq("id", clientId).maybeSingle(),
+    caller.db.rpc("fulfillment_list_clients").then((r: { data: Array<{ id: string }> | null; error: unknown }) => ({
+      data: (r.data ?? []).find((c) => c.id === clientId) ?? null,
+      error: r.error,
+    })),
     caller.db.from("fulfillment_modules").select("key, label, sort_order, is_available").order("sort_order"),
     caller.db.from("client_fulfillment_modules").select("module_key, state, effective_from, effective_to, approved_cadence").eq("client_id", clientId),
     caller.db.from("services").select("id, name, slug, status, target_page_id, verification_status").eq("client_id", clientId).order("name"),
@@ -461,6 +548,112 @@ async function listBuyerQuestions(caller: Caller, input: z.infer<typeof schemas.
 }
 
 // ---------------------------------------------------------------------------
+// Phase 3: work coordination. Reads use explicit columns; every write is one
+// typed database function.
+// ---------------------------------------------------------------------------
+const TASK_COLUMNS =
+  "id, client_id, module_key, title, description, acceptance_criteria, source_type, source_id, dedupe_key, risk_level, action_scope, sync_state, work_state, clickup_task_id, clickup_task_url, cached_status, cached_status_type, cached_at, created_by, completed_at, created_at, updated_at";
+
+// What a caller is shown of a task (no internal list or folder ids).
+function publicTask(t: Record<string, unknown> | null) {
+  if (!t) return t;
+  const { clickup_list_id: _l, clickup_folder_id: _f, mapping_version: _m, ...rest } = t;
+  return rest;
+}
+
+async function call(caller: Caller, fn: string, args: Record<string, unknown>) {
+  const { data, error } = await caller.db.rpc(fn, args);
+  if (error) throw fromRpc(fn, error);
+  return data as Record<string, unknown>;
+}
+
+async function getClientTasks(caller: Caller, input: z.infer<typeof schemas.get_client_tasks>) {
+  await assertClientAccess(caller, input.client_id);
+  const offset = decodeCursor(input.cursor);
+  let query = caller.db
+    .from("fulfillment_task_refs")
+    .select(TASK_COLUMNS)
+    .eq("client_id", input.client_id)
+    .order("created_at", { ascending: false })
+    .order("id")
+    .range(offset, offset + input.limit);
+  if (input.module_key) query = query.eq("module_key", input.module_key);
+  if (input.work_state) query = query.eq("work_state", input.work_state);
+  if (input.sync_state) query = query.eq("sync_state", input.sync_state);
+  const { data, error } = await query;
+  if (error) throw upstream("fulfillment_task_refs", error);
+  return {
+    tasks: (data ?? []).slice(0, input.limit),
+    next_cursor: (data ?? []).length > input.limit ? String(offset + input.limit) : null,
+    note: "sync_state says whether the task has reached ClickUp (pending, confirmed, dead). cached_status is ClickUp's last known status, for display only.",
+  };
+}
+
+async function createClientTask(caller: Caller, input: z.infer<typeof schemas.create_client_task>) {
+  if ((input.source_type === "none") !== (input.source_id === undefined)) {
+    throw new FulfillmentError("INVALID_INPUT", "Give source_id together with a source_type other than none, or neither.");
+  }
+  if (input.risk_level === "high" && !input.action_scope) {
+    throw new FulfillmentError("INVALID_INPUT", "High-risk work must name its action_scope.");
+  }
+  const out = await call(caller, "fulfillment_create_task", {
+    _client_id: input.client_id,
+    _module_key: input.module_key,
+    _title: input.title,
+    _acceptance_criteria: input.acceptance_criteria,
+    _dedupe_key: input.dedupe_key,
+    _description: input.description ?? null,
+    _source_type: input.source_type,
+    _source_id: input.source_id ?? null,
+    _risk_level: input.risk_level,
+    _action_scope: input.action_scope ?? null,
+  });
+  return { task: publicTask(out.task as Record<string, unknown>), duplicate: out.duplicate };
+}
+
+async function recordExecution(caller: Caller, input: z.infer<typeof schemas.record_execution>) {
+  return await call(caller, "fulfillment_record_execution", {
+    _task_ref_id: input.task_id,
+    _run_id: input.run_id,
+    _idempotency_key: input.idempotency_key,
+    _result: input.result,
+    _summary: input.summary,
+    _changes: input.changes,
+    _external_ids: input.external_ids,
+    _evidence: input.evidence,
+    _cost: input.cost,
+  });
+}
+
+async function getRunStatus(caller: Caller, input: z.infer<typeof schemas.get_run_status>) {
+  const { data: task, error } = await caller.db.from("fulfillment_task_refs").select(TASK_COLUMNS).eq("id", input.task_id).maybeSingle();
+  if (error) throw upstream("fulfillment_task_refs", error);
+  // Same answer for "no such task" and "not your client's task".
+  if (!task) throw new FulfillmentError("FORBIDDEN", "You do not have access to this task.");
+  const id = input.task_id;
+  const [outbox, receipts, qa, approvals] = await Promise.all([
+    caller.db.from("fulfillment_outbox").select("kind, state, attempts, max_attempts, last_error, next_attempt_at, updated_at").eq("task_ref_id", id).order("created_at"),
+    caller.db.from("execution_receipts").select("id, run_id, idempotency_key, actor_id, actor_kind, result, summary, changes, external_ids, evidence, cost, created_at").eq("task_ref_id", id).order("created_at"),
+    caller.db.from("fulfillment_qa_requests").select("id, receipt_id, maker_id, requested_by, state, verifier_id, result_notes, checks, decided_at, created_at").eq("task_ref_id", id).order("created_at"),
+    caller.db.from("approval_records").select("id, action_scope, target, payload_hash, state, requested_by, decided_by, decided_at, reason, expires_at, created_at").eq("task_ref_id", id).order("created_at"),
+  ]);
+  for (const [name, r] of Object.entries({ outbox, receipts, qa, approvals })) {
+    if (r.error) throw upstream(name, r.error);
+  }
+  const now = Date.now();
+  return {
+    task,
+    clickup_sync: outbox.data ?? [],
+    receipts: receipts.data ?? [],
+    qa_requests: qa.data ?? [],
+    approvals: (approvals.data ?? []).map((a: { state: string; expires_at: string }) => ({
+      ...a,
+      expired: new Date(a.expires_at).getTime() <= now,
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Dispatcher
 // ---------------------------------------------------------------------------
 export async function runOperation(caller: Caller, name: string, rawInput: unknown): Promise<unknown> {
@@ -476,7 +669,38 @@ export async function runOperation(caller: Caller, name: string, rawInput: unkno
       parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
     );
   }
+  const d = parsed.data as never;
   switch (op) {
+    case "get_client_tasks":
+      return await getClientTasks(caller, d);
+    case "create_client_task":
+      return await createClientTask(caller, d);
+    case "record_execution":
+      return await recordExecution(caller, d);
+    case "submit_for_qa": {
+      const i = d as z.infer<typeof schemas.submit_for_qa>;
+      return await call(caller, "fulfillment_submit_for_qa", { _task_ref_id: i.task_id, _receipt_id: i.receipt_id });
+    }
+    case "record_qa_result": {
+      const i = d as z.infer<typeof schemas.record_qa_result>;
+      return await call(caller, "fulfillment_record_qa_result", { _qa_request_id: i.qa_request_id, _passed: i.passed, _notes: i.notes, _checks: i.checks });
+    }
+    case "request_approval": {
+      const i = d as z.infer<typeof schemas.request_approval>;
+      return await call(caller, "fulfillment_request_approval", {
+        _task_ref_id: i.task_id, _action_scope: i.action_scope, _target: i.target, _payload: i.payload, _expires_in_minutes: i.expires_in_minutes,
+      });
+    }
+    case "check_approval": {
+      const i = d as z.infer<typeof schemas.check_approval>;
+      return await call(caller, "fulfillment_check_approval", { _task_ref_id: i.task_id, _action_scope: i.action_scope, _target: i.target, _payload: i.payload });
+    }
+    case "decide_approval": {
+      const i = d as z.infer<typeof schemas.decide_approval>;
+      return await call(caller, "fulfillment_decide_approval", { _approval_id: i.approval_id, _approve: i.approve, _reason: i.reason ?? null });
+    }
+    case "get_run_status":
+      return await getRunStatus(caller, d);
     case "list_clients":
       return await listClients(caller);
     case "get_client_context":
@@ -489,13 +713,153 @@ export async function runOperation(caller: Caller, name: string, rawInput: unkno
 }
 
 // ---------------------------------------------------------------------------
-// Tool catalogue (what an agent is shown). All tools are read-only.
+// Tool catalogue (what an agent is shown). decide_approval is deliberately
+// absent: approving is for people, in the app.
 // ---------------------------------------------------------------------------
 const idProp = (description: string) => ({ type: "string", format: "uuid", description });
 const pagingProps = {
   limit: { type: "integer", minimum: 1, maximum: 200, default: 50 },
   cursor: { type: "string", description: "next_cursor from the previous call." },
 };
+
+const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+// Writes are scoped to one client, replay-safe by key, and never delete.
+const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const jsonList = (description: string) => ({ type: "array", items: { type: "object" }, maxItems: 100, description });
+
+const WRITE_TOOLS = [
+  {
+    name: "get_client_tasks",
+    description: "List the fulfillment tasks recorded for a client, newest first, with whether each has reached ClickUp and its work state. Read-only.",
+    annotations: READ,
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: idProp("Client id from list_clients."),
+        module_key: { type: "string", enum: [...MODULES] },
+        work_state: { type: "string", enum: [...WORK_STATES] },
+        sync_state: { type: "string", enum: [...SYNC_STATES] },
+        ...pagingProps,
+      },
+      required: ["client_id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "create_client_task",
+    description: "Create one task for a client in an active module. It is queued for the client's ClickUp list; you do not choose the list. Sending the same dedupe_key again returns the same task, so it is safe to retry. High-risk work (publish, spend, dns, public_reply) must say so and will need a person's approval.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        client_id: idProp("Client id from list_clients."),
+        module_key: { type: "string", enum: [...MODULES] },
+        title: { type: "string", maxLength: 200 },
+        acceptance_criteria: { type: "string", maxLength: 4000, description: "How a reviewer will know the work is done." },
+        dedupe_key: { type: "string", minLength: 8, maxLength: 200, description: "Stable key for this piece of work, for example aeo:answer:<question id>." },
+        description: { type: "string", maxLength: 8000 },
+        source_type: { type: "string", enum: ["none", "buyer_question", "website_page", "service"], default: "none" },
+        source_id: idProp("The record this task is about. Must belong to the same client."),
+        risk_level: { type: "string", enum: ["standard", "high"], default: "standard" },
+        action_scope: { type: "string", enum: [...SCOPES], description: "Required when risk_level is high." },
+      },
+      required: ["client_id", "module_key", "title", "acceptance_criteria", "dedupe_key"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "record_execution",
+    description: "Record what a run did on a task: a permanent receipt that cannot be edited. The same idempotency_key is stored once. Recording work does not complete the task; submit it for QA.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        task_id: idProp("Task id from create_client_task or get_client_tasks."),
+        run_id: { type: "string", maxLength: 200, description: "Your identifier for this run." },
+        idempotency_key: { type: "string", minLength: 8, maxLength: 200 },
+        result: { type: "string", enum: ["succeeded", "partial", "failed"] },
+        summary: { type: "string", maxLength: 4000 },
+        changes: jsonList("What changed, one object per change."),
+        external_ids: { type: "object", additionalProperties: { type: "string" }, description: "Ids in other systems, for example a page id." },
+        evidence: jsonList("Links or checks that show the work."),
+        cost: { type: "object", description: "Optional usage or spend figures." },
+      },
+      required: ["task_id", "run_id", "idempotency_key", "result", "summary"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "submit_for_qa",
+    description: "Ask for a task's recorded work to be checked. The check must be done by a different account from the one that did the work.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: { task_id: idProp("Task id."), receipt_id: idProp("Receipt id from record_execution.") },
+      required: ["task_id", "receipt_id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "record_qa_result",
+    description: "Record the result of checking someone else's work. You cannot check your own. A pass completes standard work; high-risk work still waits for a person's approval. A fail sends the task back.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        qa_request_id: idProp("QA request id from submit_for_qa or get_run_status."),
+        passed: { type: "boolean" },
+        notes: { type: "string", maxLength: 4000 },
+        checks: jsonList("Each check and whether it passed."),
+      },
+      required: ["qa_request_id", "passed", "notes"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "request_approval",
+    description: "Ask a person to approve one exact high-risk action on a task: the action, its target and the exact payload. The approval covers only that payload and expires.",
+    annotations: WRITE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        task_id: idProp("Task id."),
+        action_scope: { type: "string", enum: [...SCOPES] },
+        target: { type: "string", maxLength: 1000, description: "What the action touches, for example the page URL." },
+        payload: { type: "object", description: "Exactly what would be sent." },
+        expires_in_minutes: { type: "integer", minimum: 5, maximum: 10080, default: 1440 },
+      },
+      required: ["task_id", "action_scope", "target", "payload"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "check_approval",
+    description: "Before a high-risk action, confirm that a person has approved exactly this action, target and payload and that the approval has not expired. Returns APPROVAL_REQUIRED otherwise. Read-only.",
+    annotations: READ,
+    inputSchema: {
+      type: "object",
+      properties: {
+        task_id: idProp("Task id."),
+        action_scope: { type: "string", enum: [...SCOPES] },
+        target: { type: "string", maxLength: 1000 },
+        payload: { type: "object" },
+      },
+      required: ["task_id", "action_scope", "target", "payload"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_run_status",
+    description: "Everything recorded for one task: its state, whether it reached ClickUp, receipts, QA requests and approvals. Read-only.",
+    annotations: READ,
+    inputSchema: {
+      type: "object",
+      properties: { task_id: idProp("Task id.") },
+      required: ["task_id"],
+      additionalProperties: false,
+    },
+  },
+];
 
 export const TOOLS = [
   {
@@ -550,4 +914,4 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
-].map((t) => ({ ...t, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }));
+].map((t) => ({ ...t, annotations: READ })).concat(WRITE_TOOLS);

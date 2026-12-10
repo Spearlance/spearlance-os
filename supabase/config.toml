@@ -326,3 +326,11 @@ verify_jwt = true
 
 [functions.fulfillment-mcp]
 verify_jwt = true
+
+[functions.fulfillment-worker]
+verify_jwt = true
+
+# ClickUp cannot send a Supabase token. The function verifies ClickUp's
+# signature itself and refuses everything when no secret is configured.
+[functions.clickup-webhook]
+verify_jwt = false
