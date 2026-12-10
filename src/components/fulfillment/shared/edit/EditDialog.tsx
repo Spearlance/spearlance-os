@@ -125,7 +125,9 @@ function EditForm<V extends FieldValues>({
             {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
             {submitLabel}
           </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => onOpenChange(false)} disabled={mutation.isPending}>
+          {/* Keeping focus where it is on press stops the field's on-blur check from
+              shifting the layout under the pointer, which swallowed the first click. */}
+          <Button type="button" size="sm" variant="outline" onMouseDown={(e) => e.preventDefault()} onClick={() => onOpenChange(false)} disabled={mutation.isPending}>
             Cancel
           </Button>
         </div>
