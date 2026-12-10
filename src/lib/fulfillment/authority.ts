@@ -336,7 +336,7 @@ export const mapsClaimedLabel = (v: boolean | null | undefined) =>
   v === true ? "Claimed" : v === false ? "Not claimed" : "Not checked";
 
 export const ratingLabel = (v: number | null | undefined) =>
-  v === null || v === undefined || Number.isNaN(v) ? "–" : v.toFixed(1).replace(/\.0$/, "");
+  v === null || v === undefined || Number.isNaN(v) ? "–" : String(Number(v.toFixed(2)));
 
 /** "google_review_count" -> "Google review count". */
 export const metricLabel = (v: string | null | undefined) => humanize(v);

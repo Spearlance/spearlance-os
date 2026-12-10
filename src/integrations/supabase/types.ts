@@ -10961,13 +10961,13 @@ export type Database = {
         Returns: {
           category: string
           id: string
-          last_verified_at: string
+          last_verified_at: string | null
           name: string
-          owner: string
-          tool_access_status: string
-          tool_account_id: string
+          owner: string | null
+          tool_access_status: string | null
+          tool_account_id: string | null
           url: string
-          website_execution_platform: string
+          website_execution_platform: string | null
         }[]
       }
       fulfillment_record_health_check: {
