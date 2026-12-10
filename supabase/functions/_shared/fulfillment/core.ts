@@ -16,6 +16,10 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.75.0";
 import { z } from "https://esm.sh/zod@3.23.8";
 import { evaluateHealth, HEALTH_CHECKS, type CheckResult, type HealthCheckName } from "./healthEvaluator.ts";
+import type { OpsFactory, OpsHelpers, OpsModule } from "./opsKit.ts";
+
+// Operation modules. Each file exports one factory (see opsKit.ts).
+const EXTENSION_FACTORIES: OpsFactory[] = [];
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -1132,9 +1136,47 @@ async function listRoutines(caller: Caller, input: z.infer<typeof schemas.list_r
 // ---------------------------------------------------------------------------
 // Dispatcher
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Operation modules added after Phase 4 (see opsKit.ts). Registered below.
+// ---------------------------------------------------------------------------
+const opsHelpers: OpsHelpers = {
+  call: (caller, fn, args) => call(caller as Caller, fn, args),
+  requireModule: (caller, clientId, moduleKey) => requireModule(caller as Caller, clientId, moduleKey),
+  assertClientAccess: (caller, clientId) => assertClientAccess(caller as Caller, clientId),
+  fail: (code, message, details) => {
+    throw new FulfillmentError(code, message, details);
+  },
+  upstream,
+};
+const EXTENSIONS: OpsModule[] = EXTENSION_FACTORIES.map((f) => f(opsHelpers));
+const extensionOps = new Map<string, { schema: z.ZodTypeAny; run: (caller: Caller, input: unknown) => Promise<unknown> }>();
+for (const m of EXTENSIONS) {
+  for (const [name, schema] of Object.entries(m.schemas)) {
+    if (Object.prototype.hasOwnProperty.call(schemas, name) || extensionOps.has(name) || !m.handlers[name]) {
+      throw new Error(`Operation module error: ${name} is duplicated or has no handler.`);
+    }
+    extensionOps.set(name, { schema, run: m.handlers[name] });
+  }
+}
+export const ALL_OPERATION_NAMES: string[] = [...OPERATION_NAMES, ...extensionOps.keys()];
+
+function invalidInput(issues: z.ZodIssue[]): FulfillmentError {
+  return new FulfillmentError(
+    "INVALID_INPUT",
+    "The request did not match what this operation accepts.",
+    issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+  );
+}
+
 export async function runOperation(caller: Caller, name: string, rawInput: unknown): Promise<unknown> {
+  const ext = extensionOps.get(name);
+  if (ext) {
+    const parsedExt = ext.schema.safeParse(rawInput ?? {});
+    if (!parsedExt.success) throw invalidInput(parsedExt.error.issues);
+    return await ext.run(caller, parsedExt.data);
+  }
   if (!Object.prototype.hasOwnProperty.call(schemas, name)) {
-    throw new FulfillmentError("UNKNOWN_OPERATION", "No such operation.", { available: OPERATION_NAMES });
+    throw new FulfillmentError("UNKNOWN_OPERATION", "No such operation.", { available: ALL_OPERATION_NAMES });
   }
   const op = name as OperationName;
   const parsed = schemas[op].safeParse(rawInput ?? {});
@@ -1712,4 +1754,4 @@ const MODULE_TOOLS: Tool[] = [
   },
 ];
 
-export const TOOLS: Tool[] = [...READ_TOOLS.map((t) => ({ ...t, annotations: READ })), ...WORK_TOOLS, ...MODULE_TOOLS];
+export const TOOLS: Tool[] = [...READ_TOOLS.map((t) => ({ ...t, annotations: READ })), ...WORK_TOOLS, ...MODULE_TOOLS, ...EXTENSIONS.flatMap((m) => m.tools)];

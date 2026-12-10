@@ -6,7 +6,7 @@
 // Every rule lives in ../_shared/fulfillment/core.ts. This file only turns an
 // HTTP request into an operation call and the result into JSON.
 
-import { FulfillmentError, OPERATION_NAMES, environmentRef, resolveCaller, runOperation } from "../_shared/fulfillment/core.ts";
+import { FulfillmentError, ALL_OPERATION_NAMES, environmentRef, resolveCaller, runOperation } from "../_shared/fulfillment/core.ts";
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -31,7 +31,7 @@ Deno.serve(async (req: Request) => {
     }
     const b = body as { operation?: unknown; input?: unknown };
     if (!b || typeof b !== "object" || typeof b.operation !== "string") {
-      throw new FulfillmentError("INVALID_INPUT", "Send { operation, input }.", { available: OPERATION_NAMES });
+      throw new FulfillmentError("INVALID_INPUT", "Send { operation, input }.", { available: ALL_OPERATION_NAMES });
     }
     const extra = Object.keys(b).filter((k) => k !== "operation" && k !== "input");
     if (extra.length) {
