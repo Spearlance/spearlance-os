@@ -20,7 +20,7 @@
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.75.0";
 import { z } from "https://esm.sh/zod@3.23.8";
-import { evaluateHealth, HEALTH_CHECKS, type CheckResult, type HealthCheckName } from "./healthEvaluator.ts";
+import { COLLECTION_STATUSES, ENTRY_POINT_LABELS, evaluateReport, HEALTH_CHECKS, MAX_ENTRY_POINTS, resolveSite, type HealthCheckName, type MonitoredSiteRef } from "./healthEvaluator.ts";
 import type { OpsFactory, OpsHelpers, OpsModule } from "./opsKit.ts";
 import { editOps } from "./opsEdits.ts";
 import { localAdsOps } from "./opsLocalAds.ts";
@@ -260,6 +260,8 @@ const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "know
 const OPPORTUNITY_TYPES = ["backlink", "citation", "media_feature", "membership", "credential", "review", "profile", "other"] as const;
 const OPPORTUNITY_STAGES = ["proposed", "approved", "in_progress", "won", "lost", "dismissed"] as const;
 const CHECK_RESULTS = ["pass", "warn", "fail", "unknown"] as const;
+const REGISTRY_STATUSES = ["documented", "verified_active", "proposed", "paused", "held", "retired"] as const;
+const RUN_STATUSES = ["succeeded", "partial", "failed", "skipped"] as const;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.");
 const httpUrl = z.string().trim().max(2000).regex(/^https?:\/\/[^\s]+$/i, "Use a full http or https URL.");
 const slug = z.string().regex(/^[a-z0-9][a-z0-9_-]{2,79}$/, "Use lower-case letters, digits, dash or underscore (3 to 80 characters).");
@@ -427,6 +429,8 @@ const schemas = {
     from: isoDate.optional(),
     to: isoDate.optional(),
     overall_status: z.enum(CHECK_RESULTS).optional(),
+    // Also return every report received for the days listed (the history).
+    include_reports: z.boolean().optional(),
     limit,
     cursor,
   }).strict(),
@@ -435,6 +439,26 @@ const schemas = {
     site_url: httpUrl,
     check_date: isoDate,
     collector: slug,
+    // Idempotency key: the same id for the same site and day is accepted once.
+    submission_id: key.optional(),
+    // When the measurements were taken. Defaults to the time of the call.
+    observed_at: z.string().datetime({ offset: true }).optional(),
+    entry_points: smallJson(z.array(z.object({
+      label: z.enum(ENTRY_POINT_LABELS),
+      requested_url: httpUrl,
+      ok: z.boolean().optional(),
+      http_status: z.number().int().min(100).max(599).optional(),
+      final_url: httpUrl.optional(),
+      error: z.string().trim().max(300).optional(),
+      redirect_hops: z.number().int().min(0).max(50).optional(),
+      skipped: z.boolean().optional(),
+    }).strict()).max(MAX_ENTRY_POINTS), 6_000).default([]),
+    collection: z.object({
+      status: z.enum(COLLECTION_STATUSES),
+      reason: z.string().trim().min(3).max(500).optional(),
+    }).strict().refine((c) => c.status === "ok" || !!c.reason, "A partial or untrusted collection needs a reason.").optional(),
+    // An independent second look (another network or a browser) agreed.
+    confirmed: z.boolean().optional(),
     probe: z.object({
       error: z.enum(["timeout", "dns", "connection", "tls"]).optional(),
       http_status: z.number().int().min(100).max(599).optional(),
@@ -442,6 +466,8 @@ const schemas = {
       tls_valid: z.boolean().optional(),
       tls_expires_on: isoDate.optional(),
       domain_expires_on: isoDate.optional(),
+      domain_expiry_source: z.enum(["rdap", "whois", "registrar_account", "other"]).optional(),
+      domain_lookup_error: z.string().trim().min(1).max(200).optional(),
       redirects_to_https: z.boolean().optional(),
       robots_txt_status: z.number().int().min(100).max(599).optional(),
       robots_blocks_all: z.boolean().optional(),
@@ -453,13 +479,33 @@ const schemas = {
     checks: z.object(Object.fromEntries(HEALTH_CHECKS.map((c) => [c, z.enum(CHECK_RESULTS).optional()])) as Record<HealthCheckName, z.ZodOptional<z.ZodEnum<["pass", "warn", "fail", "unknown"]>>>).strict().default({}),
     notes: smallJson(z.array(z.object({ check: z.enum(HEALTH_CHECKS), detail: text(300) }).strict()).max(20), 6_000).default([]),
   }).strict(),
-  list_routines: z.object({ client_id: uuid.optional() }).strict(),
+  list_routines: z.object({
+    client_id: uuid.optional(),
+    registry_status: z.enum(REGISTRY_STATUSES).optional(),
+    module_key: z.string().trim().min(1).max(40).optional(),
+    execution_platform: z.string().trim().min(1).max(40).optional(),
+  }).strict(),
   report_routine_run: z.object({
     routine_key: slug,
-    succeeded: z.boolean(),
+    // Kept from the first version. Give succeeded, status, or both (they must agree).
+    succeeded: z.boolean().optional(),
+    status: z.enum(RUN_STATUSES).optional(),
     note: z.string().trim().max(500).optional(),
     client_id: uuid.optional(),
-  }).strict(),
+    // Idempotency key: the same run id for the same routine is accepted once.
+    run_id: key.optional(),
+    started_at: z.string().datetime({ offset: true }).optional(),
+    finished_at: z.string().datetime({ offset: true }).optional(),
+    // Did the routine itself work (collect and deliver)? Separate from what it found.
+    collection_ok: z.boolean().optional(),
+    items_processed: z.number().int().min(0).max(10_000_000).optional(),
+    items_failed: z.number().int().min(0).max(10_000_000).optional(),
+    cost: z.number().min(0).max(100_000_000).optional(),
+    cost_unit: z.enum(["viktor_credits", "usd", "none", "unknown"]).optional(),
+    evidence_url: httpUrl.optional(),
+  }).strict().refine((i) => i.succeeded !== undefined || i.status !== undefined, "Give succeeded or status.")
+    .refine((i) => i.succeeded === undefined || i.status === undefined || i.succeeded === (i.status === "succeeded"),
+      "succeeded and status disagree: succeeded is true only for the status \"succeeded\"."),
   list_clients: z.object({}).strict(),
   get_client_context: z.object({ client_id: uuid }).strict(),
   list_website_pages: z.object({
@@ -1102,19 +1148,68 @@ async function getAuthorityMap(caller: Caller, input: z.infer<typeof schemas.get
 const HEALTH_COLUMNS =
   "id, site_url, check_date, overall_status, checks_tested, reachability, tls, domain_expiry, https_redirect, robots_txt, sitemap, homepage_content, indexability, http_status, response_time_ms, tls_expires_on, domain_expires_on, findings, collector, reports, checked_at";
 
+// The health read keeps its own column list so the Website overview is unchanged.
+const HEALTH_LOG_COLUMNS = HEALTH_COLUMNS +
+  ", site_id, health_summary, fully_tested, coverage_label, worst_state_today, first_failed_at, recovered_at, entry_points, collection_status, collection_reason, collection_failed, last_collection_failed_at, confirmed, last_submission_id, last_observed_at";
+
 async function getWebsiteHealth(caller: Caller, input: z.infer<typeof schemas.get_website_health>) {
   await requireModule(caller, input.client_id, "website");
   const offset = decodeCursor(input.cursor);
-  let q = caller.db.from("website_health_checks").select(HEALTH_COLUMNS).eq("client_id", input.client_id)
+  let q = caller.db.from("website_health_checks").select(HEALTH_LOG_COLUMNS).eq("client_id", input.client_id)
     .order("check_date", { ascending: false }).order("site_url").range(offset, offset + input.limit);
   if (input.from) q = q.gte("check_date", input.from);
   if (input.to) q = q.lte("check_date", input.to);
   if (input.overall_status) q = q.eq("overall_status", input.overall_status);
   if (input.site_url) q = q.eq("site_url", siteRoot(input.site_url));
-  const { data, error } = (await q) as Query;
-  if (error) throw upstream("website_health_checks", error);
-  const page = paged(data, offset, input.limit);
-  return { health_checks: page.rows, checks: [...HEALTH_CHECKS], next_cursor: page.next_cursor };
+  const [health, sites, types, latest] = await Promise.all([
+    q as unknown as Promise<Query>,
+    caller.db.from("monitored_sites")
+      .select("id, site_url, platform, platform_site_id, alternate_hosts, monitoring_state, verification_status, domain_id, updated_at")
+      .eq("client_id", input.client_id).order("site_url") as unknown as Promise<Query>,
+    caller.db.from("website_check_types")
+      .select("key, label, category, verifies, default_frequency, also_on_publish, method, cost_tier, rationale, platform_notes, recorded_via, implemented_by, status")
+      .order("sort_order") as unknown as Promise<Query>,
+    caller.db.rpc("fulfillment_latest_site_checks", { _client_id: input.client_id, _site_url: input.site_url ? siteRoot(input.site_url) : null }),
+  ]);
+  if (health.error) throw upstream("website_health_checks", health.error);
+  if (sites.error) throw upstream("monitored_sites", sites.error);
+  if (types.error) throw upstream("website_check_types", types.error);
+  if (latest.error) throw fromRpc("fulfillment_latest_site_checks", latest.error);
+  const page = paged(health.data, offset, input.limit);
+  // Coverage is spelled out on every day so a partly tested day cannot be read as verified.
+  const rows = page.rows.map((r) => ({
+    ...r,
+    checks_total: HEALTH_CHECKS.length,
+    untested: HEALTH_CHECKS.filter((c) => r[c] === "unknown"),
+  }));
+  let reports: Row[] | undefined;
+  if (input.include_reports && rows.length > 0) {
+    const days = rows.map((r) => r.check_date as string).sort();
+    let rq = caller.db.from("website_health_reports")
+      .select("id, site_url, check_date, submission_id, collector, received_at, observed_at, collection_status, collection_reason, confirmed, applied, overall_status, checks, measurements, findings, entry_points, reported_by_kind")
+      .eq("client_id", input.client_id).gte("check_date", days[0]).lte("check_date", days[days.length - 1])
+      .order("check_date", { ascending: false }).order("site_url").order("received_at").limit(500);
+    if (input.site_url) rq = rq.eq("site_url", siteRoot(input.site_url));
+    const r = (await rq) as Query;
+    if (r.error) throw upstream("website_health_reports", r.error);
+    reports = r.data ?? [];
+  }
+  return {
+    health_checks: rows,
+    checks: [...HEALTH_CHECKS],
+    next_cursor: page.next_cursor,
+    // The sites recorded for this client. Reports are accepted only for an active one.
+    sites: sites.data ?? [],
+    // Newest result of each check that does not run daily, per site, and the ones never tested.
+    site_checks: (latest.data as { sites?: unknown[] } | null)?.sites ?? [],
+    check_types: types.data ?? [],
+    ...(reports ? { reports } : {}),
+    reading_guide: {
+      unknown: "Not tested. Never a pass.",
+      health_summary: "fail, warn, collection_failed (the latest report could not be trusted), unknown (nothing tested), partial_pass (everything tested passed, but not all eight checks were tested) or pass (all eight tested and passed).",
+      overall_status: "Older field, kept for compatibility: it is 'pass' as soon as one check passed and none failed. Read it together with checks_tested.",
+    },
+  };
 }
 
 // The site root in the stored form, for example https://example.com/.
@@ -1132,33 +1227,63 @@ function siteRoot(url: string): string {
 }
 
 async function recordHealthCheck(caller: Caller, input: z.infer<typeof schemas.record_health_check>) {
-  const site = siteRoot(input.site_url);
+  const sent = siteRoot(input.site_url);
+  await requireModule(caller, input.client_id, "website");
+
+  // Identity first: the site must be an active monitored site of this client.
+  // Nothing is created or guessed. The database checks the same thing again.
+  const { data: siteRows, error: siteError } = (await caller.db.from("monitored_sites")
+    .select("id, site_url, alternate_hosts, monitoring_state").eq("client_id", input.client_id).limit(500)) as Query;
+  if (siteError) throw upstream("monitored_sites", siteError);
+  const resolved = resolveSite((siteRows ?? []) as unknown as MonitoredSiteRef[], sent);
+  if (!resolved.ok) {
+    if (resolved.reason === "ambiguous") {
+      throw new FulfillmentError("CONFLICT", "More than one monitored site of this client matches this address. Report against the canonical address of the site you mean.");
+    }
+    throw new FulfillmentError("MAPPING_MISSING", resolved.reason === "not_active"
+      ? `This site is recorded for this client but is ${resolved.state}, not active. A person must make it active before reports for it are accepted. Nothing was recorded.`
+      : "This site is not mapped to this client as a monitored site. A person must record it (save_monitored_site) before reports for it are accepted. Nothing was recorded.");
+  }
+  const site = resolved.site;
+
   let evaluated;
   try {
-    evaluated = evaluateHealth(input.probe, input.check_date);
+    // Measurements decide. A result stated outright is used only for a check
+    // the measurements say nothing about; see evaluateReport.
+    evaluated = evaluateReport(
+      { probe: input.probe, checks: input.checks, notes: input.notes, entry_points: input.entry_points, collection: input.collection ?? null },
+      input.check_date,
+      site,
+    );
   } catch {
     throw new FulfillmentError("INVALID_INPUT", "The check date is not a real date.");
   }
-  // Measurements decide. A result stated outright is used only for a check the
-  // measurements say nothing about.
-  const checks: Record<string, CheckResult> = { ...evaluated.checks };
-  const findings = [...evaluated.findings] as { check: string; result?: CheckResult; detail: string }[];
-  for (const name of HEALTH_CHECKS) {
-    const stated = input.checks[name];
-    if (stated && stated !== "unknown" && checks[name] === "unknown") checks[name] = stated;
-  }
-  for (const note of input.notes) {
-    if (!findings.some((f) => f.check === note.check)) findings.push({ check: note.check, result: checks[note.check], detail: note.detail });
-  }
-  return await call(caller, "fulfillment_record_health_check", {
+  // What was sent, kept with the report in the history (dropped when too large).
+  const raw = { probe: input.probe, checks: input.checks, notes: input.notes, entry_points: input.entry_points, collection: input.collection ?? null };
+  const result = await call(caller, "fulfillment_record_health_check", {
     _client_id: input.client_id,
-    _site_url: site,
+    _site_url: site.site_url,
     _check_date: input.check_date,
     _collector: input.collector,
-    _checks: checks,
+    _checks: evaluated.checks,
     _measurements: evaluated.measurements,
-    _findings: findings,
+    _findings: evaluated.findings,
+    _submission_id: input.submission_id ?? null,
+    _entry_points: evaluated.entry_points,
+    _collection_status: evaluated.collection.status,
+    _collection_reason: evaluated.collection.reason,
+    _confirmed: input.confirmed ?? false,
+    _observed_at: input.observed_at ?? null,
+    _reported: JSON.stringify(raw).length <= 12_000 ? raw : null,
   });
+  return {
+    ...result,
+    site: { ...((result.site as Row | undefined) ?? {}), reported_as: sent },
+    // What this report itself evaluated to (the day row above may also hold results of earlier reports).
+    this_report: { checks: evaluated.checks, summary: evaluated.summary, coverage: evaluated.coverage, collection: evaluated.collection },
+    // Stated results that the measurements contradicted; the measurement was used.
+    overrides: evaluated.overrides,
+  };
 }
 
 async function getWebsiteOverview(caller: Caller, input: z.infer<typeof schemas.get_website_overview>) {
@@ -1197,14 +1322,25 @@ async function getWebsiteOverview(caller: Caller, input: z.infer<typeof schemas.
 async function listRoutines(caller: Caller, input: z.infer<typeof schemas.list_routines>) {
   if (input.client_id) await assertClientAccess(caller, input.client_id);
   let q = caller.db.from("automation_routines")
-    .select("id, client_id, routine_key, name, description, module_key, routine_trigger_owner, routine_schedule, state, uses_llm, reads_from, writes_to, routine_run_status, routine_last_run_at, routine_last_successful_run, last_run_note, activation_approved_by, activation_approved_at, notes, verification_status, updated_at")
+    .select("id, client_id, routine_key, name, description, purpose, module_key, registry_status, state, status_verified_at, execution_platform, code_location, trigger_type, routine_trigger_owner, routine_schedule, schedule_cron, schedule_timezone, applies_to, uses_llm, reads_from, writes_to, data_sources, destination_tables, auth_requirements, estimated_cost_note, estimated_monthly_cost, cost_unit, failure_behavior, dependencies, routine_run_status, last_run_status, routine_last_run_at, routine_last_successful_run, last_run_note, activation_approved_by, activation_approved_at, source_of_record, notes, verification_status, updated_at")
     .order("routine_key");
   q = input.client_id ? q.or(`client_id.is.null,client_id.eq.${input.client_id}`) : q.is("client_id", null);
+  if (input.registry_status) q = q.eq("registry_status", input.registry_status);
+  if (input.module_key) q = q.eq("module_key", input.module_key);
+  if (input.execution_platform) q = q.eq("execution_platform", input.execution_platform);
   const { data, error } = await q;
   if (error) throw upstream("automation_routines", error);
   return {
     routines: data ?? [],
     note: "This is a register. A routine listed here is not started, scheduled or approved by being listed.",
+    registry_status_meanings: {
+      documented: "Recorded from a source. Not checked inside SpearlanceOS. state says what the source reported: active or unknown.",
+      verified_active: "An admin confirmed it is running as described.",
+      proposed: "Does not run. Recording it did not start it.",
+      paused: "Exists but is switched off.",
+      held: "Exists but is held back by its own switch.",
+      retired: "No longer used.",
+    },
   };
 }
 
@@ -1385,7 +1521,10 @@ export async function runOperation(caller: Caller, name: string, rawInput: unkno
     case "report_routine_run": {
       const i = d as z.infer<typeof schemas.report_routine_run>;
       return await call(caller, "fulfillment_report_routine_run", {
-        _routine_key: i.routine_key, _succeeded: i.succeeded, _note: i.note ?? null, _client_id: i.client_id ?? null,
+        _routine_key: i.routine_key, _succeeded: i.succeeded ?? null, _note: i.note ?? null, _client_id: i.client_id ?? null,
+        _run_id: i.run_id ?? null, _status: i.status ?? null, _started_at: i.started_at ?? null, _finished_at: i.finished_at ?? null,
+        _collection_ok: i.collection_ok ?? null, _items_processed: i.items_processed ?? null, _items_failed: i.items_failed ?? null,
+        _cost: i.cost ?? null, _cost_unit: i.cost_unit ?? null, _evidence_url: i.evidence_url ?? null,
       });
     }
     case "list_clients":

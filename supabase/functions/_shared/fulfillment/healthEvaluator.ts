@@ -594,3 +594,33 @@ export function evaluateReport(input: ReportInput, checkDate: string, site: Site
     overrides,
   };
 }
+
+export interface MonitoredSiteRef extends SiteIdentity {
+  id: string;
+  monitoring_state: string;
+}
+
+export type SiteResolution =
+  | { ok: true; site: MonitoredSiteRef }
+  | { ok: false; reason: "not_mapped" | "ambiguous" | "not_active"; state?: string };
+
+/**
+ * Which of a client's monitored sites a reported address belongs to. Same rule
+ * as ff_resolve_monitored_site in the database: the exact canonical address
+ * first; otherwise the ONE site whose canonical host, apex/www twin or
+ * alternate hosts contain the reported host. Never guesses: no match is
+ * "not_mapped", two matches are "ambiguous", and only an active site accepts
+ * reports.
+ */
+export function resolveSite(sites: readonly MonitoredSiteRef[], siteUrl: string): SiteResolution {
+  const host = hostOf(siteUrl);
+  let found = sites.find((s) => s.site_url === siteUrl);
+  if (!found && host) {
+    const matches = sites.filter((s) => s.monitoring_state !== "retired" && siteHosts(s).has(host));
+    if (matches.length > 1) return { ok: false, reason: "ambiguous" };
+    found = matches[0];
+  }
+  if (!found) return { ok: false, reason: "not_mapped" };
+  if (found.monitoring_state !== "active") return { ok: false, reason: "not_active", state: found.monitoring_state };
+  return { ok: true, site: found };
+}
