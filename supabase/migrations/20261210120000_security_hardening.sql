@@ -1,9 +1,8 @@
--- APPLIED TO DEV (zlljsdaxsggkasvympku) on 2026-12-10 with Garrett's approval.
--- NOT APPLIED TO PRODUCTION. Production needs a separate approval, and the
--- steps in docs/fulfillment/SECURITY-FIX-PROPOSED.md ("Still required before
--- production") done first: deploy create-user and invite-team-member, and
--- confirm no external writer uses the public key on the seven tables.
--- Kept in gated/ so that nothing applies it to production automatically.
+-- Applied to Dev (zlljsdaxsggkasvympku) and to production
+-- (chikljxwgiskyjsnjelf) on 2026-12-10, both with Garrett's approval.
+-- Requires create-user and invite-team-member to pass the role as app
+-- metadata (deployed to both projects before this ran).
+-- Background: docs/fulfillment/SECURITY-FIX-PROPOSED.md
 --
 -- Closes, in order:
 --   A. Sign-up can self-assign any role, including admin   (finding S9)

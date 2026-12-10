@@ -2,6 +2,23 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: security fix released to production
+
+Approved by Garrett on 2026-12-10 (read-only production checks, then apply).
+
+**Production Supabase (`chikljxwgiskyjsnjelf`):**
+
+- Read-only: catalog queries, role counts, API log queries, function source reads.
+- Deployed `create-user` and `invite-team-member` (version 12 to 13).
+- Applied `20261210120000_security_hardening` and recorded it in the migration history. Two check users were created and deleted inside the migration transaction.
+- Nothing else changed: no data, no flags, no schedules, no other functions. The Fulfillment tables and flag are **not** in production.
+
+**Repository:** migration moved from `gated/` to `supabase/migrations/`; `SECURITY-FIX-PROPOSED.md` and `PHASE-CHECKLIST.md` updated.
+
+**Vercel:** not touched. The fix needs no frontend change.
+
+Details and what was not verified: `SECURITY-FIX-PROPOSED.md`.
+
 ## 2026-12-10: security fix applied in Dev; permission tests; SEO writer inventory
 
 Approved by Garrett on 2026-12-10, Dev only: apply the security fix, create FMM and web designer test accounts, test permissions by browser and API. Production approval not given and production not contacted.

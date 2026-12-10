@@ -33,9 +33,10 @@ Status key: `[x]` done and evidenced, `[~]` partly done, `[ ]` not started, `[!]
 - [~] Regression: no existing route, table or policy changed; all 247 pre-existing unit tests pass. Not done: a click-through of existing routes in a browser
 - [x] Test 281 passed (was 247). Build passes. Lint 863 errors and typecheck 36 errors, both unchanged from the baseline
 - [~] Migration, rollback and known issues delivered. Preview deployment and screenshots not verified from this session
-- [x] Security fix applied to Dev (sign-up role, profile self-edit, seven open tables, page assets). Production not approved
+- [x] Security fix applied to Dev and to production (sign-up role, profile self-edit, seven open tables, page assets)
 - [!] `create-user` and `invite-team-member` not run end to end: Dev has no `RESEND_API_KEY`
-- [!] Viktor to confirm his key for the seven SEO tables before production (`SEO-TABLE-WRITERS.md`)
+- [x] Viktor confirmed his access (direct SQL as `postgres`); unaffected by the fix
+- [!] First real invite or user creation in production is the live test of the two redeployed functions
 - [ ] **Review gate: Garrett approves before Phase 2**
 
 ## Phase 2: canonical data and first vertical slice

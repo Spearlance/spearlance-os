@@ -1,22 +1,32 @@
 # Security fix
 
-**Status: applied to Dev on 2026-12-10 (approved by Garrett). Not applied to production; that needs a separate approval.**
+**Status: applied to Dev and to production on 2026-12-10, both approved by Garrett.**
 
-Dev results: `evidence/2026-12-10-permissions/README.md`. Writer inventory for Viktor: `SEO-TABLE-WRITERS.md`.
-
-Before the fix, a sign-up request to Dev that asked for `role: admin` produced an admin account (probe account since deleted). After it, the same input yields `client`.
-
-## Still required before production
-
-1. Done 2026-12-10: Viktor reports direct SQL as `postgres` (RLS bypass) and no SEO writes from his routines, so the fix does not affect him (`SEO-TABLE-WRITERS.md`). Optional extra assurance: a read-only check of production API logs for publishable-key writes to the seven tables.
-2. Deploy `create-user` and `invite-team-member` to production **before** the migration.
-3. Run both functions end to end somewhere first. In Dev they could not run because the Dev project has no `RESEND_API_KEY` (see the evidence file).
-4. Compare production's `handle_new_user` with Dev's pre-fix version; it has not been compared.
-5. After applying, run the review query under "Existing damage" below.
-
-- Migration: `supabase/migrations/gated/20261210120000_security_hardening.sql` (the `gated/` folder is not picked up by any tool)
+- Migration: `supabase/migrations/20261210120000_security_hardening.sql`
 - Rollback: `supabase/migrations/down/20261210120000_security_hardening.down.sql`
-- Dry run: on 2026-12-10 the migration and 23 checks ran on Dev inside one transaction that was rolled back. All 23 passed. Dev was verified unchanged afterwards.
+- Dev results: `evidence/2026-12-10-permissions/README.md`. Writer inventory: `SEO-TABLE-WRITERS.md`.
+
+## Production release, 2026-12-10
+
+Read-only checks first:
+
+- Production's sign-up trigger, helper functions and the policies on all ten affected tables were identical to Dev's before the fix.
+- API logs for three sampled days (about 7,500 requests): none to the seven tables.
+- Roles: 4 admins, 6 FMMs, 4 web designers, 20 client users. Every admin profile has an admin role row. Six users carry an extra, stale `client` row in `user_roles` (three admins, three FMMs); harmless, not changed.
+- All 82 production functions scanned for other user-creation paths. Only `create-user` and `invite-team-member` pass a role. Production's `invite-team-member` matched the repo exactly.
+
+Then, in order:
+
+1. Deployed `create-user` and `invite-team-member` (version 12 to 13) with the role also passed as app metadata.
+2. Applied the migration in one transaction that also ran these checks and would have rolled everything back on any failure: a new user whose sign-up data says `admin` becomes `client`; a server-created user with app-metadata `fmm` becomes `fmm`; a logged-in user cannot change their own role or clients, and can still edit their name; the service key can still change a role. The two check users were removed inside the same transaction.
+3. Confirmed afterwards: trigger present, the seven policies limited to the service role, anonymous access removed, 34 profiles as before, no test users left.
+
+Not verified in production:
+
+- Neither function was called after deployment (that would create a real user and send a real email). The first real invite or user creation is the live test; if it fails, redeploy the previous version from git commit `427f56d`.
+- Production's previous `create-user` source could not be read (platform error "deployment is missing metadata"); it is presumed equal to the repo, as Dev's copy of it was.
+- Six production-only functions could not be read for the same reason: `sign-deal`, `send-deal`, `create-checkout`, `select-option`, `log-view`, `signed-pdf-url`. If any of them creates a user and relied on sign-up metadata for a non-client role, that user now gets `client`; an admin can correct it.
+- No browser test against production.
 
 ## What it closes
 
