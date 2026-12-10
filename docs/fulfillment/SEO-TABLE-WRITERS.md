@@ -45,7 +45,24 @@ Also checked in Dev: no database function or view mentions the seven tables; the
 
 **Result for the fix:** every writer found uses the service role key, so none of them is affected. No writer belonging to Viktor was found in the repo or in Dev. If he writes these tables, his code and its key live somewhere this inventory could not see.
 
-## Questions for Viktor
+## Viktor's answer (2026-12-10, relayed by Garrett)
+
+Checked by Viktor in production on 2026-12-09, read-only. Not independently verified from this repository.
+
+- His database access is direct SQL through the Supabase connector, running as `postgres` with RLS bypass. It is not the publishable key, not a user login and not the service-role API key.
+- His scheduled SEO routines make no Supabase writes to SEO data. Older SEO planning wrote to `tasks`. An older Pipedream connection that ran SQL is disabled.
+- Two deployed SEO functions in production write with the service role key, have token checking off and contain no caller check. Their callers and schedule are unverified. (The table naming them did not survive the paste; names still to be recorded.)
+- His connection can insert and update `seo_keywords`, `seo_reports`, `page_audits`, `blog_posts`, `tasks`, `task_assignees`.
+
+**What this means for the security fix:** compatible. A `postgres` connection is not subject to policies, holds its own grants, and carries no API token, so the new profile trigger treats it as trusted. The fix renames nothing, changes no constraint and removes no grant from `postgres` or the service role. The "which key does Viktor use" prerequisite is answered.
+
+**What it does not settle:**
+
+1. Whether anything else in production writes the seven tables with the publishable key. Nothing found so far does. A read-only look at production's API logs for the seven tables would close this; it needs approval.
+2. The unauthenticated service-key functions exist in production too (at least two). The fix does not touch them. Separate change.
+3. Viktor's access bypasses every permission rule in the database, including the new Fulfillment ones. That is a standing privilege to decide on before agents get write paths in later phases, not something this fix changes.
+
+## Questions for Viktor (as originally asked)
 
 1. Do any of your routines write to these seven tables directly (REST API or SQL)? On which project, and with which key: service role, publishable/anon, or a user login?
 2. Do you call `optimization-crawl`, `optimization-analyze`, `optimization-recommend`, `optimization-monitor`, `optimization-alerts` or `dataforseo-sync` over HTTP? On which project and schedule, and which `Authorization` / `apikey` header do you send?

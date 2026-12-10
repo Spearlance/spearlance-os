@@ -8,7 +8,7 @@ Before the fix, a sign-up request to Dev that asked for `role: admin` produced a
 
 ## Still required before production
 
-1. Viktor confirms which key his routines use for the seven tables (`SEO-TABLE-WRITERS.md`). Every writer found in the repo and in Dev uses the service role key, but his routines are not visible from either.
+1. Done 2026-12-10: Viktor reports direct SQL as `postgres` (RLS bypass) and no SEO writes from his routines, so the fix does not affect him (`SEO-TABLE-WRITERS.md`). Optional extra assurance: a read-only check of production API logs for publishable-key writes to the seven tables.
 2. Deploy `create-user` and `invite-team-member` to production **before** the migration.
 3. Run both functions end to end somewhere first. In Dev they could not run because the Dev project has no `RESEND_API_KEY` (see the evidence file).
 4. Compare production's `handle_new_user` with Dev's pre-fix version; it has not been compared.
