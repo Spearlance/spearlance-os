@@ -55,6 +55,13 @@ BEGIN
     'client_domains', 'client_domain_accounts', 'client_contacts', 'marketing_tools', 'client_locations'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I', t || '_audit', t);
+    END IF;
+  END LOOP;
+  FOREACH t IN ARRAY ARRAY['keywords', 'technical_seo_issues', 'website_pages', 'buyer_questions',
+    'authority_entities', 'authority_entity_profiles', 'authority_memberships', 'authority_credentials',
+    'business_citations', 'maps_listings', 'media_features', 'authority_projects', 'authority_reviews', 'backlinks',
+    'authority_opportunities', 'client_domains', 'marketing_tools'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I', t || '_agent_edit_guard', t);
     END IF;
   END LOOP;
