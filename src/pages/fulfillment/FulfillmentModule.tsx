@@ -8,6 +8,7 @@ import { useFulfillmentModules } from "@/hooks/useFulfillmentModules";
 import { FulfillmentGuard } from "@/components/fulfillment/FulfillmentGuard";
 import { OpenClickUpBoard } from "@/components/fulfillment/OpenClickUpBoard";
 import { BuyerQuestionMap } from "@/components/fulfillment/buyer-questions/BuyerQuestionMap";
+import { WorkPanel } from "@/components/fulfillment/work/WorkPanel";
 import { cn } from "@/lib/utils";
 import { moduleFromSlug, type ModuleDefinition } from "@/lib/fulfillment/modules";
 import NotFound from "@/pages/NotFound";
@@ -50,6 +51,12 @@ function ModuleContent({ definition }: { definition: ModuleDefinition }) {
           </CardContent>
         </Card>
       )}
+
+      <WorkPanel
+        key={`${selectedClient?.id}:${definition.key}`}
+        clientId={selectedClient?.id}
+        moduleKey={definition.key}
+      />
     </div>
   );
 }

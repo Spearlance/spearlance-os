@@ -33,6 +33,9 @@ MCP tools now offered (12): the four Phase 2 read tools plus `get_client_tasks`,
 | Database behaviour and isolation test (`supabase/migrations/tests/20261210160000_...test.sql`), run in a transaction and rolled back | 83 of 83 passed |
 | Worker, ClickUp adapter and webhook unit tests (`src/lib/fulfillment/__tests__/outboxWorker.test.ts`), fake ClickUp | 23 of 23 passed |
 | API, MCP, worker and webhook tests against the deployed Dev functions (`api_tests.py`, results in `api-results.json`) | 80 of 80 passed |
+| Whole front-end test suite (includes 35 new Work panel tests) | 42 files, 373 passed |
+| Type check | 36 errors before and after (none in new files) |
+| Browser, signed in as the synthetic account manager | Work panel, task detail and the approval confirm step render with Dev data: `01-work-panel.png`, `01b-full-page.png`, `02-task-detail.png`, `03-approval-confirm.png`. No Approve, Reject, Pass or Send back was clicked in the browser; those buttons are covered by mocked tests and the same database functions by the API tests |
 
 Required failure cases and where each is covered:
 

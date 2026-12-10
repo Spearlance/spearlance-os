@@ -255,6 +255,69 @@ export type Database = {
           },
         ]
       }
+      approval_records: {
+        Row: {
+          action_scope: string
+          client_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          expires_at: string
+          id: string
+          payload_hash: string
+          reason: string | null
+          requested_by: string | null
+          state: string
+          target: string
+          task_ref_id: string
+        }
+        Insert: {
+          action_scope: string
+          client_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          expires_at: string
+          id?: string
+          payload_hash: string
+          reason?: string | null
+          requested_by?: string | null
+          state?: string
+          target: string
+          task_ref_id: string
+        }
+        Update: {
+          action_scope?: string
+          client_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          expires_at?: string
+          id?: string
+          payload_hash?: string
+          reason?: string | null
+          requested_by?: string | null
+          state?: string
+          target?: string
+          task_ref_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_records_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_records_task_fk"
+            columns: ["client_id", "task_ref_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_task_refs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       asset_folders: {
         Row: {
           client_id: string
@@ -2135,6 +2198,36 @@ export type Database = {
           },
         ]
       }
+      clickup_webhook_events: {
+        Row: {
+          event: string | null
+          event_key: string
+          outcome: string | null
+          processed_at: string | null
+          received_at: string
+          task_id: string | null
+          webhook_id: string
+        }
+        Insert: {
+          event?: string | null
+          event_key: string
+          outcome?: string | null
+          processed_at?: string | null
+          received_at?: string
+          task_id?: string | null
+          webhook_id: string
+        }
+        Update: {
+          event?: string | null
+          event_key?: string
+          outcome?: string | null
+          processed_at?: string | null
+          received_at?: string
+          task_id?: string | null
+          webhook_id?: string
+        }
+        Relationships: []
+      }
       client_activity_metrics: {
         Row: {
           assets_uploaded: number | null
@@ -2306,6 +2399,51 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "clients"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_clickup_lists: {
+        Row: {
+          client_id: string
+          created_at: string
+          list_id: string
+          list_name: string | null
+          module_key: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          list_id: string
+          list_name?: string | null
+          module_key: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          list_id?: string
+          list_name?: string | null
+          module_key?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_clickup_lists_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_clickup_lists_module_key_fkey"
+            columns: ["module_key"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_modules"
+            referencedColumns: ["key"]
           },
         ]
       }
@@ -3550,6 +3688,72 @@ export type Database = {
           },
         ]
       }
+      execution_receipts: {
+        Row: {
+          actor_id: string | null
+          actor_kind: string
+          changes: Json
+          client_id: string
+          cost: Json
+          created_at: string
+          evidence: Json
+          external_ids: Json
+          id: string
+          idempotency_key: string
+          result: string
+          run_id: string
+          summary: string
+          task_ref_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          actor_kind: string
+          changes?: Json
+          client_id: string
+          cost?: Json
+          created_at?: string
+          evidence?: Json
+          external_ids?: Json
+          id?: string
+          idempotency_key: string
+          result: string
+          run_id: string
+          summary: string
+          task_ref_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          actor_kind?: string
+          changes?: Json
+          client_id?: string
+          cost?: Json
+          created_at?: string
+          evidence?: Json
+          external_ids?: Json
+          id?: string
+          idempotency_key?: string
+          result?: string
+          run_id?: string
+          summary?: string
+          task_ref_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "execution_receipts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "execution_receipts_task_fk"
+            columns: ["client_id", "task_ref_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_task_refs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       feature_flags: {
         Row: {
           category: string
@@ -3628,6 +3832,75 @@ export type Database = {
           },
         ]
       }
+      fulfillment_agent_clients: {
+        Row: {
+          agent_user_id: string
+          client_id: string
+          created_at: string
+          created_by: string | null
+        }
+        Insert: {
+          agent_user_id: string
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+        }
+        Update: {
+          agent_user_id?: string
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_agent_clients_agent_user_id_fkey"
+            columns: ["agent_user_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_agents"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "fulfillment_agent_clients_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fulfillment_agents: {
+        Row: {
+          agent_key: string
+          created_at: string
+          created_by: string | null
+          label: string
+          revoked_at: string | null
+          revoked_by: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          agent_key: string
+          created_at?: string
+          created_by?: string | null
+          label: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          agent_key?: string
+          created_at?: string
+          created_by?: string | null
+          label?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       fulfillment_audit_log: {
         Row: {
           action: string
@@ -3695,6 +3968,235 @@ export type Database = {
           sort_order?: number
         }
         Relationships: []
+      }
+      fulfillment_outbox: {
+        Row: {
+          attempts: number
+          client_id: string
+          created_at: string
+          id: string
+          idempotency_key: string
+          kind: string
+          last_error: string | null
+          locked_at: string | null
+          max_attempts: number
+          next_attempt_at: string
+          state: string
+          task_ref_id: string
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          client_id: string
+          created_at?: string
+          id?: string
+          idempotency_key: string
+          kind: string
+          last_error?: string | null
+          locked_at?: string | null
+          max_attempts?: number
+          next_attempt_at?: string
+          state?: string
+          task_ref_id: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          client_id?: string
+          created_at?: string
+          id?: string
+          idempotency_key?: string
+          kind?: string
+          last_error?: string | null
+          locked_at?: string | null
+          max_attempts?: number
+          next_attempt_at?: string
+          state?: string
+          task_ref_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_outbox_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fulfillment_outbox_task_fk"
+            columns: ["client_id", "task_ref_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_task_refs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      fulfillment_qa_requests: {
+        Row: {
+          checks: Json
+          client_id: string
+          created_at: string
+          decided_at: string | null
+          id: string
+          maker_id: string | null
+          receipt_id: string
+          requested_by: string | null
+          result_notes: string | null
+          state: string
+          task_ref_id: string
+          verifier_id: string | null
+        }
+        Insert: {
+          checks?: Json
+          client_id: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          maker_id?: string | null
+          receipt_id: string
+          requested_by?: string | null
+          result_notes?: string | null
+          state?: string
+          task_ref_id: string
+          verifier_id?: string | null
+        }
+        Update: {
+          checks?: Json
+          client_id?: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          maker_id?: string | null
+          receipt_id?: string
+          requested_by?: string | null
+          result_notes?: string | null
+          state?: string
+          task_ref_id?: string
+          verifier_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_qa_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fulfillment_qa_requests_receipt_fk"
+            columns: ["client_id", "receipt_id"]
+            isOneToOne: false
+            referencedRelation: "execution_receipts"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "fulfillment_qa_requests_task_fk"
+            columns: ["client_id", "task_ref_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_task_refs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      fulfillment_task_refs: {
+        Row: {
+          acceptance_criteria: string
+          action_scope: string | null
+          cached_at: string | null
+          cached_status: string | null
+          cached_status_type: string | null
+          clickup_folder_id: string | null
+          clickup_list_id: string
+          clickup_task_id: string | null
+          clickup_task_url: string | null
+          client_id: string
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          dedupe_key: string
+          description: string | null
+          id: string
+          mapping_version: number
+          module_key: string
+          risk_level: string
+          source_id: string | null
+          source_type: string
+          sync_state: string
+          title: string
+          updated_at: string
+          work_state: string
+        }
+        Insert: {
+          acceptance_criteria: string
+          action_scope?: string | null
+          cached_at?: string | null
+          cached_status?: string | null
+          cached_status_type?: string | null
+          clickup_folder_id?: string | null
+          clickup_list_id: string
+          clickup_task_id?: string | null
+          clickup_task_url?: string | null
+          client_id: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          dedupe_key: string
+          description?: string | null
+          id?: string
+          mapping_version: number
+          module_key: string
+          risk_level?: string
+          source_id?: string | null
+          source_type?: string
+          sync_state?: string
+          title: string
+          updated_at?: string
+          work_state?: string
+        }
+        Update: {
+          acceptance_criteria?: string
+          action_scope?: string | null
+          cached_at?: string | null
+          cached_status?: string | null
+          cached_status_type?: string | null
+          clickup_folder_id?: string | null
+          clickup_list_id?: string
+          clickup_task_id?: string | null
+          clickup_task_url?: string | null
+          client_id?: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          dedupe_key?: string
+          description?: string | null
+          id?: string
+          mapping_version?: number
+          module_key?: string
+          risk_level?: string
+          source_id?: string | null
+          source_type?: string
+          sync_state?: string
+          title?: string
+          updated_at?: string
+          work_state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_task_refs_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fulfillment_task_refs_module_key_fkey"
+            columns: ["module_key"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_modules"
+            referencedColumns: ["key"]
+          },
+        ]
       }
       ga4_configs: {
         Row: {
@@ -8163,6 +8665,28 @@ export type Database = {
       client_locations_set_primary: {
         Args: { p_location: string }
         Returns: undefined
+      }
+      fulfillment_caller_kind: { Args: never; Returns: string }
+      fulfillment_decide_approval: {
+        Args: { _approval_id: string; _approve: boolean; _reason?: string }
+        Returns: Json
+      }
+      fulfillment_list_clients: {
+        Args: never
+        Returns: {
+          id: string
+          name: string
+          website_url: string
+        }[]
+      }
+      fulfillment_record_qa_result: {
+        Args: {
+          _checks?: Json
+          _notes: string
+          _passed: boolean
+          _qa_request_id: string
+        }
+        Returns: Json
       }
       get_public_tables: { Args: never; Returns: string[] }
       has_client_access: {
