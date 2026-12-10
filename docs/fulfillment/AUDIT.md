@@ -177,6 +177,7 @@ Each module is enabled or disabled independently per client. All seven keys exis
 | S6 | Medium | Edge Functions that take `client_id` from the request and use the service role with no access check: `recommend-tasks`, `generate-daily-action-plan` | `TASK-CONSUMERS.md` T2 |
 | S7 | Medium | Email functions callable by anyone: `send-daily-task-summary`, `send-weekly-task-summary` (gateway JWT off, no in-function auth) | `TASK-CONSUMERS.md` T1 |
 | S8 | Low | `tasks` UPDATE policy has no WITH CHECK | `TASK-CONSUMERS.md` |
+| S9 | **Critical** (found 2026-12-10) | The new-user trigger `handle_new_user` takes the role from sign-up metadata, which the browser controls. A sign-up request that sends `role: 'admin'` creates an admin. Not tested against the live sign-up endpoint | Function definition in Dev; `src/pages/Auth.tsx:91`. Fix drafted in `SECURITY-FIX-PROPOSED.md` |
 
 S1 to S3 exist independently of Fulfillment. They matter here because Fulfillment builds on `website_pages` and on `has_client_access`. None was changed. Handling: decision D3 (approved 2026-12-10).
 

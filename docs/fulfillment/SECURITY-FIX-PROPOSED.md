@@ -1,0 +1,54 @@
+# Security fix: proposed migration
+
+**Status: drafted, not applied anywhere.** Needs Garrett's approval to apply to Dev, and a separate approval for production.
+
+- Migration: `supabase/migrations/gated/20261210120000_security_hardening.sql` (the `gated/` folder is not picked up by any tool)
+- Rollback: `supabase/migrations/down/20261210120000_security_hardening.down.sql`
+- Dry run: on 2026-12-10 the migration and 23 checks ran on Dev inside one transaction that was rolled back. All 23 passed. Dev was verified unchanged afterwards.
+
+## What it closes
+
+| ID | Gap | Present in prod | Fix |
+|---|---|---|---|
+| S9 (new) | **Anyone can sign up as an admin.** The new-user trigger takes the role from sign-up metadata, which the browser controls. `Auth.tsx` sends `role: 'client'`, but a caller can send `role: 'admin'` | Trigger definition not yet compared in prod; the sign-up page and both user-creation functions are the same code | Role is read from app metadata only, which needs the service key. Sign-up always yields `client` |
+| S3 | A logged-in user can update their own `role` and `associated_client_ids` | Yes (structure confirmed) | Trigger on `profiles`: only an admin or server-side code changes a role or assigns a client. Staff can still remove a member from a client they manage. Nobody edits their own |
+| S1 | Seven tables readable and writable by every caller: `website_pages`, `page_audits`, `serp_snapshots`, `client_service_locations`, `dataforseo_configs`, `optimization_cycles`, `optimization_recommendations` | Yes | The open policy is limited to the service role. Existing per-client read policies stay |
+| S4 (part) | `website_page_assets` open to any logged-in user | Yes | Scoped to the client that owns the build page |
+| S2 (part) | Anonymous grants | Yes | Removed on the eight tables above; write grants removed on `profiles` and `user_roles` |
+
+S9 was found while drafting. It is the most serious of the five, because it needs no account.
+
+## Before applying
+
+Two things must be true, or the migration breaks something that works today.
+
+1. **The two user-creation Edge Functions must pass the role as app metadata first.** `create-user` and `invite-team-member` create staff and team users with `user_metadata: { name, role }`. After the migration that role is ignored, so every new user would become `client`. The change is one line in each (`app_metadata: { role }` added beside `user_metadata`). It is backward compatible, so the order is: deploy the two functions, then apply the migration. The function edit is not made yet; it is part of what needs approval.
+2. **Nothing may be writing to the seven tables with the public key.** Six of them (`page_audits`, `serp_snapshots`, `client_service_locations`, `dataforseo_configs`, `optimization_cycles`, `optimization_recommendations`) are not referenced anywhere in this repository and have no migration, so something outside the repo created and fills them. If that writer (a Viktor routine or a script) uses the public key instead of the service key, it will start failing. Garrett or Viktor needs to confirm which key it uses. `website_pages` is written only by Edge Functions that use the service key, which keeps working.
+
+## Behaviour changes for real users
+
+| Who | Before | After |
+|---|---|---|
+| Public sign-up | Gets whatever role the request asks for | Always `client` |
+| Any user editing their own profile (name, avatar, calendar) | Works | Works |
+| User changing own role or clients | Allowed | Refused |
+| Admin editing users and client assignments | Works | Works |
+| Staff or primary contact removing a team member from a client they manage | Works | Works |
+| Staff (non-admin) adding a client to a user directly | Allowed by the database | Refused. The invite flow uses the service key and is unaffected |
+| Client user writing to `website_pages` or the six SEO tables | Allowed for any client | Refused |
+| Logged-in user reading another client's page-asset links | Allowed | Refused |
+
+## Not covered, on purpose
+
+- **A full removal of anonymous grants.** `anon` holds grants on every table. Removing them all is right, but public pages (shared assets, shared reports, sign-up, website event tracking) need an inventory first. Separate change.
+- **Open insert policies** on `clarity_daily_pages`, `clarity_daily_sources`, `conversion_events`, `web_events`, `task_recurrence_history`. Some are probably deliberate public ingestion. Needs the same inventory.
+- **Existing damage.** The fix prevents future self-promotion. It cannot tell whether someone already did it. After applying, run: `select p.id, p.role, ur.role from profiles p left join user_roles ur on ur.user_id = p.id where p.role is distinct from ur.role or p.role in ('admin','fmm');` and review the list by eye.
+- S5 to S8 (secrets in table columns, two Edge Functions without access checks, two open email functions).
+
+## Checks that passed in the dry run
+
+Sign-up role (5): app-metadata role honoured for admin and fmm; user-metadata `admin` yields `client` in both role stores; unknown role yields `client`.
+Profiles (8): no self-promotion; no self-assignment; own name still editable; cannot promote others; staff cannot assign a client; staff can remove a member from a managed client; staff cannot change own assignments; admin can change both.
+Open tables (5): client user reads only own client's pages; cannot insert, update or delete pages; sees no other client's page assets.
+Anonymous (3): cannot read pages, write `page_audits`, or update profiles.
+Service key (2): still writes pages and changes roles.

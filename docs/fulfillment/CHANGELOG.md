@@ -2,6 +2,30 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: Phase 1 built in Dev; security fix drafted
+
+Approved by Garrett on 2026-12-10: the Phase 1 scope, and drafting (not applying) the security fix.
+
+**Repository:**
+
+- Migration `supabase/migrations/20261210100000_fulfillment_foundation.sql`, its rollback in `down/`, and an isolation test in `tests/`.
+- New: `src/lib/fulfillment/modules.ts`, `src/hooks/useFulfillmentModules.ts`, `src/components/fulfillment/` (guard, ClickUp board link), `src/pages/fulfillment/` (overview, module shell), `src/components/admin/FulfillmentModulesSection.tsx`, tests beside them.
+- Edited: `src/App.tsx` (two routes), `src/components/AppSidebar.tsx` (one group), `src/components/admin/EditClientDialog.tsx` (mounts the section), `src/integrations/supabase/types.ts` (new tables and functions added by hand).
+- Held, not applied: `supabase/migrations/gated/20261210120000_security_hardening.sql`, its rollback, and `SECURITY-FIX-PROPOSED.md`.
+- `docs/fulfillment/dev-seed.sql`.
+
+Everything new is hidden unless the `fulfillment` feature flag is on. The flag row does not exist in production, so production behaviour is unchanged even if this code is deployed there.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`), writes:**
+
+1. Applied `20261210100000_fulfillment_foundation` (four new tables, five new functions, one feature flag row, recorded in the migration history). No existing object changed.
+2. Seed: `fulfillment` flag turned on; six entitlement rows on the synthetic clients Demo Construction Co and Sunshine Dental.
+3. Three test runs inside transactions that were rolled back (the Phase 1 isolation test, and the security draft with its checks, twice). Verified nothing was left behind.
+
+**Production Supabase:** not touched.
+
+**Not done in Phase 1, and why:** see the `[~]` items in `PHASE-CHECKLIST.md`.
+
 ## 2026-12-10: Decisions recorded and production comparison
 
 **Repository:** `AUDIT.md` (production comparison added to section 5; D1, D3, D5, D7 and blockers B1, B3 updated), `MIGRATIONS-PROPOSED.md` (2.5 unblocked), `registry-mapping.csv` and `source/build_mapping.py` (`Buyer Stage` is the canonical stage), `PHASE-CHECKLIST.md`. Documentation only.

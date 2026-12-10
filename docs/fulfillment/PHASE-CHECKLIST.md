@@ -20,19 +20,19 @@ Status key: `[x]` done and evidenced, `[~]` partly done, `[ ]` not started, `[!]
 - [!] Existing operating costs. Blocked: no billing access; only cost drivers are listed
 - [ ] **Review gate: Garrett reviews AUDIT.md and answers the decisions in section 12**
 
-## Phase 1: foundation and UI shell (not started; needs Phase 0 sign-off)
+## Phase 1: foundation and UI shell (approved 2026-12-10; built in Dev, awaiting review)
 
-- [ ] Regenerate `src/integrations/supabase/types.ts` from Dev
-- [ ] Migrations 1.1 to 1.6 written, with rollbacks, applied to Dev only
-- [ ] Synthetic clients and users seeded in Dev
-- [ ] Admin-only "Fulfillment modules" settings section
-- [ ] `/fulfillment` routes behind the `fulfillment` flag, showing only active modules
-- [ ] Open ClickUp board link with safe handling of a missing or invalid mapping
-- [ ] Tests: website-only, SEO/AEO, ads-only, local-only, custom, disabled, unconfigured
-- [ ] Tests: role and tenant isolation through the UI, direct URL and direct database access; client and portal-only users denied
-- [ ] Regression: existing Brand, Marketing, Website, Communications and Tasks routes unchanged
-- [ ] `npm run lint`, `npm run build`, `npm run test` results recorded
-- [ ] Preview deployment, screenshots, migration diff, known issues, rollback plan delivered
+- [~] `src/integrations/supabase/types.ts`: the four new tables and two functions added by hand in the generator's format. A full regeneration needs the Supabase CLI with an access token, which this session does not have
+- [x] Migrations 1.1 to 1.6 written as one file (`20261210100000_fulfillment_foundation.sql`) with a rollback, applied to Dev only
+- [~] Synthetic entitlements seeded in Dev on the existing synthetic clients (`dev-seed.sql`). Login users for the FMM and web designer roles are not created: Dev has only an admin and two client users
+- [x] Admin-only Fulfillment section in the client edit dialog (modules and ClickUp mapping)
+- [x] `/fulfillment` routes behind the `fulfillment` flag, showing only active modules
+- [x] Open ClickUp board link with safe handling of a missing, unverified or invalid mapping
+- [x] Tests: website-only, SEO/AEO, AI Visibility alone, ads-only, local-only, custom, disabled, unconfigured (`src/lib/fulfillment/__tests__/modules.test.ts`)
+- [~] Tests: role and tenant isolation by direct database access as each role (49 checks, `supabase/migrations/tests/20261210100000_fulfillment_foundation.test.sql`, passed on Dev) and by direct URL at component level (`FulfillmentGuard.test.tsx`). Not done: a browser run logged in as each role, which needs the missing login users
+- [~] Regression: no existing route, table or policy changed; all 247 pre-existing unit tests pass. Not done: a click-through of existing routes in a browser
+- [x] Test 281 passed (was 247). Build passes. Lint 863 errors and typecheck 36 errors, both unchanged from the baseline
+- [~] Migration, rollback and known issues delivered. Preview deployment and screenshots not verified from this session
 - [ ] **Review gate: Garrett approves before Phase 2**
 
 ## Phase 2: canonical data and first vertical slice
