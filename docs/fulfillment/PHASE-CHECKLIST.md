@@ -13,8 +13,8 @@ Status key: `[x]` done and evidenced, `[~]` partly done, `[ ]` not started, `[!]
 - [x] Registry retrieved as a machine-readable extract (`source/registry-rc2.csv`, `source/module-extension-sandbox.csv`)
 - [x] Field mapping manifest produced (`registry-mapping.csv`, 513 rows)
 - [x] Proposed migration list (MIGRATIONS-PROPOSED.md)
-- [~] Skills and governing documents reviewed (AUDIT.md section 8)
-- [~] ClickUp structure, API limits and webhook method checked (AUDIT.md section 7)
+- [x] Skills and governing documents reviewed (AUDIT.md section 8)
+- [x] ClickUp structure, API limits and webhook method checked (AUDIT.md section 7); board URL format and workspace plan unverified
 - [!] Production schema compared with Dev. Blocked: production metadata reads need separate approval
 - [!] Viktor routine inventory. Blocked: not available from this repository
 - [!] Existing operating costs. Blocked: no billing access; only cost drivers are listed

@@ -6,11 +6,12 @@
 
 The Fulfillment area can be added to SpearlanceOS without rebuilding anything that exists. Phase 1 needs four new tables, one feature flag, one sidebar group and one admin settings section. It changes no existing table, route or function.
 
-Three things need a decision or a fix before or alongside that work:
+Four things need a decision or a fix before or alongside that work:
 
 1. **Seven existing tables are open across clients in Dev, including `website_pages`,** which the plan uses as the canonical page inventory. Production is probably the same but was not checked (section 5, risk R1).
 2. **Dev does not match production.** The plan counts 155 public tables in production; Dev has 125. The repository's migrations also cannot rebuild Dev, because eight tables exist there with no migration (risk R2).
 3. **ClickUp has two client structures,** and neither covers all 48 SpearlanceOS clients. The per-client mapping cannot be built until one is chosen (section 7, decision D6).
+4. **The agents' governing documents say the opposite of the game plan** on where data lives: they name ClickUp as the record system and forbid a separate database (section 8, decision D10).
 
 What was done: read the repository, read Dev catalog metadata, read the Master Field Registry and ClickUp. No writes anywhere. Production was not queried.
 
@@ -239,13 +240,78 @@ Read-only check of workspace `1800230000000800` (confirmed, the only workspace t
 
 ## 8. Skills and routines
 
-*Pending.* The review of the Website Operations brief, the five candidate module skills, the shared SEO/AEO execution protocol and the shared Skills folder had not reported when this file was written. This section will be completed in a follow-up commit.
+Read-only review of the governing documents in Google Drive. The shared Skills folder is "Spearlance Claude Skills" (`1RrESm8v1hf9H5Fk80bWZBpEOGxr9QmXO`).
 
-Known already:
+### The governing documents conflict with the game plan on where data lives
 
-- The repository holds one governing rule file, `.claude/rules/seo-doctrine.md`, and a large set of general reference skills. It holds no Fulfillment skill manifest.
-- **Viktor's routines cannot be inventoried from this repository.** The only traces are the QA agent endpoints (`task-qa-agent`, `task-qa-dispatch`) and a statement in the registry's Sheet1 that both Bing collector routines are paused. Blocker B2.
-- Scheduled jobs visible in Dev: `task-qa-reap` (5 min), `windsor-sync-nightly`, `lighthouse-weekly-audit`, `check-trial-expirations-daily`. Several functions are written as scheduled jobs but have no schedule in the repo or Dev (`clarity-sync-daily`, `blog-schedule-check`, `send-weekly-performance-emails`, both task summaries, `generate-recurring-tasks`). Whether production schedules them is unknown.
+| Document | Status | What it says |
+|---|---|---|
+| `seo-aeo-execution-protocol` v1.1 (2026-12-08) | In force for ChatGPT, Claude and Viktor | "ClickUp is the single operational source of truth for client records, research, and reports." Each keyword, page, question and observation "is its own row and its own ClickUp task." "Do not make parallel workbooks, Lists, dashboards or records." |
+| Website Operations brief (2026-12-09) | Proposed, not activated | "ClickUp remains the source of truth." "Do not introduce a separate database or duplicate page inventory." |
+| Client OS Module Skills (2026-12-09) | Draft, sandbox only | "ClickUp is the management record system." Exact List and field IDs; "stop if schema or scope differs." |
+| Game plan (2026-12-09) | Architecture candidate | SpearlanceOS owns marketing data and evidence. ClickUp owns tasks and approvals only |
+
+The game plan reverses the data-ownership rule that agents are operating under today. If SpearlanceOS becomes the record system, these three documents must be revised and re-approved, or agents will be told two opposite things. **Decision D10.** Until then, the protocol's import pause and its rules stay in force, and nothing in Phase 1 conflicts with them.
+
+### Rules from these documents that the build should keep
+
+- **Evidence states:** "pass, fail, not tested and unavailable" are distinct. Nulls are preserved, never turned into zero.
+- **Write discipline:** look up by stable key first; on an uncertain write, read before retrying; stop on multiple matches.
+- **Stable keys** in the protocol agree with the registry's key logic (keyword + market + language; backlink source + target + anchor; page canonical URL; and so on).
+- **Page identity for Duda:** site ID + page UUID; dynamic pages by template or collection identity plus item identity. "Page URL is observed; Canonical URL is separately verified."
+- **Triggers:** "One owner per event; no overlapping recurring schedules." ClickUp owns task events and approvals; Viktor owns scheduled collection. Each routine is registered before activation.
+- **Publishing:** "Publishing requires direct authorization for the exact pending change set." Duda `publish_site` publishes all recent site changes, not only the requested edit, and collection writes may go live immediately.
+- **Task lifecycle** in the Website brief: To Do, In Progress, QA, Awaiting Approval, Complete. This matches the game plan.
+- **Ads arithmetic:** CTR, CPC, CPA and ROAS return "unavailable" when a denominator is zero or data is absent.
+
+### Buyer Question Map taxonomy: three stage schemes, not reconciled
+
+| Scheme | Values | Where |
+|---|---|---|
+| `Buyer Stage` dropdown | Problem Awareness, Solution Discovery, Provider Comparison, Purchase Decision, Post-Purchase | `v1-research-contract.json` in the rc.2 release |
+| Per-client question-named stages | Four to six per client, named "as the question in the prospect's head". Healthcare example: Is something wrong? / What does this mean? / What about the future? / What about school? / What can help? / What do I do now? | `question-coverage-audit` skill |
+| `Buyer Journey Stage` dropdown and `Buyer Journey Stage Text` | Stores the per-client stages; the dropdown exists for Sunshine State Pro only | Registry |
+
+A fixed global lookup table fits the first scheme. Per-client stages need a per-client stage table. The map's layout depends on which is canonical (decision D5).
+
+Other confirmed vocabularies:
+
+- **Evidence Type:** Heard, Searched, Inferred. "When a question is both heard and searched, use H. When unsure between two letters, pick the weaker one."
+- **Answer Coverage:** Unanswered, Partial, Adequate, Needs Review. **Answer Score:** 0 to 4, rubric not defined anywhere read.
+- **Verification Status:** Verified, Self-reported, Provider-reported, Inferred, Needs review, Not found, Stale.
+
+### Skills inventory
+
+| Skill | Status | Note |
+|---|---|---|
+| `seo-aeo-execution-protocol` | In force, v1.1 | Sections 1 to 8 and section 9 contradict each other on staging; section 9 says it supersedes |
+| `question-coverage-audit`, `verified-answer-content-plan` | Current | Build the Buyer Question Map and answers |
+| `seo-site-audit`, `seo-worksheet`, `dataforseo` | Current | Diagnosis, row IDs, endpoint selection |
+| `duda-site-editing` v2.1.1 | Current | Covers much of the planned website QA |
+| `client-provisioning`, `client-operations`, `google-ads-management`, `google-ads-reporting`, `local-seo-management` | Draft candidates, one document | "Not authorized for production execution or import" |
+| `windsor-google-ads`, `paid-search-lead-quality-audit`, two older Google Ads packages | Current | Overlap with the two Ads candidates |
+| `website-orchestrator`, `website-task-management`, `website-health-monitor`, `website-qa` | **Named in the brief, not written** | — |
+| SEO Doctrine | Three copies: `.claude/rules/seo-doctrine.md` in this repo, a June 2026 copy in Drive, and a "November 2026" ClickUp doc described as current | Which is authoritative is unconfirmed; the repo copy may be stale |
+| `supabase-prod-guard` | Exists | Not read; relevant to the Dev-first rule |
+
+No skill manifest exists in source control. The eight capabilities in the game plan (project management, task management, delegation, client context, QA, execution logging, client communication, exception management) have no written skills yet.
+
+### Routines
+
+**No inventory of Viktor's routines exists in Drive or in this repository** (blocker B2). What is documented:
+
+| Routine | Owner | State | Known | Unknown |
+|---|---|---|---|---|
+| Daily Duda monitor | Viktor | Active | Checks reachability, TLS and domain expiry. Does not write health records | Run time, alert destination, script location |
+| Two Bing collection routines | Viktor | Paused | Weekly technical and monthly search performance for four clients | Names, schedules |
+| Auto Blogger | Claude routine | Held (`HOLD_ALL = true`) | Hourly; reads production Supabase, Duda, Tavily, DataForSEO; writes only `blog_topics` | — |
+| Google Ads routine | Claude routine | Documented | 72-hour, weekly, monthly, quarterly; Windsor and DataForSEO; humans make all account changes | Whether it is scheduled |
+| QA agent | Viktor | Live | Calls `task-qa-agent` | Hosting |
+| Uptime checks, daily health collection, weekly deep checks | — | Proposed only | — | — |
+
+The intended registry is the ClickUp sandbox list `Operations / Automations`. Its records were not read.
+
+Scheduled jobs visible in Dev: `task-qa-reap` (5 min), `windsor-sync-nightly`, `lighthouse-weekly-audit`, `check-trial-expirations-daily`. Several functions are written as scheduled jobs but have no schedule in the repo or Dev (`clarity-sync-daily`, `blog-schedule-check`, `send-weekly-performance-emails`, both task summaries, `generate-recurring-tasks`). Whether production schedules them is unknown.
 
 ## 9. API and MCP choices
 
@@ -310,10 +376,11 @@ Unknown and needed before Phase 4: current monthly spend for Supabase, OpenAI, O
 | D2 | Module list: confirm the seven keys in section 4, including AI Visibility as its own module and Local SEO and Google Ads as present but unavailable | Yes | Phase 1 |
 | D3 | The security findings S1 to S3. Options: (a) approve a read-only check of production policies now, then a separate fix migration through Dev; (b) fix inside Phase 2; (c) defer | (a). S3 in particular should not wait | Phase 2; advisable before Phase 1 ships |
 | D4 | Service Areas: new `service_areas` table, or adapt the unused `client_service_locations`? | New table; leave the old one untouched | Phase 2 |
-| D5 | Buyer Question stage taxonomy: the exact stage names, and which of the three stage fields is canonical | Needs your answer or the skills document | Phase 2 |
+| D5 | Buyer Question stages: the fixed five-stage `Buyer Stage` list, or per-client question-named stages (section 8)? This decides the schema and the map layout | Needs your answer | Phase 2 |
 | D6 | ClickUp destination: production `Clients` space (one `Tasks` list, no boards) or the `Active Clients` structure in the sandbox space (service lists and boards)? And is that sandbox structure meant to become production? | Needs your answer | Open ClickUp board link in Phase 1; all of Phase 3 |
 | D7 | Approve a read-only comparison of production schema metadata (table names, columns, policies, cron; no row data)? | Yes, before any production migration | Production release of any phase |
 | D8 | Should the client-visible `/seo` page and the staff SEO Workbook merge eventually? | Keep separate for now | Phase 4 |
+| D10 | The execution protocol and Website brief say ClickUp is the record system and forbid a separate database. Confirm the game plan supersedes them, and who revises those documents | Confirm, and revise the documents before Phase 2 data work | Phase 2 |
 | D9 | ClickUp plan and whether a dedicated ClickUp user can be created for the integration | Needed for rate budget and access scope | Phase 3 |
 
 ## 13. Blockers
@@ -321,7 +388,7 @@ Unknown and needed before Phase 4: current monthly spend for Supabase, OpenAI, O
 | ID | Blocker | Affects |
 |---|---|---|
 | B1 | Production schema not compared with Dev (needs D7) | Any production migration |
-| B2 | No inventory of Viktor's routines, schedules, triggers, owners and outputs, including the daily Duda monitor | Website Management, Daily Health Log, any collector, the routine registry |
+| B2 | No inventory of Viktor's routines exists in Drive or the repo. Schedules, triggers, owners and outputs are undocumented, including the daily Duda monitor's run time and alert destination | Website Management, Daily Health Log, any collector, the routine registry |
 | B3 | Buyer Question stage taxonomy not confirmed (D5) | AEO slice |
 | B4 | ClickUp destination structure undecided (D6) | Board link, task creation |
 | B5 | Operating costs and ClickUp plan unknown | Cost limits, rate budget |
