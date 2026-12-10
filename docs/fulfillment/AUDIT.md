@@ -171,14 +171,39 @@ Each module is enabled or disabled independently per client. All seven keys exis
 |---|---|---|---|
 | S1 | **High** | Seven tables have policies named "Service role can manage…" that apply to **every** role with `USING (true)`: `website_pages`, `page_audits`, `serp_snapshots`, `client_service_locations`, `dataforseo_configs`, `optimization_cycles`, `optimization_recommendations`. Combined with S2, anyone holding the public key can read and write these across all clients | `pg_policies` in Dev; `supabase/migrations/20251101155530_*.sql:48-50` for `website_pages` |
 | S2 | **High** | The `anon` role has SELECT, INSERT, UPDATE and DELETE grants on all 125 public tables. RLS is the only barrier, so every policy mistake is exposed to unauthenticated callers | `information_schema.role_table_grants` in Dev |
-| S3 | **High, needs confirming** | "Users can update their own profile" has no WITH CHECK and no column restriction, and `authenticated` holds UPDATE on `profiles.role` and `profiles.associated_client_ids`. A logged-in user appears able to set their own `role` to `admin` or add any client ID, which `has_client_access` would then honour. No trigger on `profiles` prevents it. **Not tested**, because testing is a write | `pg_policies`, column grants and triggers on `profiles` in Dev |
+| S3 | **High, structure confirmed in prod, exploit not tested** | "Users can update their own profile" has no WITH CHECK and no column restriction, and `authenticated` holds UPDATE on `profiles.role` and `profiles.associated_client_ids`. A logged-in user appears able to set their own `role` to `admin` or add any client ID, which `has_client_access` would then honour. No trigger on `profiles` prevents it. **Not tested**, because testing is a write | `pg_policies`, column grants and triggers on `profiles` in Dev |
 | S4 | Medium | Similar open INSERT/UPDATE policies on `clarity_daily_pages`, `clarity_daily_sources`, `conversion_events`, `web_events`, `task_recurrence_history`; open access for any logged-in user on `website_page_assets` | `pg_policies` in Dev |
 | S5 | Medium | Secrets in plain table columns: `clarity_configs.api_token`, `ga4_configs.api_secret`, `profiles.cal_access_token` and `cal_refresh_token`, and free-text `marketing_tools.credentials_notes` | Dev column list |
 | S6 | Medium | Edge Functions that take `client_id` from the request and use the service role with no access check: `recommend-tasks`, `generate-daily-action-plan` | `TASK-CONSUMERS.md` T2 |
 | S7 | Medium | Email functions callable by anyone: `send-daily-task-summary`, `send-weekly-task-summary` (gateway JWT off, no in-function auth) | `TASK-CONSUMERS.md` T1 |
 | S8 | Low | `tasks` UPDATE policy has no WITH CHECK | `TASK-CONSUMERS.md` |
 
-S1 to S3 exist independently of Fulfillment. They matter here because Fulfillment builds on `website_pages` and on `has_client_access`. None was changed. Proposed handling: decision D3.
+S1 to S3 exist independently of Fulfillment. They matter here because Fulfillment builds on `website_pages` and on `has_client_access`. None was changed. Handling: decision D3 (approved 2026-12-10).
+
+### Production comparison (read 2026-12-10, approved under D3 and D7)
+
+Catalog metadata only: table names, column definitions, policies, grants, triggers, scheduled jobs, migration versions and function definitions. No row data was read and nothing was written.
+
+| Check | Production | Dev | Result |
+|---|---|---|---|
+| Public tables | 155, all with RLS on | 125, all with RLS on | 30 production-only tables, listed below. None relates to Fulfillment |
+| S1: open `USING (true)` policies for every role | Present on the same seven tables | Present | **Confirmed in production** |
+| S2: `anon` table grants | SELECT and write grants on all 155 tables | All 125 | **Confirmed in production** |
+| S3: `profiles` self-update | Same policy with no WITH CHECK; `authenticated` and `anon` hold UPDATE on `role` and `associated_client_ids`; no triggers on `profiles` | Same | **Structure confirmed in production.** Not exploit-tested, because the test is a write |
+| S4: lesser open policies | Same tables, plus `api_error_logs` and support feedback inserts | Same | Confirmed |
+| Helper functions `has_role`, `has_client_access`, `is_internal_staff` | — | — | Definitions identical (matching hashes) |
+| Columns of the 26 tables Fulfillment reuses | — | — | 25 identical. `tasks` differs by one column: production has `sop_url`, Dev does not |
+| Scheduled jobs | `check-trial-expirations-daily`, `lighthouse-weekly-audit`, `task-qa-reap`, `windsor-sync-nightly` | Same four | Identical. No schedule in either database for Clarity sync, blog scheduling, task summaries or recurring tasks, so those run from somewhere else or not at all |
+| Migrations applied | 219, latest `20260910120000` | 207, latest the same | Six production migrations from August are missing from Dev: `20260810013050`, `20260817022006`, `20260817132049`, `20260817143029`, `20260819153145`, `20260821014703`. Four July migrations carry different version stamps in each database |
+| Tables with RLS on and no policy | `campfire_channels`, `campfire_duda_anchors` | Tables absent | Closed to API callers; not a risk |
+
+Production-only tables (30): 16 capacity-planning tables (`cap_*`), 10 deal and proposal tables (`deal*`, `deals`), `campfire_channels`, `campfire_duda_anchors`, `task_templates`, `task_template_items`. The repository holds 203 migration files, so some of these were created outside it.
+
+What this means for the build:
+
+1. Fulfillment migrations touch none of the production-only tables, so the gap does not block Phase 1. The names `task_templates` and `task_template_items` are taken in production; Fulfillment must not reuse them.
+2. Dev is a fair test bed for the tables Fulfillment extends, with the single exception of `tasks.sop_url`.
+3. Before any production release, Dev should be brought level with production (the six August migrations), as a separately approved Dev change.
 
 ### Strategy for Fulfillment
 
@@ -211,11 +236,11 @@ Six clients have registry data in ClickUp: Dwyer Property Investments, M&P Consu
 |---|---|---|
 | Existing column | 18 | Maps to a column that exists today |
 | Proposed column on an existing table | 55 | Additive column |
-| Column on a proposed table | 395 | New table |
+| Column on a proposed table | 396 | New table |
 | Join table | 20 | Typed relation with tenant-aware keys |
 | Computed projection | 19 | A view, not stored twice (Blogs and Location Pages are views of pages) |
 | Not applicable | 3 | ClickUp shared-membership rules; unnecessary with one canonical table |
-| Deferred | 2 | Needs a decision |
+| Deferred | 1 | Needs a decision |
 | Not migrated | 1 | Stays in ClickUp |
 
 Every registry row has a treatment. All mappings are **candidates**: the registry itself is unapproved, and column names are generated by rule where no existing column matches. Regenerate with `source/build_mapping.py`.
@@ -241,7 +266,7 @@ Every registry row has a treatment. All mappings are **candidates**: the registr
 ### Data issues to settle before Phase 2
 
 - **Page identity.** Existing key is `(client_id, page_path)`. The registry wants a normalized canonical URL. A client with two hosts or a microsite breaks the path-only key. Proposed: keep `page_path`, add `canonical_url` and a host, and define the normalization rule in writing first.
-- **Three stage fields.** Buyer Questions has `Buyer Journey Stage`, `Buyer Stage` and `Buyer Journey Stage Text`. One is mapped, one deferred. Decision D5.
+- **Three stage fields.** Buyer Questions has `Buyer Journey Stage`, `Buyer Stage` and `Buyer Journey Stage Text`. Resolved by D5: `Buyer Stage` is the canonical stage; the other two are kept as client wording.
 - **Two-thirds of existing ClickUp records have no record key** (1,068 of 1,562). Any import must generate keys from the natural-key rule and quarantine collisions. This is Phase 5 work and stays paused.
 - **Read me and Sheet1 disagree** on unbound relationship fields (56 versus 0). Sheet1 looks newer. Needs confirming with whoever maintains the registry.
 
@@ -312,7 +337,7 @@ The game plan reverses the data-ownership rule that agents are operating under t
 | Per-client question-named stages | Four to six per client, named "as the question in the prospect's head". Healthcare example: Is something wrong? / What does this mean? / What about the future? / What about school? / What can help? / What do I do now? | `question-coverage-audit` skill |
 | `Buyer Journey Stage` dropdown and `Buyer Journey Stage Text` | Stores the per-client stages; the dropdown exists for Sunshine State Pro only | Registry |
 
-A fixed global lookup table fits the first scheme. Per-client stages need a per-client stage table. The map's layout depends on which is canonical (decision D5).
+**Resolved 2026-12-10 (D5):** the five fixed stages are canonical. `buyer_journey_stages` is a global five-row lookup and the map lays out by it. Client-specific stage wording from the registry is kept as text on each question so nothing is lost, but it is not a second taxonomy. The `question-coverage-audit` skill needs updating to match (see D10).
 
 Other confirmed vocabularies:
 
@@ -542,8 +567,8 @@ Current monthly invoices for Supabase, OpenAI, OpenRouter, DataForSEO and Windso
 
 | ID | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|---|
-| R1 | Cross-client exposure through open policies and `anon` grants (S1, S2), possible self-promotion to admin (S3) | High in Dev; unverified in prod | High | Decision D3. Fix as a separately approved, tested migration. New tables never inherit the pattern |
-| R2 | Dev differs from production (125 versus 155 tables); eight Dev tables have no migration | Certain | High for any migration promoted to prod | Approved read-only comparison of production catalog metadata before the first production migration. Blocker B1 |
+| R1 | Cross-client exposure through open policies and `anon` grants (S1, S2), possible self-promotion to admin (S3) | High; S1 and S2 confirmed in production 2026-12-10, S3 confirmed structurally | High | Decision D3 approved: fix as a separate migration, written and tested in Dev, with its own approval before it is applied anywhere. New tables never inherit the pattern |
+| R2 | Dev differs from production (125 versus 155 tables); eight Dev tables have no migration | Certain | Low for Fulfillment after comparison | **Compared 2026-12-10** (section 5). The 30 production-only tables are unrelated to Fulfillment; reused tables match except `tasks.sop_url`. Bring Dev level before any production release |
 | R3 | Dev reaches production: the Dev cron job `check-trial-expirations-daily` posts to the production function URL (hard-coded in `20260228140000_fix-post-migration-issues.sql:14`) | Certain | Medium | Report only; fixing it is a Dev write. Check every new job uses the Vault `project_url` secret |
 | R4 | Supabase CLI defaults to production (`config.toml`) | Medium | High | Always pass the Dev project reference explicitly. Consider a guard script |
 | R5 | ClickUp task duplicated after a timeout (no idempotency key) | Medium | Medium | Outbox, de-duplication key in a custom field, search before retry |
@@ -559,13 +584,13 @@ Current monthly invoices for Supabase, OpenAI, OpenRouter, DataForSEO and Windso
 
 | ID | Decision | Recommendation | Blocks |
 |---|---|---|---|
-| D1 | Do web designers see Fulfillment? The handoff names admin and FMM only | No in Phase 1 | Phase 1 |
+| D1 | Do web designers see Fulfillment? | **Resolved 2026-12-10:** no. Admin and FMM only | — |
 | D2 | Module list | **Resolved 2026-12-10:** seven modules, each independently enabled; AI Visibility can be sold standalone; Local SEO and Google Ads accommodated but built later | — |
-| D3 | The security findings S1 to S3. Options: (a) approve a read-only check of production policies now, then a separate fix migration through Dev; (b) fix inside Phase 2; (c) defer | (a). S3 in particular should not wait | Phase 2; advisable before Phase 1 ships |
+| D3 | The security findings S1 to S3. Options: (a) approve a read-only check of production policies now, then a separate fix migration through Dev; (b) fix inside Phase 2; (c) defer | **Approved 2026-12-10:** option (a). Production check done (section 5). Next step is drafting the fix migration for Dev, which needs its own go-ahead before it is applied | Phase 2; advisable before Phase 1 ships |
 | D4 | Service Areas: new `service_areas` table, or adapt the unused `client_service_locations`? | New table; leave the old one untouched | Phase 2 |
-| D5 | Buyer Question stages: the fixed five-stage `Buyer Stage` list, or per-client question-named stages (section 8)? This decides the schema and the map layout | Needs your answer | Phase 2 |
-| D6 | ClickUp destination. Confirmed 2026-12-10: store workspace, folder, list and board identifiers per client. Still open: which structure they point at, the production `Clients` space (one `Tasks` list, no boards) or the `Active Clients` structure in the sandbox space (service lists and boards) | Needs your answer | Open ClickUp board link in Phase 1; all of Phase 3 |
-| D7 | Approve a read-only comparison of production schema metadata (table names, columns, policies, cron; no row data)? | Yes, before any production migration | Production release of any phase |
+| D5 | Buyer Question stages: the fixed five-stage `Buyer Stage` list, or per-client question-named stages (section 8)? This decides the schema and the map layout | **Resolved 2026-12-10:** the five fixed stages are canonical | — |
+| D6 | ClickUp destination. Confirmed 2026-12-10: store workspace, folder, list and board identifiers per client. Still open: which structure they point at, the production `Clients` space (one `Tasks` list, no boards) or the `Active Clients` structure in the sandbox space (service lists and boards) | **To be determined** (Garrett, 2026-12-10). Phase 1 can build the mapping table and admin form without it; no client is mapped until it is settled | Mapping real clients; all of Phase 3 |
+| D7 | Approve a read-only comparison of production schema metadata (table names, columns, policies, cron; no row data)? | **Approved and done 2026-12-10** (section 5) | — |
 | D8 | Should the client-visible `/seo` page and the staff SEO Workbook merge eventually? | Keep separate for now | Phase 4 |
 | D10 | Data ownership | **Resolved in principle 2026-12-10:** SpearlanceOS is the source of truth for client intelligence, fulfillment data, research, reporting and evidence; ClickUp is for tasks. Still open: who revises the execution protocol, Website brief and module skills, which currently say the opposite | Phase 2 |
 | D9 | ClickUp plan and whether a dedicated ClickUp user can be created for the integration | Needed for rate budget and access scope | Phase 3 |
@@ -574,9 +599,9 @@ Current monthly invoices for Supabase, OpenAI, OpenRouter, DataForSEO and Windso
 
 | ID | Blocker | Affects |
 |---|---|---|
-| B1 | Production schema not compared with Dev (needs D7) | Any production migration |
+| B1 | **Cleared 2026-12-10.** Production compared with Dev (section 5) | — |
 | B2 | No inventory of Viktor's routines exists in Drive or the repo. Schedules, triggers, owners and outputs are undocumented, including the daily Duda monitor's run time and alert destination | Website Management, Daily Health Log, any collector, the routine registry |
-| B3 | Buyer Question stage taxonomy not confirmed (D5) | AEO slice |
+| B3 | **Cleared 2026-12-10.** Five fixed stages (D5) | — |
 | B4 | ClickUp destination structure undecided (D6) | Board link, task creation |
 | B5 | Operating costs and ClickUp plan unknown | Cost limits, rate budget |
 | B6 | Dev-to-Preview wiring not independently verified (no Vercel access from this session) | Preview deployment evidence in Phase 1 |

@@ -2,6 +2,22 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: Decisions recorded and production comparison
+
+**Repository:** `AUDIT.md` (production comparison added to section 5; D1, D3, D5, D7 and blockers B1, B3 updated), `MIGRATIONS-PROPOSED.md` (2.5 unblocked), `registry-mapping.csv` and `source/build_mapping.py` (`Buyer Stage` is the canonical stage), `PHASE-CHECKLIST.md`. Documentation only.
+
+**Production Supabase (`chikljxwgiskyjsnjelf`):** read-only catalog metadata queries, approved by Garrett under D3 and D7: table names, column definitions, policies, grants, triggers, scheduled jobs, migration versions, function definitions. No row data read. No writes, migrations, deployments or function calls.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):** the same read-only queries, for comparison. No writes.
+
+**Decisions recorded (Garrett, 2026-12-10):**
+
+- D1: web designers do not get Fulfillment. Admin and FMM only.
+- D3: approved as recommended. Read-only production check first (done), then a separate fix migration through Dev. The migration is not yet written and needs its own approval before it is applied.
+- D5: the five buyer stages are fixed.
+- D6: ClickUp destination to be determined.
+- D7: approved (done).
+
 ## 2026-12-10: Phase 0 audit extended
 
 **Repository:** `AUDIT.md` gained a reuse inventory, the confirmed module list, ClickUp integration architecture, MCP server evaluation, agent execution workflow, automation dependencies and cost estimates. `MIGRATIONS-PROPOSED.md` updated to match. Documentation only.

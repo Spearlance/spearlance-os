@@ -36,7 +36,7 @@ Phase 1 seeds (Dev only, not migrations): two or more synthetic clients, one use
 | 2.2 | `services_extend` | Add `slug`, `status`, `target_page_id`, provenance, `unique (client_id, id)`. Add `service_slug_aliases` |
 | 2.3 | `service_areas` | New table (or extension of an existing one, Decision D4): country, state/region, city, market type, status, optional `client_location_id` |
 | 2.4 | `page_relations` | `website_page_services`, `website_page_service_areas` with composite tenant-aware keys |
-| 2.5 | `buyer_journey_stages` | Global lookup. **Blocked until the stage taxonomy is confirmed** (Decision D5) |
+| 2.5 | `buyer_journey_stages` | Global lookup with five fixed rows: Problem Awareness, Solution Discovery, Provider Comparison, Purchase Decision, Post-Purchase (Decision D5, resolved 2026-12-10). Client-specific stage wording is kept as text on the question, not as a second taxonomy |
 | 2.6 | `buyer_questions` | Identity: question text, normalized text, locale, intent, topic, stage, priority, `record_key`. `unique (client_id, normalized_question, locale, intent_discriminator)` |
 | 2.7 | `buyer_question_evidence`, `buyer_question_evaluations` | Dated observations and evaluations. Current state is a view over the latest evaluation |
 | 2.8 | `buyer_question_relations` | `buyer_question_pages`, `buyer_question_services`, `buyer_question_service_areas` |

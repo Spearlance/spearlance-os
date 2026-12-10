@@ -15,7 +15,7 @@ Status key: `[x]` done and evidenced, `[~]` partly done, `[ ]` not started, `[!]
 - [x] Proposed migration list (MIGRATIONS-PROPOSED.md)
 - [x] Skills and governing documents reviewed (AUDIT.md section 8)
 - [x] ClickUp structure, API limits and webhook method checked (AUDIT.md section 7); board URL format and workspace plan unverified
-- [!] Production schema compared with Dev. Blocked: production metadata reads need separate approval
+- [x] Production schema compared with Dev (read-only catalog metadata, approved 2026-12-10; AUDIT.md section 5 "Production comparison")
 - [!] Viktor routine inventory. Blocked: not available from this repository
 - [!] Existing operating costs. Blocked: no billing access; only cost drivers are listed
 - [ ] **Review gate: Garrett reviews AUDIT.md and answers the decisions in section 12**
