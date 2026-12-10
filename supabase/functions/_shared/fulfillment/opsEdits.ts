@@ -528,7 +528,7 @@ const tools: OpsTool[] = [
       properties: {
         client_id: clientIdProp,
         domain_id: idProp("The domain record to edit. Leave out to add one by domain."),
-        domain: { type: "string", maxLength: 300, description: "For example 'example.com'. A scheme, 'www.' or path is removed." },
+        domain: { type: "string", maxLength: 300, description: "For example 'example.invalid'. A scheme, 'www.' or path is removed." },
         domain_registrar: { type: "string", maxLength: 120, description: "Empty string clears it." },
         dns_provider: { type: "string", maxLength: 120, description: "Empty string clears it." },
         hosting_provider: { type: "string", maxLength: 120, description: "Empty string clears it." },

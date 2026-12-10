@@ -249,6 +249,51 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.fulfillment_audit() FROM PUBLIC, anon, authenticated;
 
+-- website_pages, marketing_tools and client_locations existed before
+-- Fulfillment and are written by other parts of the app (the page crawler, the
+-- tools and locations cards). Their history is kept too, with two differences
+-- so that nothing that already works can be slowed down or stopped by it:
+--   * a change that only touches crawl bookkeeping is not recorded;
+--   * if recording fails for any reason the original write still goes through
+--     (a warning is logged instead).
+CREATE OR REPLACE FUNCTION public.fulfillment_audit_existing_table()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = 'public'
+AS $$
+DECLARE
+  v_hidden text[] := ARRAY['credentials_notes', 'cost_per_month', 'affiliate_url', 'full_content'];
+  v_bookkeeping text[] := ARRAY['updated_at', 'last_crawled_at', 'word_count'];
+  v_old jsonb;
+  v_new jsonb;
+  v_client uuid;
+BEGIN
+  v_old := CASE WHEN TG_OP IN ('UPDATE', 'DELETE') THEN to_jsonb(OLD) - v_hidden END;
+  v_new := CASE WHEN TG_OP IN ('INSERT', 'UPDATE') THEN to_jsonb(NEW) - v_hidden END;
+  IF TG_OP = 'UPDATE' AND (v_old - v_bookkeeping) IS NOT DISTINCT FROM (v_new - v_bookkeeping) THEN
+    RETURN NULL;
+  END IF;
+  v_client := COALESCE((v_new ->> 'client_id')::uuid, (v_old ->> 'client_id')::uuid);
+  INSERT INTO public.fulfillment_audit_log (client_id, table_name, record_id, action, actor_id, actor_kind, before, after)
+  VALUES (
+    (SELECT c.id FROM public.clients c WHERE c.id = v_client),
+    TG_TABLE_NAME,
+    COALESCE((v_new ->> 'id')::uuid, (v_old ->> 'id')::uuid),
+    TG_OP,
+    auth.uid(),
+    COALESCE(public.fulfillment_caller_kind(), CASE WHEN auth.uid() IS NULL THEN 'system' ELSE 'other' END),
+    v_old,
+    v_new
+  );
+  RETURN NULL;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING 'fulfillment_audit_existing_table: history not recorded for % (%): %', TG_TABLE_NAME, TG_OP, SQLERRM;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.fulfillment_audit_existing_table() FROM PUBLIC, anon, authenticated;
+
 DO $$
 DECLARE t text;
 BEGIN
@@ -262,8 +307,9 @@ BEGIN
     'authority_opportunities', 'authority_opportunity_services',
     'client_domains', 'client_domain_accounts', 'client_contacts', 'marketing_tools', 'client_locations'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I', t || '_audit', t);
-    EXECUTE format('CREATE TRIGGER %I AFTER INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.fulfillment_audit()',
-      t || '_audit', t);
+    EXECUTE format('CREATE TRIGGER %I AFTER INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.%I()',
+      t || '_audit', t,
+      CASE WHEN t IN ('website_pages', 'marketing_tools', 'client_locations') THEN 'fulfillment_audit_existing_table' ELSE 'fulfillment_audit' END);
   END LOOP;
 END $$;
 
@@ -285,11 +331,14 @@ DECLARE
   v_skip text[] := ARRAY['updated_at', 'last_verified_at', 'verification_status', 'verified_by',
                          'keyword_normalized', 'normalized_question'];
 BEGIN
-  IF OLD.verification_status = 'verified' AND NEW.verification_status = 'verified'
-     AND public.fulfillment_caller_kind() = 'agent'
-     AND (to_jsonb(NEW) - v_skip) IS DISTINCT FROM (to_jsonb(OLD) - v_skip) THEN
-    NEW.verification_status := 'needs_review';
-    NEW.verified_by := NULL;
+  -- Nested so the cheap checks come first: most writes stop at the first line.
+  IF OLD.verification_status = 'verified' AND NEW.verification_status = 'verified' THEN
+    IF public.fulfillment_caller_kind() = 'agent' THEN
+      IF (to_jsonb(NEW) - v_skip) IS DISTINCT FROM (to_jsonb(OLD) - v_skip) THEN
+        NEW.verification_status := 'needs_review';
+        NEW.verified_by := NULL;
+      END IF;
+    END IF;
   END IF;
   RETURN NEW;
 END;
@@ -1503,13 +1552,13 @@ BEGIN
   END IF;
   PERFORM public.ff_check_source_url(_source_url);
   IF NULLIF(btrim(_domain), '') IS NOT NULL THEN
-    -- Accept "https://www.Example.com/page" and keep "example.com".
+    -- Accept "https://www.Example.invalid/page" and keep "example.invalid".
     v_domain := lower(btrim(_domain));
     v_domain := regexp_replace(v_domain, '^[a-z]+://', '');
     v_domain := regexp_replace(v_domain, '[/?#:].*$', '');
     v_domain := regexp_replace(v_domain, '^www\.', '');
     IF v_domain !~ '^[a-z0-9.-]+\.[a-z]{2,}$' OR length(v_domain) > 253 THEN
-      PERFORM public.ff_fail('INVALID_INPUT', 'The domain is not valid. Use a name such as example.com.');
+      PERFORM public.ff_fail('INVALID_INPUT', 'The domain is not valid. Use a name such as example.invalid.');
     END IF;
   END IF;
   IF _domain_nameservers IS NOT NULL THEN

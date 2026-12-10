@@ -67,6 +67,7 @@ BEGIN
   END LOOP;
 END $$;
 DROP FUNCTION IF EXISTS public.ff_agent_edit_demotes_verified();
+DROP FUNCTION IF EXISTS public.fulfillment_audit_existing_table();
 
 -- 3. Internal helpers.
 DROP FUNCTION IF EXISTS public.ff_check_expected(timestamp with time zone,timestamp with time zone);
