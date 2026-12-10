@@ -2,6 +2,22 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: Phase 0 audit extended
+
+**Repository:** `AUDIT.md` gained a reuse inventory, the confirmed module list, ClickUp integration architecture, MCP server evaluation, agent execution workflow, automation dependencies and cost estimates. `MIGRATIONS-PROPOSED.md` updated to match. Documentation only.
+
+**Environments:** no access to Dev or production in this update.
+
+**Decisions recorded (Garrett, 2026-12-10):**
+
+- Seven modules, each independently enabled per client: Website Management, SEO Workbook, AEO Buyer Question Map, Business Authority Map, AI Visibility Tracking, Local SEO / Google Business Profile Management, Google Ads Management. AI Visibility can be sold standalone. Local SEO and Google Ads are accommodated now and built later.
+- SpearlanceOS is the source of truth for client intelligence, fulfillment data, research, reporting and execution evidence. ClickUp becomes the primary task platform. No two-way synchronization.
+- Store ClickUp workspace, folder, list and board identifiers per client. Tasks eventually opens the client's ClickUp board. Internal Tasks stay until the integration is validated and historical records are handled.
+- Network-style visualizations plus searchable table views for the Buyer Question Map and the Business Authority Map.
+- Agent-first: every new capability supports programmatic access. A dedicated MCP server is to be evaluated.
+- Deterministic work by scripts and backend functions; agents for reasoning, creation, implementation and QA.
+- Dev-first release, staff-only Phase 1, admin-controlled entitlements, O'Hanlon Construction as proposed pilot.
+
 ## 2026-12-09: Phase 0 audit
 
 **Repository (branch `claude/adoring-fermi-qtfo7a`):** added `docs/fulfillment/` only.

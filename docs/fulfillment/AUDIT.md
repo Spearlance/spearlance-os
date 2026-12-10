@@ -1,6 +1,6 @@
 # SpearlanceOS Fulfillment: Phase 0 audit and proposed plan
 
-**Date:** 2026-12-09 · **Branch:** `claude/adoring-fermi-qtfo7a` at `a876533` · **Status:** for Garrett's review. Nothing in this document authorizes Phase 1 code, a migration or any production action.
+**Date:** 2026-12-09, extended 2026-12-10 · **Branch:** `claude/adoring-fermi-qtfo7a` at `a876533` · **Status:** for Garrett's review. Nothing in this document authorizes Phase 1 code, a migration or any production action.
 
 ## 1. Verdict
 
@@ -42,6 +42,34 @@ Companion files in this folder: `TASK-CONSUMERS.md`, `MIGRATIONS-PROPOSED.md`, `
 | End to end | `npm run test:e2e` | Not run. Needs Dev credentials (`PLAYWRIGHT_TEST_EMAIL`) and writes seed rows to Dev, which Phase 0 forbids |
 
 Lint and typecheck cannot be release gates as they stand. Proposed gate for Fulfillment work: no new lint or type errors in files the work touches, and the two counts above do not rise.
+
+### Existing functionality to reuse
+
+Nothing below is rebuilt or replaced. Brand guides, marketing profiles, business information, services, competitors, goals, reporting, Duda integrations, leads and form submissions stay as they are.
+
+| Need | Reuse | Location |
+|---|---|---|
+| Selected client | Client switcher and context | `src/contexts/ClientContext.tsx` |
+| Rollout switch | Global flags, live-updating, admin toggle screen | `src/contexts/FeatureFlagContext.tsx`, `src/components/admin/FeatureFlagManager.tsx` |
+| Role in the UI | `useUserRole` | `src/hooks/useUserRole.ts` |
+| Admin client settings | Edit client dialog (already holds the `website_unlocked` switch) | `src/components/admin/EditClientDialog.tsx` |
+| UI components | shadcn/ui tables, dialogs, tabs, collapsible sidebar groups; `recharts` for charts | `src/components/ui/` |
+| Access checks in SQL | `has_client_access`, `has_role`, `is_internal_staff` | Dev database; `20251011164405_*.sql` |
+| Policy template | Four-policy client-scoped pattern | `supabase/migrations/20260910120000_client_locations.sql` |
+| Admin audit and rate limiting | `admin_audit_logs`, `admin_rate_limits` | Used by the `admin-*` functions |
+| Scheduling and outbound calls | `pg_cron` + `pg_net` + Vault secrets (`project_url`, `service_role_key`) | `windsor-sync-nightly`, `task_qa_dispatch` trigger |
+| Per-client inbound webhook tokens | `client_webhook_tokens` | `duda-comments-webhook` |
+| Shared-secret check | Constant-time `requireSecret` | `supabase/functions/_shared/reporting.ts` |
+| User-token auth with client check | Chat assistant middleware | `supabase/functions/chat-assistant/middleware/auth.ts` |
+| External reference on a record | `tasks.external_source`, `tasks.external_ref` pattern | `20260731000000_duda_comments_webhook.sql` |
+| QA loop design | Ack, claim, verdict, supersede, reaper for stalled runs | `docs/task-qa-agent-integration.md`, `task-qa-agent` |
+| Page inventory and crawl | `website_pages`, `crawl-website-page`, `page_audits` | Section 6 |
+| Locations | `client_locations` with Google place and profile IDs | `src/components/clients/ClientLocationsCard.tsx` |
+| Performance data | `windsor-sync`, `lighthouse-audit`, `cwv_metrics`, Clarity tables, the `reporting` schema | Existing functions |
+| Client knowledge | `client_knowledge_embeddings`, `embed-knowledge` | Read-only reuse |
+| Duda site link | `clients.site_id` | Website sidebar "Editor" link |
+| SQL test location | `supabase/migrations/tests/*.test.sql` | Existing |
+| Dev-only safety check | End-to-end seed refuses to run unless the URL is the Dev project | `e2e/seed.setup.ts` |
 
 ## 3. Navigation: current and target
 
@@ -109,11 +137,23 @@ Nothing existing records which Spearlance services a client has contracted. A ne
 | web_designer | **Decision D1** (proposed: no in Phase 1) | No |
 | client, portal-only | No | No |
 
-### Module list needs confirming (decision D2)
+### Module list (confirmed by Garrett, 2026-12-10)
 
-The game plan lists six modules: Website, SEO, AEO, Authority, Local SEO, Google Ads. The handoff lists five: SEO Workbook, AEO Buyer Question Map, Business Authority Map, **AI Visibility Tracking**, Website Management. Local SEO and Google Ads are missing from the handoff, and AI Visibility is new.
+| Key | Module | Phase built | Note |
+|---|---|---|---|
+| `website` | Website Management | 4 | — |
+| `seo` | SEO Workbook | 4 | — |
+| `aeo` | AEO Buyer Question Map | 2 | — |
+| `authority` | Business Authority Map | 4 | — |
+| `ai_visibility` | AI Visibility Tracking | 2 | Sold with AEO or standalone |
+| `local_seo` | Local SEO / Google Business Profile Management | 4, gated on API access | Key exists from Phase 1, marked unavailable |
+| `google_ads` | Google Ads Management | 4, gated on API access | Key exists from Phase 1, marked unavailable |
 
-The registry has no separate AI Visibility area. Its AI records (AI Query Observations, AI Citations, AI Brand Mentions, Monthly AI Visibility Reports) sit inside "AEO Buyer Questions Map". Proposed: seven module keys, with `local_seo` and `google_ads` present but marked unavailable until their API access is validated, and `ai_visibility` as its own key reading the AEO-area AI tables.
+Each module is enabled or disabled independently per client. All seven keys exist from Phase 1, so adding Local SEO and Google Ads later needs new tables but no restructuring.
+
+**AI Visibility as a standalone service.** The registry puts the AI records (AI Query Observations, AI Citations, AI Brand Mentions, Monthly AI Visibility Reports) inside the AEO area. To sell AI Visibility alone, those tables must not require a buyer question: `ai_query_observations.buyer_question_id` is an optional link, and prompts live in their own `ai_prompt_sets` table. With AEO active, observations link to questions and appear on the map. With only AI Visibility active, the same tables work without questions.
+
+**Stopping routines when a module is disabled.** Every worker, scheduled job and MCP write calls `has_fulfillment_module` before acting and records a `MODULE_DISABLED` result if it fails. Routines owned outside SpearlanceOS (Viktor) must make the same check through the API before running; that is a rule for the skills, and it cannot be enforced from the database alone.
 
 ## 5. Security and authorization
 
@@ -313,43 +353,190 @@ The intended registry is the ClickUp sandbox list `Operations / Automations`. It
 
 Scheduled jobs visible in Dev: `task-qa-reap` (5 min), `windsor-sync-nightly`, `lighthouse-weekly-audit`, `check-trial-expirations-daily`. Several functions are written as scheduled jobs but have no schedule in the repo or Dev (`clarity-sync-daily`, `blog-schedule-check`, `send-weekly-performance-emails`, both task summaries, `generate-recurring-tasks`). Whether production schedules them is unknown.
 
-## 9. API and MCP choices
+## 9. ClickUp, MCP and agent workflow architecture
 
-### Recommendation
+### 9.1 Ownership (confirmed by Garrett, 2026-12-10)
 
-| Layer | Choice | Reason |
+| System | Owns | Does not own |
 |---|---|---|
-| Business service layer | TypeScript modules in `supabase/functions/_shared/fulfillment/` | One implementation used by the HTTP API and the MCP adapter. Matches the existing `_shared/` convention |
-| HTTP API | **One** Edge Function, `fulfillment-api`, with internal routing, gateway JWT on | The repo already has 118 functions with copied auth code. One function with one auth module avoids adding a dozen more |
-| Auth module | New `_shared/fulfillment/auth.ts`: resolve user → role → client access → module entitlement, returning structured errors (`FORBIDDEN`, `MODULE_DISABLED`, `MAPPING_MISSING`…) | No shared auth helper exists today |
-| UI data access | Direct Supabase queries under RLS for reads (the app's existing pattern); the API for anything that queues external work | Keeps Phase 1 small |
-| Outbox worker | `pg_cron` + `pg_net` calling a worker function, both already installed and used | No new infrastructure. Network calls stay out of transactions |
-| MCP adapter | A second Edge Function, `fulfillment-mcp`, speaking streamable HTTP and calling the same service layer. Built in Phase 2, read-only first | No new hosting or cost |
-| Input validation | Zod (already a dependency) with strict unknown-field rejection | — |
+| SpearlanceOS | Client intelligence, fulfillment data, research, reporting, execution evidence, module entitlements | Task status, assignment, dates, comments |
+| ClickUp | Tasks: status, assignee, dates, dependencies, comments, recorded approvals | Research records, metrics, evidence |
+| External platforms (Duda, Google Ads, GBP) | Their own live state | — |
 
-### Open points, to settle at the start of Phase 2
+There is no two-way synchronization. Each fact has one home, and the other system holds a link to it.
 
-- **Client compatibility is unverified.** Whether Viktor, Claude and ChatGPT can each connect to a remote MCP server on a Supabase function URL with the chosen auth has to be tested per client. If OAuth-based MCP auth is required by one of them, a small proxy may be needed.
-- **Edge Function limits** (execution time, memory) suit request/response tools and short worker batches. Long crawls or bulk imports do not belong there.
-- **MCP SDK version** to be pinned after reading current documentation, not chosen from memory.
+### 9.2 ClickUp integration
 
-Nothing in Phase 1 depends on these.
+**Per-client mapping** (`client_clickup_mappings`, Phase 1). All IDs stored as text:
 
-## 10. Cost
+| Field | Purpose |
+|---|---|
+| `workspace_id` | Must equal the configured workspace `1800230000000800` |
+| `space_id`, `folder_id` | The client's folder; rejects a folder already mapped to another client |
+| `primary_list_id` | Where new tasks are created |
+| `board_view_id`, `board_url` | The board opened from SpearlanceOS. URL pasted by an admin and validated against the workspace |
+| `mapping_state`, `verified_at`, `verified_by`, `mapping_version` | Unverified mappings are never used for writes |
 
-No billing data was accessible, so this lists cost drivers, not amounts.
+**Outbound: creating a task** (Phase 3)
 
-| Driver | Today | Effect of Fulfillment |
+1. An agent or user calls `create_client_task` with source record IDs, scope, acceptance criteria and an idempotency key.
+2. The service checks identity, client access, module entitlement and the verified mapping.
+3. In one database transaction it writes a `fulfillment_task_refs` row (state pending) and a `fulfillment_outbox` row. No network call happens inside the transaction.
+4. A scheduled worker picks up outbox rows within a rate budget and calls ClickUp's create-task endpoint, writing the de-duplication key into a custom field on the task.
+5. On a confirmed response it stores the ClickUp task ID and URL and marks the reference confirmed.
+6. On a timeout it searches the list for the de-duplication key before retrying. After bounded retries the row goes to a visible dead-letter state.
+
+**Inbound: status and approvals** (Phase 3)
+
+1. One workspace-level webhook posts to a `clickup-webhook` function.
+2. The function verifies the `X-Signature` HMAC over the raw body, rejects unknown workspace IDs, stores the event key `{webhook_id}:{history_item_id}` to drop replays, and returns within the 7-second limit.
+3. Processing happens afterwards: it reads the task's current state from ClickUp instead of trusting event order, then updates only the small cached state on the task reference.
+4. A periodic reconcile job covers dropped events and a silently suspended webhook.
+
+**What SpearlanceOS caches from ClickUp:** task ID, URL, status name, status type and a timestamp. Nothing else. Comments, assignees, due dates and history are read through on demand.
+
+**Tasks navigation**
+
+| Stage | Behaviour |
+|---|---|
+| Phase 1 | Existing Tasks entry unchanged. "Open ClickUp board" inside Fulfillment when the mapping is verified |
+| Phase 3 | New Fulfillment work is created in ClickUp. Legacy task creation paths unchanged |
+| Phase 5, per client, behind a flag | The Tasks entry opens the client's ClickUp board. Legacy tasks remain reachable read-only at an archive route. No legacy task is copied into ClickUp or deleted |
+
+How historical task records are preserved is settled in Phase 5. The proposed default is to keep the existing tables untouched and read-only.
+
+### 9.3 Dedicated SpearlanceOS MCP server
+
+**Evaluation: recommended.** A thin MCP adapter over the same service layer the UI uses gives Viktor, Claude and ChatGPT one controlled way in, without knowledge of the schema and without database credentials.
+
+| Question | Assessment |
+|---|---|
+| Is it needed? | Yes. The alternative is agents using the Supabase management connector or the service-role key, which gives full database access and bypasses client isolation |
+| Where does it run? | A Supabase Edge Function, `fulfillment-mcp`, using streamable HTTP. No new hosting and no new vendor |
+| What does it cost to run? | Function invocations only; see section 10 |
+| What is the main unknown? | Whether each agent client can connect to a remote MCP server at a Supabase function URL with the chosen authentication. This must be tested per client at the start of Phase 2. If one of them requires OAuth-based MCP authorization, a small proxy may be needed |
+| What are the limits? | Edge Function time and memory limits suit request/response tools and short batches. Long crawls and bulk imports run as scripts or workers, not as MCP calls |
+
+**Layers**
+
+| Layer | Choice |
+|---|---|
+| Business service layer | TypeScript modules in `supabase/functions/_shared/fulfillment/`. The only place business rules live |
+| Auth module | `_shared/fulfillment/auth.ts`: resolve caller → role → client access → module entitlement. No shared auth helper exists today |
+| HTTP API | One Edge Function, `fulfillment-api`, with internal routing. Avoids adding a dozen functions to the existing 118 |
+| MCP adapter | `fulfillment-mcp`, calling the same service layer |
+| Worker | `pg_cron` + `pg_net` calling a worker function. Both already installed and in use |
+| Validation | Zod (already a dependency), rejecting unknown fields |
+
+**Identity.** Each agent is a separate Supabase Auth user with its own revocable credential, an agent role and explicit client assignments. The server derives the caller from the token and never trusts a `client_id` in the request beyond checking it against that caller's assignments. No agent holds the service-role key.
+
+**Tools, by phase**
+
+| Tool | Phase | Access |
 |---|---|---|
-| Supabase | One production project plus a persistent Dev branch | Phase 1: negligible. New tables are small |
-| Edge Function invocations | 118 functions | Two more functions. Outbox worker polling adds steady low volume |
-| Embeddings (OpenAI) | Every task insert or update triggers `embed-knowledge` | Unchanged, as long as Fulfillment does not write to `tasks` |
-| LLM (OpenRouter) | `recommend-tasks`, action plans, chat, blog generation | Unchanged in Phase 1. Later phases must keep LLM calls out of routine checks |
-| ClickUp | Plan unknown | Rate limit depends on plan (100/min on most plans) |
-| DataForSEO, Windsor, Clarity | Connected | No new collection in Phases 1 to 3. Each collector needs a per-client budget before activation |
-| New paid infrastructure | — | **None proposed** |
+| `list_clients`, `get_client_context` | 2 | Read. No credentials, no raw leads, no raw vectors |
+| `list_website_pages`, `list_buyer_questions`, `list_ai_observations` | 2 | Read |
+| `get_service_workflow` | 2 | Read: the approved skill version and execution policy for a module |
+| `get_client_tasks` | 3 | Read through to ClickUp |
+| `create_client_task`, `update_client_task` | 3 | Scoped write; allow-listed fields |
+| `record_execution`, `submit_for_qa`, `get_run_status` | 3 | Append-only receipts and QA requests |
+| `list_authority_records`, `get_client_performance` | 4 | Read |
+| Typed per-module upserts (for example `upsert_buyer_question`, `record_health_check`) | 2 to 4, as each module's mapping is approved | Scoped write with validation |
 
-Unknown and needed before Phase 4: current monthly spend for Supabase, OpenAI, OpenRouter, DataForSEO and Windsor, and the ClickUp plan.
+**Never exposed:** arbitrary SQL, a generic `update_record(table, payload)` tool, credentials, another client's records, internal prompts or cost records to client-facing roles.
+
+**Errors** are structured and never disguised as success: `FORBIDDEN`, `MODULE_DISABLED`, `MAPPING_MISSING`, `INVALID_INPUT`, `CONFLICT`, `RATE_LIMITED`, `UPSTREAM_UNAVAILABLE`, `APPROVAL_REQUIRED`, `PENDING_RECONCILIATION`.
+
+**Programmatic access rule.** Every Fulfillment capability is built service-first: the service function and its tool exist before the screen that calls them. No routine operation requires a person to click through the UI. The Phase 1 exceptions are admin-only by design: enabling modules and verifying a ClickUp mapping.
+
+### 9.4 Agent execution workflow
+
+Standard path for one piece of fulfillment work:
+
+1. **Context.** The agent calls `get_client_context` and `get_service_workflow`. Missing context is a blocker or a research task, never a guess.
+2. **Plan.** The agent identifies work from records (for example an unanswered buyer question) and calls `create_client_task` with source IDs and acceptance criteria.
+3. **Execute.** The agent works in the external platform's staging state within the approved scope.
+4. **Record.** `record_execution` stores what changed, external IDs, evidence and observable cost.
+5. **Verify.** `submit_for_qa` hands the work to a verifier that is not the maker. The verifier checks the live or staged result against the acceptance criteria.
+6. **Approve.** High-risk actions (publishing, spend, DNS, public replies) need an approval record bound to the exact target and payload. A task status alone is not approval.
+7. **Complete.** The ClickUp task closes only with a passing QA result and any required approval. The receipt stays in SpearlanceOS.
+8. **Exceptions.** Bounded retries for safe failures; access, permission, quality or scope problems go to a named human with a specific decision requested.
+
+**Who does what**
+
+| Work | Done by | Why |
+|---|---|---|
+| Health checks, crawls, rank and metric collection, calculations, reconciliation, de-duplication | Scripts and backend functions, on a schedule | Deterministic, cheap, testable |
+| Interpreting exceptions, prioritizing, planning tasks | Agents | Reasoning |
+| Copy, answers, page changes, campaign recommendations | Agents | Creation and implementation |
+| Checking a deliverable against its criteria | A second agent | Independent verification |
+| Approvals, client relationship, unusual creative work, scope and budget | Humans | Judgment and accountability |
+
+An LLM is never started per row or per routine health check. Agents are invoked on exceptions and on work items.
+
+**Shared standards.** One versioned skill set in source control (`docs/fulfillment/skills/` with a manifest), mirrored to the shared Drive folder, read by all three agents through `get_service_workflow`. This replaces per-agent copies. The current governing documents name ClickUp as the record system, so they need revising first (decision D10 below).
+
+### 9.5 Existing automation dependencies
+
+| Automation | Trigger | Owner | Touches | Status |
+|---|---|---|---|---|
+| `task-qa-reap` | Cron, every 5 min | SpearlanceOS database | `task_qa_runs`, `tasks.qa_state` | Active in Dev |
+| `windsor-sync-nightly` | Cron, 09:00 UTC | SpearlanceOS database | Reporting data via Windsor | Active in Dev |
+| `lighthouse-weekly-audit` | Cron, Sunday 03:00 UTC | SpearlanceOS database | `lighthouse_audits`, `cwv_metrics` | Active in Dev |
+| `check-trial-expirations-daily` | Cron, 10:00 UTC | SpearlanceOS database | Billing state. **Dev job calls the production URL** | Active in Dev |
+| `task_qa_dispatch` | Database trigger on `tasks` | SpearlanceOS database | Calls `task-qa-dispatch`, then the external QA agent | Live |
+| `embed_knowledge_tasks` | Database trigger on `tasks` | SpearlanceOS database | Calls `embed-knowledge` (OpenAI) | Live |
+| Task notification triggers | Database triggers on `tasks` | SpearlanceOS database | `notifications` | Live |
+| `duda-form-webhook`, `duda-comments-webhook` | Inbound from Duda / Zapier | Duda | `website_form_submissions`, `leads`, `tasks` | Live. **Must not change** |
+| `stripe-webhook`, `cal-webhook-handler`, `front-webhook-handler`, `late-webhook-handler` | Inbound webhooks | Third parties | Billing, meetings, communications, social | Live. Unrelated |
+| `clarity-sync-daily`, `blog-schedule-check`, `send-weekly-performance-emails`, task summaries, `generate-recurring-tasks` | Written as scheduled jobs | Unknown | Various | **No schedule found in the repo or Dev** |
+| QA agent | Calls `task-qa-agent` | Viktor | Task QA | Live |
+| Daily Duda monitor | Daily | Viktor | Reachability, TLS, domain expiry | Active; details undocumented |
+| Two Bing collection routines | Weekly, monthly | Viktor | Registry lists in ClickUp | Paused |
+| Auto Blogger | Hourly | Claude routine | `blog_topics` in production | On hold |
+| Tables with no writer in the repo (`page_audits`, `serp_snapshots`, `optimization_*`, `dataforseo_configs`, `client_service_locations`) | Unknown | Unknown | Possibly the `optimization-*` and `dataforseo-sync` functions deployed in production but absent from this repo | **Unverified** |
+
+Rule going forward: one owner per recurring job, registered before activation, and no new collector until the existing one for the same data is identified.
+
+## 10. Estimated infrastructure and recurring costs
+
+No billing data was accessible. These are volume estimates with stated assumptions. Dollar figures use published list prices as best known and must be checked against the actual invoices before any decision relies on them.
+
+### Infrastructure
+
+| Item | Phases 1 to 3 | Basis |
+|---|---|---|
+| New hosting or vendors | None | Everything runs in the existing Supabase project and Vercel |
+| Supabase plan | No change expected | New tables are small. Supabase Pro lists at about $25 a month plus compute; the Dev branch is billed as extra compute |
+| Edge Function invocations | About 50,000 to 100,000 a month added | Outbox worker once a minute (about 43,000), reconcile every 15 minutes (about 3,000), webhooks and API calls. Pro includes 2 million a month at list |
+| Database storage | Tens of megabytes | Observation tables grow slowly at 48 clients |
+| ClickUp API | No fee | Bounded by the plan's rate limit, 100 requests a minute on most plans. Expected use is far below that |
+| MCP server | No separate cost | Runs as an Edge Function |
+
+### Recurring execution, at 48 clients
+
+| Routine | Method | Monthly volume | Cost character |
+|---|---|---|---|
+| Daily website health check | Script: a few HTTP requests per site | About 1,500 runs | Negligible. No LLM |
+| Page inventory crawl | Script, weekly | About 200 site crawls | Negligible compute. No LLM |
+| Keyword rankings | DataForSEO, monthly cohort | Depends on tracked keywords per client | **Largest variable cost in SEO.** Needs a per-client keyword cap |
+| AI visibility observations | Provider or model API calls: prompts × platforms × clients, monthly | Example: 50 prompts × 3 platforms × 20 clients = 3,000 calls | **Largest variable cost overall.** Needs a prompt cap per client |
+| Local rank grids | Geo-grid provider | Grid points × keywords × locations | Can be expensive; gated |
+| Google Ads reporting | Windsor (existing) | Existing sync | No new cost expected |
+| ClickUp task creation and reconcile | API | Hundreds to low thousands of calls | None |
+| Agent reasoning | LLM, on exceptions and work items only | Scales with tasks, not with rows or checks | Controlled by per-client and per-module limits |
+| Knowledge embeddings | Existing trigger on `tasks` | Unchanged | Unchanged, because Fulfillment does not write to `tasks` |
+
+### Cost controls built in
+
+- Per-client and per-module budgets and concurrency limits, with a pause when a budget is exhausted or failures repeat.
+- Token and API cost recorded on each execution receipt where the provider reports it. Unknown cost is recorded as unknown, never as zero.
+- Enabling a module never starts collection by itself. Activation is a separate, explicit step.
+- Batch reads and cached unchanged context before any LLM call.
+
+### Needed to turn this into dollar figures
+
+Current monthly invoices for Supabase, OpenAI, OpenRouter, DataForSEO and Windsor; the ClickUp plan; the number of tracked keywords and prompts you intend per client.
 
 ## 11. Risk register
 
@@ -373,14 +560,14 @@ Unknown and needed before Phase 4: current monthly spend for Supabase, OpenAI, O
 | ID | Decision | Recommendation | Blocks |
 |---|---|---|---|
 | D1 | Do web designers see Fulfillment? The handoff names admin and FMM only | No in Phase 1 | Phase 1 |
-| D2 | Module list: confirm the seven keys in section 4, including AI Visibility as its own module and Local SEO and Google Ads as present but unavailable | Yes | Phase 1 |
+| D2 | Module list | **Resolved 2026-12-10:** seven modules, each independently enabled; AI Visibility can be sold standalone; Local SEO and Google Ads accommodated but built later | — |
 | D3 | The security findings S1 to S3. Options: (a) approve a read-only check of production policies now, then a separate fix migration through Dev; (b) fix inside Phase 2; (c) defer | (a). S3 in particular should not wait | Phase 2; advisable before Phase 1 ships |
 | D4 | Service Areas: new `service_areas` table, or adapt the unused `client_service_locations`? | New table; leave the old one untouched | Phase 2 |
 | D5 | Buyer Question stages: the fixed five-stage `Buyer Stage` list, or per-client question-named stages (section 8)? This decides the schema and the map layout | Needs your answer | Phase 2 |
-| D6 | ClickUp destination: production `Clients` space (one `Tasks` list, no boards) or the `Active Clients` structure in the sandbox space (service lists and boards)? And is that sandbox structure meant to become production? | Needs your answer | Open ClickUp board link in Phase 1; all of Phase 3 |
+| D6 | ClickUp destination. Confirmed 2026-12-10: store workspace, folder, list and board identifiers per client. Still open: which structure they point at, the production `Clients` space (one `Tasks` list, no boards) or the `Active Clients` structure in the sandbox space (service lists and boards) | Needs your answer | Open ClickUp board link in Phase 1; all of Phase 3 |
 | D7 | Approve a read-only comparison of production schema metadata (table names, columns, policies, cron; no row data)? | Yes, before any production migration | Production release of any phase |
 | D8 | Should the client-visible `/seo` page and the staff SEO Workbook merge eventually? | Keep separate for now | Phase 4 |
-| D10 | The execution protocol and Website brief say ClickUp is the record system and forbid a separate database. Confirm the game plan supersedes them, and who revises those documents | Confirm, and revise the documents before Phase 2 data work | Phase 2 |
+| D10 | Data ownership | **Resolved in principle 2026-12-10:** SpearlanceOS is the source of truth for client intelligence, fulfillment data, research, reporting and evidence; ClickUp is for tasks. Still open: who revises the execution protocol, Website brief and module skills, which currently say the opposite | Phase 2 |
 | D9 | ClickUp plan and whether a dedicated ClickUp user can be created for the integration | Needed for rate budget and access scope | Phase 3 |
 
 ## 13. Blockers

@@ -19,9 +19,9 @@ Conventions to follow (from the repo): timestamped files in `supabase/migrations
 | # | Migration | Contents | Depends on |
 |---|---|---|---|
 | 1.1 | `fulfillment_feature_flag` | One row in `feature_flags`: key `fulfillment`, `enabled = false`, category `fulfillment`. Rollout visibility only, not access control | — |
-| 1.2 | `fulfillment_modules` | Global lookup of module keys: `website`, `seo`, `aeo`, `authority`, `ai_visibility`, `local_seo`, `google_ads`. Columns: key, label, sort order, `is_available`. Readable by authenticated staff | Decision D2 (module list) |
+| 1.2 | `fulfillment_modules` | Global lookup of module keys: `website`, `seo`, `aeo`, `authority`, `ai_visibility`, `local_seo`, `google_ads`. Columns: key, label, sort order, `is_available`. Readable by authenticated staff. `local_seo` and `google_ads` seeded with `is_available = false` | Confirmed 2026-12-10 |
 | 1.3 | `client_fulfillment_modules` | Per-client entitlement. `client_id`, `module_key`, `state` (`not_configured`, `configured`, `active`, `paused`, `ended`), `effective_from`, `effective_to`, `readiness` jsonb, `approved_cadence`, `approved_account_scopes`, `updated_by`, timestamps. `unique (client_id, module_key)`. Staff read; admin-only write, with USING and WITH CHECK | 1.2 |
-| 1.4 | `client_clickup_mappings` | `client_id` unique, `workspace_id`, `folder_id`, `primary_list_id`, `board_url` (all text), `mapping_state` (`unverified`, `verified`, `invalid`), `verified_at`, `verified_by`. Check constraint that `board_url` starts with `https://app.clickup.com/`. Staff read; admin-only write | Decision D6 |
+| 1.4 | `client_clickup_mappings` | `client_id` unique, `workspace_id`, `space_id`, `folder_id`, `primary_list_id`, `board_view_id`, `board_url` (all text), `mapping_version`, `mapping_state` (`unverified`, `verified`, `invalid`), `verified_at`, `verified_by`. Check constraint that `board_url` starts with `https://app.clickup.com/`. Staff read; admin-only write | Decision D6 |
 | 1.5 | `fulfillment_helpers` | `has_fulfillment_module(_client_id uuid, _module_key text)`: SECURITY DEFINER, `search_path = public`, returns true only for state `active` inside the effective dates. Used by later policies, API checks and workers | 1.3 |
 | 1.6 | `fulfillment_audit_log` | Append-only log of entitlement and mapping changes (who, what, before, after). Admin read. Or reuse `admin_audit_logs` if its shape fits (decide when writing) | 1.3, 1.4 |
 
@@ -40,7 +40,7 @@ Phase 1 seeds (Dev only, not migrations): two or more synthetic clients, one use
 | 2.6 | `buyer_questions` | Identity: question text, normalized text, locale, intent, topic, stage, priority, `record_key`. `unique (client_id, normalized_question, locale, intent_discriminator)` |
 | 2.7 | `buyer_question_evidence`, `buyer_question_evaluations` | Dated observations and evaluations. Current state is a view over the latest evaluation |
 | 2.8 | `buyer_question_relations` | `buyer_question_pages`, `buyer_question_services`, `buyer_question_service_areas` |
-| 2.9 | `ai_visibility` | `ai_prompt_sets`, `ai_query_observations`, `ai_citations`, `ai_brand_mentions`, `ai_visibility_reports`. Each keeps its own grain |
+| 2.9 | `ai_visibility` | `ai_prompt_sets`, `ai_query_observations`, `ai_citations`, `ai_brand_mentions`, `ai_visibility_reports`. Each keeps its own grain. The link to `buyer_questions` is optional so AI Visibility works as a standalone module |
 
 ## Phase 3: work coordination
 
