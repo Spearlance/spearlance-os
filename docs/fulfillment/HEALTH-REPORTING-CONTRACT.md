@@ -350,6 +350,12 @@ Judged only for entry points where a response came back with a `final_url`.
 1. Entry points and `probe` are both raw evidence. Where both speak about the
    same check, the **worse** result is used (fail > warn > pass).
 2. A result stated in `checks` is used only where raw evidence says nothing.
+   - Exception: a stated `pass` for `reachability` is never used on its own.
+     Reachability passes only on a reported request to the site's own address
+     (section 5.3). A stated pass with no such measurement stays `unknown`,
+     adds a finding of kind `not_collected` and is listed in `overrides`, so a
+     day cannot read as fully tested on a claim alone. A stated `warn` or
+     `fail` is still kept.
    If it disagrees with raw evidence it is ignored and listed in `overrides`.
    Stating `unknown` states nothing.
 3. A lookup that failed is not evidence:

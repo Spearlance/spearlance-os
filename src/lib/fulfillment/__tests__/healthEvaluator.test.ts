@@ -556,3 +556,25 @@ describe("evaluateReport: failure scenarios", () => {
     expect(r.checks).toEqual(evaluateHealth({ ...healthy, tls_expires_on: "2026-12-20", domain_expires_on: "2026-12-25" }, DAY).checks);
   });
 });
+
+describe("stated results without a measurement", () => {
+  const allPass = {
+    reachability: "pass", https_redirect: "pass", tls: "pass", domain_expiry: "pass",
+    robots_txt: "pass", sitemap: "pass", homepage_content: "pass", indexability: "pass",
+  } as const;
+
+  it("does not let a stated reachability pass make the day fully tested", () => {
+    const r = evaluateReport({ checks: Object.fromEntries(HEALTH_CHECKS.map((c) => [c, "pass"])) }, DAY, WWW);
+    expect(r.checks.reachability).toBe("unknown");
+    expect(r.coverage.fully_tested).toBe(false);
+    expect(r.summary).toBe("partial_pass");
+    expect(r.overrides).toContainEqual({ check: "reachability", stated: "pass", derived: "unknown" });
+    expect(Object.keys(allPass).length).toBe(HEALTH_CHECKS.length);
+  });
+
+  it("still keeps a stated reachability failure", () => {
+    const r = evaluateReport({ checks: { reachability: "fail" } }, DAY, WWW);
+    expect(r.checks.reachability).toBe("fail");
+    expect(r.summary).toBe("fail");
+  });
+});

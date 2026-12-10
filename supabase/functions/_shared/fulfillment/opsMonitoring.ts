@@ -213,7 +213,7 @@ const tools: OpsTool[] = [
   },
   {
     name: "save_monitored_site",
-    description: "Record which website belongs to a client, or correct that record: canonical address, platform, platform site id and the other hosts that are the same site. An agent can PROPOSE a site and correct its own proposal; only a person can make a site active, paused or retired, or change one that is. One website is one monitored site: its apex/www twin and alternate hosts cannot be recorded as a second site. This starts no monitoring.",
+    description: "Record which website belongs to a client, or correct that record: canonical address, platform, platform site id and the other hosts that are the same site. An agent assigned to the client can PROPOSE a site and correct a site that is still proposed; only a person can make a site active, paused or retired, or change one that is. One website is one monitored site: its apex/www twin and alternate hosts cannot be recorded as a second site. This starts no monitoring.",
     annotations: WRITE_TOOL,
     inputSchema: {
       type: "object",

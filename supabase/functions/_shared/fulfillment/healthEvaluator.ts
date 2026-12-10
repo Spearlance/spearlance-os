@@ -581,6 +581,15 @@ export function evaluateReport(input: ReportInput, checkDate: string, site: Site
   for (const name of HEALTH_CHECKS) {
     const s = stated[name];
     if (!s || s === "unknown") continue;
+    // Reachability can only pass on a measurement of the site's own address.
+    // A stated pass with nothing measured stays unknown, so the day cannot
+    // read as fully tested on a claim alone. Stated problems are still kept.
+    if (name === "reachability" && s === "pass" && checks[name] === "unknown") {
+      findings.push({ check: name, result: "unknown", kind: "not_collected",
+        detail: "A pass was stated but no request to the site's own address was reported. Not tested." });
+      overrides.push({ check: name, stated: s, derived: "unknown" });
+      continue;
+    }
     if (checks[name] === "unknown" && !(name === "domain_expiry" && lookupFailed) && !(name === "tls" && tlsLookupFailed)) checks[name] = s;
     else if (checks[name] !== s) overrides.push({ check: name, stated: s, derived: checks[name] });
   }
