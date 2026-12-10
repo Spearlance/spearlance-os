@@ -595,6 +595,7 @@ Current monthly invoices for Supabase, OpenAI, OpenRouter, DataForSEO and Windso
 | D8 | Should the client-visible `/seo` page and the staff SEO Workbook merge eventually? | Keep separate for now | Phase 4 |
 | D10 | Data ownership | **Resolved in principle 2026-12-10:** SpearlanceOS is the source of truth for client intelligence, fulfillment data, research, reporting and evidence; ClickUp is for tasks. Still open: who revises the execution protocol, Website brief and module skills, which currently say the opposite | Phase 2 |
 | D9 | ClickUp plan and whether a dedicated ClickUp user can be created for the integration | Needed for rate budget and access scope | Phase 3 |
+| D11 | Agent sign-in | **Decided 2026-12-10 (Garrett):** each agent (Viktor, Claude, ChatGPT) gets its own separate, revocable account. No shared key and no service role key for agents. Access follows the account's role and client assignments, the same as a staff user. Not yet built: how each agent holds a long-lived credential, and how one is revoked and rotated | Phase 3 |
 
 ## 13. Blockers
 

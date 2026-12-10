@@ -2,6 +2,10 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: agent sign-in decided (D11)
+
+Garrett agreed: one separate, revocable account per agent; no shared key. Recorded in `AUDIT.md` section 12. Nothing built or changed in any environment.
+
 ## 2026-12-10: Phase 2 built in Dev (canonical data, read-only API and MCP, Buyer Question Map)
 
 Requested by Garrett on 2026-12-10. Dev only; production not contacted.
