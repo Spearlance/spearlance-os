@@ -1962,6 +1962,131 @@ export type Database = {
           },
         ]
       }
+      client_clickup_mappings: {
+        Row: {
+          board_url: string | null
+          board_view_id: string | null
+          client_id: string
+          created_at: string
+          folder_id: string | null
+          id: string
+          mapping_state: string
+          mapping_version: number
+          primary_list_id: string | null
+          space_id: string | null
+          updated_at: string
+          updated_by: string | null
+          verified_at: string | null
+          verified_by: string | null
+          workspace_id: string | null
+        }
+        Insert: {
+          board_url?: string | null
+          board_view_id?: string | null
+          client_id: string
+          created_at?: string
+          folder_id?: string | null
+          id?: string
+          mapping_state?: string
+          mapping_version?: number
+          primary_list_id?: string | null
+          space_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+          workspace_id?: string | null
+        }
+        Update: {
+          board_url?: string | null
+          board_view_id?: string | null
+          client_id?: string
+          created_at?: string
+          folder_id?: string | null
+          id?: string
+          mapping_state?: string
+          mapping_version?: number
+          primary_list_id?: string | null
+          space_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_clickup_mappings_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_fulfillment_modules: {
+        Row: {
+          approved_account_scopes: Json
+          approved_cadence: string | null
+          client_id: string
+          created_at: string
+          effective_from: string | null
+          effective_to: string | null
+          id: string
+          module_key: string
+          notes: string | null
+          readiness: Json
+          state: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          approved_account_scopes?: Json
+          approved_cadence?: string | null
+          client_id: string
+          created_at?: string
+          effective_from?: string | null
+          effective_to?: string | null
+          id?: string
+          module_key: string
+          notes?: string | null
+          readiness?: Json
+          state?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          approved_account_scopes?: Json
+          approved_cadence?: string | null
+          client_id?: string
+          created_at?: string
+          effective_from?: string | null
+          effective_to?: string | null
+          id?: string
+          module_key?: string
+          notes?: string | null
+          readiness?: Json
+          state?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_fulfillment_modules_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_fulfillment_modules_module_key_fkey"
+            columns: ["module_key"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_modules"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       client_locations: {
         Row: {
           address_line1: string | null
@@ -3111,6 +3236,74 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      fulfillment_audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          after: Json | null
+          before: Json | null
+          client_id: string | null
+          created_at: string
+          id: string
+          record_id: string | null
+          table_name: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          after?: Json | null
+          before?: Json | null
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          record_id?: string | null
+          table_name: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          after?: Json | null
+          before?: Json | null
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          record_id?: string | null
+          table_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_audit_log_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fulfillment_modules: {
+        Row: {
+          created_at: string
+          is_available: boolean
+          key: string
+          label: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          is_available?: boolean
+          key: string
+          label: string
+          sort_order: number
+        }
+        Update: {
+          created_at?: string
+          is_available?: boolean
+          key?: string
+          label?: string
+          sort_order?: number
+        }
+        Relationships: []
       }
       ga4_configs: {
         Row: {
@@ -7178,6 +7371,10 @@ export type Database = {
       }
     }
     Functions: {
+      can_access_fulfillment: {
+        Args: { _client_id: string; _user_id: string }
+        Returns: boolean
+      }
       client_locations_set_primary: {
         Args: { p_location: string }
         Returns: undefined
@@ -7185,6 +7382,10 @@ export type Database = {
       get_public_tables: { Args: never; Returns: string[] }
       has_client_access: {
         Args: { _client_id: string; _user_id: string }
+        Returns: boolean
+      }
+      has_fulfillment_module: {
+        Args: { _client_id: string; _module_key: string }
         Returns: boolean
       }
       has_role: {
