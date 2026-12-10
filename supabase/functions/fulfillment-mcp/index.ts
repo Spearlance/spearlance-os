@@ -1,15 +1,16 @@
-// Fulfillment MCP endpoint (Phase 2: read-only tools).
+// Fulfillment MCP endpoint (Phase 2 read tools, Phase 3 work tools).
 //
 // Model Context Protocol over plain HTTP POST (stateless JSON-RPC 2.0):
 //   initialize, ping, tools/list, tools/call
 // The caller is identified by the same bearer token as the HTTP API, and every
 // tool call goes through the same service layer (../_shared/fulfillment/core.ts).
-// There are no write tools, no resources and no prompts.
+// Write tools are typed, scoped to one client and replay-safe. There is no
+// generic update tool, no approve tool, no resources and no prompts.
 
 import { FulfillmentError, TOOLS, environmentRef, resolveCaller, runOperation, type Caller } from "../_shared/fulfillment/core.ts";
 
 const SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
-const SERVER_INFO = { name: "spearlance-fulfillment", version: "0.2.0" };
+const SERVER_INFO = { name: "spearlance-fulfillment", version: "0.3.0" };
 
 interface RpcRequest {
   jsonrpc?: string;
@@ -36,9 +37,12 @@ async function handle(caller: Caller, msg: RpcRequest): Promise<unknown | null> 
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions:
-          `SpearlanceOS Fulfillment, environment ${environmentRef()}. Read-only tools. ` +
+          `SpearlanceOS Fulfillment, environment ${environmentRef()}. ` +
           "Start with list_clients, then get_client_context. A client_id only filters; access comes from your account. " +
-          "Coverage 'unknown' means not evaluated and is not a gap.",
+          "Coverage 'unknown' means not evaluated and is not a gap. " +
+          "Work flow: create_client_task, record_execution, submit_for_qa; a different account records the QA result. " +
+          "Retries are safe when you reuse the same dedupe_key or idempotency_key. " +
+          "Before any publish, spend, DNS change or public reply: request_approval, wait for a person, then check_approval with the exact payload.",
       });
     }
     case "ping":

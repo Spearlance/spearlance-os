@@ -1,4 +1,4 @@
-// Fulfillment HTTP API (Phase 2: read-only).
+// Fulfillment HTTP API (Phase 2 reads, Phase 3 work coordination).
 //
 // POST /functions/v1/fulfillment-api
 //   { "operation": "list_buyer_questions", "input": { "client_id": "..." } }

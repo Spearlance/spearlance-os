@@ -271,7 +271,6 @@ const schemas = {
 };
 
 export type OperationName = keyof typeof schemas;
-export type ToolName = OperationName;
 export const OPERATION_NAMES = Object.keys(schemas) as OperationName[];
 
 function decodeCursor(value: string | undefined): number {
@@ -727,7 +726,14 @@ const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true,
 const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const jsonList = (description: string) => ({ type: "array", items: { type: "object" }, maxItems: 100, description });
 
-const WRITE_TOOLS = [
+export interface Tool {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations: typeof READ;
+}
+
+const WORK_TOOLS: Tool[] = [
   {
     name: "get_client_tasks",
     description: "List the fulfillment tasks recorded for a client, newest first, with whether each has reached ClickUp and its work state. Read-only.",
@@ -861,7 +867,7 @@ const WRITE_TOOLS = [
   },
 ];
 
-export const TOOLS = [
+const READ_TOOLS: Omit<Tool, "annotations">[] = [
   {
     name: "list_clients",
     description: "List the clients you are allowed to work on, with each client's fulfillment modules and their state. Read-only.",
@@ -914,4 +920,6 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
-].map((t) => ({ ...t, annotations: READ })).concat(WRITE_TOOLS);
+];
+
+export const TOOLS: Tool[] = [...READ_TOOLS.map((t) => ({ ...t, annotations: READ })), ...WORK_TOOLS];
