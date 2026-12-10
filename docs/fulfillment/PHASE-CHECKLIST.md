@@ -77,10 +77,23 @@ Started 2026-12-10 on Garrett's instruction. Dev only.
 - [~] Not done: editing from the screens (read-only for now); real provider data
 - [x] **Review gate: Garrett approved moving to Phase 5 (2026-12-10), Dev only.** The items marked [~] above stay open. Evidence: `evidence/2026-12-10-phase4/README.md`
 
-## Phase 5: pilot and migration
+## Phase 5: integration paths, editing, monitoring, pilot preparation
 
+Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-11-phase5/README.md`.
+
+- [x] Persistent, revocable agent keys; rate limiting (120 a minute for agents); MCP connection proven with a real client library
+- [x] Task lifecycle in SpearlanceOS (edit, assign, comment, complete, history) and client-specific ClickUp board links
+- [~] ClickUp round trip: lifecycle proven in the synthetic Clients Sandbox folder through the ClickUp connector. **Not proven:** the worker's own calls (no ClickUp API token in Dev). Worker not scheduled, webhook not registered
+- [x] Manual editing for pages, keywords and target pages, buyer questions and coverage, entities, opportunities, business information, domains, tools and accounts; same validation, isolation and audit as agent actions; agent edits never become verified
+- [x] Local SEO and Google Ads: tables, tools and screens on synthetic data. Live collection, campaign changes and GBP updates stay gated
+- [x] Monitoring: monitored sites, health contract revision 2, 16 check types with frequencies, automation registry with documented / verified active / proposed / paused states (32 routines recorded, none verified active)
+- [x] Reporting step for the existing Daily Client Site Check written and proven against Dev with mocked collector output. **Not installed.** The existing schedule is unchanged and no second monitor exists
+- [x] Architecture, cost estimate and migration plan for deterministic monitoring (`MONITORING-ARCHITECTURE.md`). No schedule changed
+- [x] Dry-run mapping report for the 42 published Duda sites (27 matched, 1 conflict, 1 to review, 13 unmatched; entitlement not confirmed for any)
+- [x] TypeScript errors documented (`TYPESCRIPT-ERRORS.md`); health log has no horizontal page scroll at 1280
+- [~] Open decisions: who may edit name, address and phone; whether an edit should reset "verified"; the mapping questions; Viktor's answers on the collector output and key storage
 - [ ] Pilot client confirmed separately (O'Hanlon Construction proposed)
-- [ ] Dry-run import and reconciliation report
+- [ ] Dry-run import and reconciliation report for the pilot client
 - [ ] Parallel read-only comparison, then bounded approved write pilot
 - [ ] Per-client task cutover with fallback flag and rollback runbook
 - [ ] Explicit approval for wider rollout

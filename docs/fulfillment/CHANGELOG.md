@@ -2,6 +2,26 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-11: Phase 5 built in Dev (agent access, editing, Local SEO and Ads, monitoring and registry)
+
+Requested by Garrett on 2026-12-10 (Phase 5 decisions and the monitoring inventory message). Dev only. Production: one read-only query of the client list for the Duda mapping dry run; no writes. No routine started, scheduled or changed.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261211090000`, `20261211100000_fulfillment_access_and_lifecycle`, `20261211110000_fulfillment_manual_edits`, `20261211120000_fulfillment_local_seo_google_ads` and `20261211130000_fulfillment_monitoring_registry`.
+- Changed existing objects: `fulfillment_audit()` replaced (records whether a person or an agent acted; hides sensitive columns); `fulfillment_audit_log` gained `actor_kind`; audit triggers added to 30 tables, including the older `website_pages`, `marketing_tools` and `client_locations` (these three use a non-blocking variant that skips bookkeeping-only updates); edit-guard triggers on 17 tables; `verified_by` added to 17 tables; verification columns added to `marketing_tools`; `buyer_question_evaluations` columns and constraints; view `buyer_question_current`; `keyword_target_pages` gained `id`; `website_health_checks` gained coverage, collection and recovery columns; `automation_routines` gained 20 registry columns; `fulfillment_record_health_check` and `fulfillment_report_routine_run` replaced with wider signatures (old inputs still accepted). The `duda-daily-monitor` entry now documents its real schedule (7:30 AM Eastern daily); `website-health-daily` is marked superseded and stays proposed. No existing column, policy or row was removed.
+- Deployed `fulfillment-api` and `fulfillment-mcp` (now with editing, Local SEO, Google Ads and monitoring operations; both check their own keys and tokens). `fulfillment-worker` stays on version 2. No secret added. No schedule added.
+- Seeded synthetic Local SEO and Google Ads data for Demo Construction Co and switched those two modules on for it; all seven modules are now available in the Dev catalogue. Loaded the routine inventory (32 routines; none verified active).
+- Demo Construction Co's ClickUp mapping now points at the real synthetic folder in Clients Sandbox. One ClickUp member row added for task assignment. A temporary synthetic admin exists until Phase 5 testing ends.
+
+**ClickUp:** one synthetic test task (closed) in the synthetic folder in Clients Sandbox. No real client folder touched. No webhook registered.
+
+**Repository:** five migrations with rollbacks and tests; three operation modules; health rules for entry points, coverage and collection; the reporting step under `tools/site-check-reporter/` (not installed); edit forms, Local SEO, Google Ads, monitoring and registry screens; documents `AGENT-CONNECTION.md`, `MONITORING-ARCHITECTURE.md`, `HEALTH-REPORTING-CONTRACT.md` (revision 2), `TYPESCRIPT-ERRORS.md`. Existing files touched: `core.ts`, `healthEvaluator.ts`, `outboxWorker.ts`, `fulfillment-api/index.ts` (CORS), `App.tsx` (one route), `FulfillmentModule.tsx`, `FulfillmentOverview.tsx`, the Work panel and the Website, SEO, Buyer Question and Authority screens (edit controls added), four earlier database tests (fixtures only).
+
+**Production and Vercel:** not changed.
+
+Results and limits: `evidence/2026-12-11-phase5/README.md`.
+
 ## 2026-12-10: Phase 4 built in Dev (SEO Workbook, Authority Map, Website Management)
 
 Requested by Garrett on 2026-12-10 ("Let's do Phase 4"), which also approved the Phase 3 gate. Dev only; production not contacted; nothing written to ClickUp; no routine started or scheduled.
