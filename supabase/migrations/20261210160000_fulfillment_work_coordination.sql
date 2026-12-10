@@ -357,7 +357,7 @@ CREATE TABLE IF NOT EXISTS public.clickup_webhook_events (
 --    service layer can return a structured error.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.ff_fail(_code text, _message text)
-RETURNS void LANGUAGE plpgsql IMMUTABLE AS $$
+RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   RAISE EXCEPTION 'FF|%|%', _code, _message USING ERRCODE = 'P0001';
 END $$;
@@ -756,13 +756,13 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = 'public'
 AS $$
-DECLARE v_new boolean;
+DECLARE v_new integer;
 BEGIN
   INSERT INTO public.clickup_webhook_events (event_key, webhook_id, event, task_id)
   VALUES (_event_key, _webhook_id, _event, _task_id)
   ON CONFLICT (event_key) DO NOTHING;
   GET DIAGNOSTICS v_new = ROW_COUNT;
-  RETURN v_new;
+  RETURN v_new > 0;
 END $$;
 
 -- Stores the task's current ClickUp status (read from ClickUp, not from the event).
