@@ -223,6 +223,12 @@ RESET ROLE;
 SELECT set_config('request.jwt.claims', NULL, true);
 INSERT INTO wc_ids SELECT 'o1', id FROM public.fulfillment_outbox WHERE task_ref_id = pg_temp.id('t1') AND kind = 'create_task';
 INSERT INTO wc_ids SELECT 'o2', id FROM public.fulfillment_outbox WHERE task_ref_id = pg_temp.id('t2') AND kind = 'create_task';
+-- Fixture: outbox rows that were already waiting in this database before the
+-- test are parked for the length of this transaction (it rolls back), so the
+-- worker checks below count only the rows this test created.
+UPDATE public.fulfillment_outbox SET next_attempt_at = now() + interval '1 day'
+ WHERE task_ref_id NOT IN (SELECT id FROM public.fulfillment_task_refs
+                            WHERE client_id IN ('0f300000-0000-4000-8000-00000000000a', '0f300000-0000-4000-8000-00000000000b'));
 SELECT pg_temp.ok((SELECT count(*) FROM public.fulfillment_outbox_claim(50)) = 4, 'the worker claims every due row');
 SELECT pg_temp.ok((SELECT count(*) FROM public.fulfillment_outbox_claim(50)) = 0, 'a claimed row is not handed out twice');
 SELECT pg_temp.ok(public.fulfillment_outbox_settle(pg_temp.id('o1'), 'blocked', NULL, NULL, 'ClickUp not configured') = 'pending', 'blocked: the row stays pending');
