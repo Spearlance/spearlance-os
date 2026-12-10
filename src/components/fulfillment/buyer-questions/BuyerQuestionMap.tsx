@@ -12,7 +12,10 @@ import {
   filterQuestions,
   type BuyerQuestionFilters as Filters,
 } from "@/lib/fulfillment/buyerQuestionMap";
+import { EditScopeProvider } from "../shared/edit/EditScope";
+import { AddButton } from "../shared/edit/RecordTools";
 import { CoverageBadge } from "./badges";
+import { BuyerQuestionForm } from "./BuyerQuestionForms";
 import { BuyerQuestionDetail } from "./BuyerQuestionDetail";
 import { BuyerQuestionFilters } from "./BuyerQuestionFilters";
 import { BuyerQuestionMapView } from "./BuyerQuestionMapView";
@@ -21,11 +24,21 @@ import { BuyerQuestionTable } from "./BuyerQuestionTable";
 type View = "map" | "table";
 
 /**
- * Read-only Buyer Question Map for one client. One query, one model; the map,
- * the table and the detail panel all read it. Filters and the selected
- * question live here so switching view keeps both.
+ * Buyer Question Map for one client. One query, one model; the map, the table
+ * and the detail panel all read it. Filters and the selected question live
+ * here so switching view keeps both. People on the team can add and correct
+ * questions and record answer coverage.
  */
 export function BuyerQuestionMap({ clientId }: { clientId: string | undefined }) {
+  return (
+    <EditScopeProvider clientId={clientId}>
+      <BuyerQuestionMapContent clientId={clientId} />
+    </EditScopeProvider>
+  );
+}
+
+function BuyerQuestionMapContent({ clientId }: { clientId: string | undefined }) {
+  const [adding, setAdding] = useState(false);
   const { model, isLoading, isError, refetch, isFetching } = useBuyerQuestionMap(clientId);
   const [view, setView] = useState<View>("map");
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -66,11 +79,15 @@ export function BuyerQuestionMap({ clientId }: { clientId: string | undefined })
 
   if (model.total === 0) {
     return (
-      <Card>
-        <CardContent className="pt-6 text-sm text-muted-foreground">
-          No buyer questions recorded for this client yet.
-        </CardContent>
-      </Card>
+      <div className="space-y-3">
+        <Card>
+          <CardContent className="pt-6 text-sm text-muted-foreground">
+            No buyer questions recorded for this client yet.
+          </CardContent>
+        </Card>
+        <AddButton label="Add question" onClick={() => setAdding(true)} />
+        {adding && <BuyerQuestionForm model={model} onOpenChange={setAdding} />}
+      </div>
     );
   }
 
@@ -104,7 +121,9 @@ export function BuyerQuestionMap({ clientId }: { clientId: string | undefined })
             <TabsTrigger value="map">Map</TabsTrigger>
             <TabsTrigger value="table">Table</TabsTrigger>
           </TabsList>
+          <AddButton label="Add question" onClick={() => setAdding(true)} />
         </div>
+        {adding && <BuyerQuestionForm model={model} onOpenChange={setAdding} />}
 
         <BuyerQuestionFilters model={model} filters={filters} onChange={setFilters} />
 

@@ -242,7 +242,8 @@ export interface PerformanceRow {
   daysReported: number;
   impressions: number;
   clicks: number;
-  cost: number;
+  /** null when the rows are in more than one currency, because those amounts cannot be added. */
+  cost: number | null;
   /** null when no row in the range reported conversions. */
   conversions: number | null;
   /** The single currency of the rows, or null when they are mixed or unknown. */
@@ -292,7 +293,7 @@ function toRow(campaignId: string, campaignName: string, sums: Sums): Performanc
     daysReported: sums.days.size,
     impressions: sums.impressions,
     clicks: sums.clicks,
-    cost: sums.cost,
+    cost,
     conversions: sums.conversions,
     currency: sums.currencies.size === 1 ? [...sums.currencies][0] : null,
     ctr: safeRatio(sums.clicks, sums.impressions),
@@ -328,7 +329,7 @@ export function aggregatePerformance(
 
   const rows = [...perCampaign.entries()]
     .map(([id, sums]) => toRow(id, names.get(id) ?? "Campaign not in the list", sums))
-    .sort((a, b) => b.cost - a.cost || a.campaignName.localeCompare(b.campaignName));
+    .sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0) || a.campaignName.localeCompare(b.campaignName));
 
   return { rows, totals: toRow("total", "Total", total), mixedCurrency: total.currencies.size > 1, latestDate };
 }
@@ -383,7 +384,14 @@ function parseValue(text: string): ChangeValue {
   return text;
 }
 
-export type ParsedSide = { ok: true; value: ChangeSide } | { ok: false; message: string };
+/** `message` is empty when the text could be read; `value` is empty when it could not. */
+export interface ParsedSide {
+  ok: boolean;
+  value: ChangeSide;
+  message: string;
+}
+
+const unreadable = (message: string): ParsedSide => ({ ok: false, value: {}, message });
 
 /**
  * Reads a box of "setting: value" lines into one side of a proposal, for
@@ -395,19 +403,19 @@ export function parseChangeSide(text: string): ParsedSide {
   const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
   for (const line of lines) {
     const at = line.search(/[:=]/);
-    if (at < 1) return { ok: false, message: `Write each line as "setting: value". This line has no setting name: "${line}".` };
+    if (at < 1) return unreadable(`Write each line as "setting: value". This line has no setting name: "${line}".`);
     const name = line.slice(0, at).trim().toLowerCase().replace(/[\s-]+/g, "_");
     const value = line.slice(at + 1).trim();
     if (!FIELD_NAME.test(name)) {
-      return { ok: false, message: `"${line.slice(0, at).trim()}" is not a usable setting name. Use letters, digits and underscores, starting with a letter.` };
+      return unreadable(`"${line.slice(0, at).trim()}" is not a usable setting name. Use letters, digits and underscores, starting with a letter.`);
     }
-    if (name in side) return { ok: false, message: `"${name}" appears twice.` };
-    if (value.length > 1000) return { ok: false, message: `The value of "${name}" is longer than 1,000 characters.` };
+    if (name in side) return unreadable(`"${name}" appears twice.`);
+    if (value.length > 1000) return unreadable(`The value of "${name}" is longer than 1,000 characters.`);
     side[name] = parseValue(value);
   }
-  if (Object.keys(side).length > MAX_CHANGE_FIELDS) return { ok: false, message: `List at most ${MAX_CHANGE_FIELDS} settings.` };
-  if (JSON.stringify(side).length > MAX_CHANGE_JSON) return { ok: false, message: "This is too long. Keep it to the settings that change." };
-  return { ok: true, value: side };
+  if (Object.keys(side).length > MAX_CHANGE_FIELDS) return unreadable(`List at most ${MAX_CHANGE_FIELDS} settings.`);
+  if (JSON.stringify(side).length > MAX_CHANGE_JSON) return unreadable("This is too long. Keep it to the settings that change.");
+  return { ok: true, value: side, message: "" };
 }
 
 const sideMessage = (text: string): string | null => {

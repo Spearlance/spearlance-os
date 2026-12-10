@@ -92,10 +92,15 @@ describe("FulfillmentGuard", () => {
     expect(shown()).toBe(true);
   });
 
-  it("blocks a module page for a client without that module", () => {
-    setup({ moduleKey: "google_ads", entitledKeys: ["seo", "website"] });
+  it.each(["local_seo", "google_ads"] as const)("blocks the %s page for a client without that module", (moduleKey) => {
+    setup({ moduleKey, entitledKeys: ["seo", "website"] });
     expect(shown()).toBe(false);
     expect(screen.getByText("Module not active")).toBeInTheDocument();
+  });
+
+  it.each(["local_seo", "google_ads"] as const)("shows the %s page only when that module is entitled", (moduleKey) => {
+    setup({ moduleKey, entitledKeys: [moduleKey] });
+    expect(shown()).toBe(true);
   });
 
   it("blocks a module page when entitlements fail to load (fails closed)", () => {

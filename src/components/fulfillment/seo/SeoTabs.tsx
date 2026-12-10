@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { LinkedTasksState } from "@/hooks/useLinkedTasks";
 import {
   NOT_RECORDED,
@@ -45,10 +45,12 @@ import {
 } from "@/lib/fulfillment/seo";
 import { LinkStateBadge, VerificationBadge } from "../shared/badges";
 import { DetailPanel, ExternalAddress, Field, Fields, None, Provenance, Section } from "../shared/DetailPanel";
+import { AddButton, EditActions, EditButton, RecordTools } from "../shared/edit/RecordTools";
 import { LinkedTasks } from "../shared/LinkedTasks";
 import { RecordTable, type Column } from "../shared/RecordTable";
 import { optionsFrom } from "@/lib/fulfillment/records";
 import { IssueStateBadge, KeywordStatusBadge, PositionChange, SeverityBadge } from "./badges";
+import { KeywordForm, KeywordTargetPagesForm } from "./KeywordForms";
 
 const entries = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }));
 const VERIFICATION_OPTIONS = optionsFrom(VERIFICATION_STATUSES, (v) => VERIFICATION_LABELS[v as keyof typeof VERIFICATION_LABELS]);
@@ -109,6 +111,8 @@ const KEYWORD_COLUMNS: Column<KeywordView>[] = [
 
 function KeywordDetail({ keyword, linked, onClose }: { keyword: KeywordView; linked: LinkedTasksState; onClose: () => void }) {
   const k = keyword.row;
+  const [form, setForm] = useState<"keyword" | "targets" | null>(null);
+  const close = (open: boolean) => !open && setForm(null);
   return (
     <DetailPanel
       eyebrow="Selected keyword"
@@ -121,6 +125,12 @@ function KeywordDetail({ keyword, linked, onClose }: { keyword: KeywordView; lin
         </>
       }
     >
+      <EditActions>
+        <EditButton label="Edit keyword" onClick={() => setForm("keyword")} />
+        <EditButton label="Set target pages" onClick={() => setForm("targets")} />
+      </EditActions>
+      {form === "keyword" && <KeywordForm keyword={k} onOpenChange={close} />}
+      {form === "targets" && <KeywordTargetPagesForm keyword={keyword} onOpenChange={close} />}
       <Section title="Keyword">
         <Fields>
           <Field label="Search engine">{engineLabel(k.search_engine)}</Field>
@@ -183,14 +193,19 @@ function KeywordDetail({ keyword, linked, onClose }: { keyword: KeywordView; lin
 
       <LinkedTasks linked={linked} sourceType="keyword" sourceId={keyword.id} />
       <Provenance record={k} />
+      <RecordTools recordType="keyword" recordId={k.id} status={k.verification_status} lastVerifiedAt={k.last_verified_at} />
     </DetailPanel>
   );
 }
 
 export function KeywordsTab({ model, linked }: { model: SeoWorkbookModel; linked: LinkedTasksState }) {
+  const [adding, setAdding] = useState(false);
   return (
+    <>
+    {adding && <KeywordForm onOpenChange={setAdding} />}
     <RecordTable
       name="Keywords"
+      toolbar={<AddButton label="Add keyword" onClick={() => setAdding(true)} />}
       rows={model.keywords}
       getId={(k) => k.id}
       columns={KEYWORD_COLUMNS}
@@ -213,6 +228,7 @@ export function KeywordsTab({ model, linked }: { model: SeoWorkbookModel; linked
       detailLabel="Keyword details"
       detail={(keyword, onClose) => <KeywordDetail keyword={keyword} linked={linked} onClose={onClose} />}
     />
+    </>
   );
 }
 

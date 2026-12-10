@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +12,9 @@ import {
   type BuyerQuestionMapModel,
   type QuestionNode,
 } from "@/lib/fulfillment/buyerQuestionMap";
+import { EditActions, EditButton, RecordTools } from "../shared/edit/RecordTools";
 import { CoverageBadge, RelationStateBadge, evidenceLabel } from "./badges";
+import { AnswerCoverageForm, BuyerQuestionForm } from "./BuyerQuestionForms";
 
 interface Props {
   model: BuyerQuestionMapModel;
@@ -47,8 +49,15 @@ const pageStatus = (httpStatus: number | null, indexStatus: string | null, conte
     `Content: ${contentStatus ? humanize(contentStatus) : NOT_RECORDED.toLowerCase()}`,
   ].join(" · ");
 
-/** Read-only detail for one question. Used beside the map and the table alike. */
+/**
+ * Detail for one question, used beside the map and the table alike. People on
+ * the team can correct the question, record how well the site answers it, and
+ * set its verification status from here.
+ */
 export function BuyerQuestionDetail({ model, question, hiddenByFilters, onClose }: Props) {
+  const [form, setForm] = useState<"question" | "coverage" | null>(null);
+  const closeForm = (open: boolean) => !open && setForm(null);
+
   if (!question) {
     return (
       <Card>
@@ -82,6 +91,12 @@ export function BuyerQuestionDetail({ model, question, hiddenByFilters, onClose 
         {hiddenByFilters && (
           <p className="text-xs text-muted-foreground">This question is hidden by the current filters.</p>
         )}
+        <EditActions>
+          <EditButton label="Edit question" onClick={() => setForm("question")} />
+          <EditButton label="Record answer coverage" onClick={() => setForm("coverage")} />
+        </EditActions>
+        {form === "question" && <BuyerQuestionForm key={q.id} model={model} question={q} onOpenChange={closeForm} />}
+        {form === "coverage" && <AnswerCoverageForm key={q.id} question={q} onOpenChange={closeForm} />}
       </CardHeader>
       <CardContent className="grid items-start gap-6 xl:grid-cols-2 2xl:grid-cols-1">
         <Section title="Question">
@@ -192,6 +207,14 @@ export function BuyerQuestionDetail({ model, question, hiddenByFilters, onClose 
             )}
           </Section>
         </div>
+
+        <RecordTools
+          key={q.id}
+          recordType="buyer_question"
+          recordId={q.id}
+          status={q.verificationStatus}
+          lastVerifiedAt={q.lastVerifiedAt}
+        />
       </CardContent>
     </Card>
   );

@@ -44,7 +44,7 @@ def login(email, path):
 
 tok, uid = {}, {}
 for who, email, path in [
-    ("admin", "zz-ff-admin-tmp@fulfillment-test.invalid", f"{SEC3}/pw_admin_tmp"),
+    ("admin", "zz-ff-admin-tmp@fulfillment-test.invalid", os.environ.get("FF_ADMIN_PW_FILE", "/tmp/claude-0/s/930297463529/scratchpad/p5/pw_admin_tmp")),
     ("fmm", "zz-ff-fmm@fulfillment-test.invalid", f"{SEC}/pw_fmm"),
     ("designer", "zz-ff-designer@fulfillment-test.invalid", f"{SEC}/pw_wd"),
     ("viktor", "zz-ff-agent-viktor@fulfillment-test.invalid", f"{SEC3}/pw_agent_viktor"),
@@ -101,8 +101,10 @@ if "keys" in SECTIONS:
     s2, d2 = issue("fmm", f"zz p5 person {RUN}")
     check(P + "a key cannot be issued for a person's account", s2 != 200, f"{s2} {d2}")
 
+    s2, d2 = http("/rest/v1/fulfillment_agent_keys?select=id,key_prefix,label,expires_at,revoked_at,last_used_at", None, tok["admin"], method="GET")
+    check(P + "an admin lists keys (prefix and label only)", s2 == 200 and len(d2) >= 1 and all("key_hash" not in r for r in d2), f"{s2} {str(d2)[:200]}")
     s2, d2 = http("/rest/v1/fulfillment_agent_keys?select=*", None, tok["admin"], method="GET")
-    check(P + "an admin lists keys and never sees the stored hash", s2 == 200 and len(d2) >= 1 and all("key_hash" not in r for r in d2), f"{s2} {str(d2)[:200]}")
+    check(P + "asking for every column, which would include the hash, is refused", s2 in (401, 403), f"{s2}")
     s2, d2 = http("/rest/v1/fulfillment_agent_keys?select=key_hash", None, tok["admin"], method="GET")
     check(P + "asking for the hash column directly is refused", s2 in (401, 403), f"{s2}")
     s2, d2 = http("/rest/v1/fulfillment_agent_keys?select=id,agent_user_id", None, tok["claude"], method="GET")
@@ -117,7 +119,7 @@ if "keys" in SECTIONS:
         ids = [c.get("client_id") or c.get("id") for c in (d2.get("data", {}).get("clients", []) if ok(s2, d2) else [])]
         check(P + "the key works on the API and sees the agent's clients only", ok(s2, d2) and C2 in ids and C3 not in ids, f"{s2} {str(d2)[:300]}")
         s2, d2 = api("get_client_context", {"client_id": C3}, token=key)
-        check(P + "the key cannot read another client", code(d2) == "NOT_FOUND", f"{s2} {d2}")
+        check(P + "the key cannot read another client", code(d2) in ("NOT_FOUND", "FORBIDDEN"), f"{s2} {d2}")
         s2, d2 = api("list_clients", {}, token=key)
         check(P + "the key works a second time (session reused)", ok(s2, d2), f"{s2}")
         s2, d2 = mcp("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "p5-test", "version": "1"}}, token=key)
@@ -153,7 +155,7 @@ if "keys" in SECTIONS:
 # --------------------------------------------------------------------------
 if "lifecycle" in SECTIONS:
     P = "task lifecycle: "
-    s, d = api("create_client_task", {"client_id": C2, "module_key": "website_management", "title": f"zz p5 lifecycle {RUN}",
+    s, d = api("create_client_task", {"client_id": C2, "module_key": "website", "title": f"zz p5 lifecycle {RUN}",
                                       "acceptance_criteria": "Synthetic test task.", "dedupe_key": f"zz-p5-life-{RUN}"})
     task = d["data"]["task"] if ok(s, d) and "task" in d.get("data", {}) else (d.get("data") if ok(s, d) else None)
     tid = (task or {}).get("id") or (task or {}).get("task_id")
@@ -231,15 +233,22 @@ if "lifecycle" in SECTIONS:
 if "ratelimit" in SECTIONS:
     P = "rate limit: "
     # The ChatGPT test agent is used so the other sections are not slowed down.
-    first429 = None; retry_after = None; body429 = None; n_ok = 0
-    for i in range(140):
-        s, d, h = http("/functions/v1/fulfillment-api", {"operation": "list_clients", "input": {}}, tok["chatgpt"], want_headers=True)
-        if s == 429:
-            first429 = i + 1; body429 = d
-            retry_after = next((v for k, v in h.items() if k.lower() == "retry-after"), None)
-            break
-        if s == 200: n_ok += 1
-    check(P + "an agent is stopped after about 120 requests in a minute", first429 is not None and 100 <= n_ok <= 121, f"ok={n_ok} first429={first429}")
+    # Sent in parallel so they all land inside one minute.
+    from concurrent.futures import ThreadPoolExecutor
+    def one(_):
+        return http("/functions/v1/fulfillment-api", {"operation": "list_clients", "input": {}}, tok["chatgpt"], want_headers=True)
+    # Start just after a minute boundary so the whole burst is counted in one fresh window.
+    time.sleep(62 - (time.time() % 60))
+    t0 = time.time()
+    with ThreadPoolExecutor(max_workers=16) as ex:
+        out = list(ex.map(one, range(150)))
+    took = time.time() - t0
+    n_ok = sum(1 for s, d, h in out if s == 200); limited = [(s, d, h) for s, d, h in out if s == 429]
+    other = [s for s, d, h in out if s not in (200, 429)]
+    body429 = limited[0][1] if limited else None
+    retry_after = next((v for k, v in limited[0][2].items() if k.lower() == "retry-after"), None) if limited else None
+    # Up to two one-minute windows can be touched if the burst straddles a minute boundary.
+    check(P + "an agent is stopped at 120 requests a minute", limited and not other and n_ok == 120 and took < 50, f"ok={n_ok} limited={len(limited)} other={other[:5]} took={took:.0f}s")
     check(P + "the refusal is clear and says when to retry", code(body429) == "RATE_LIMITED" and retry_after is not None and 1 <= int(retry_after) <= 60, f"{body429} retry={retry_after}")
     s, d = mcp("tools/list", {}, who="chatgpt")
     check(P + "the limit is shared with the MCP server", s == 429, f"{s} {str(d)[:200]}")

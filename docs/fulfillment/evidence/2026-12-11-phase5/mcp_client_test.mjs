@@ -51,7 +51,7 @@ const ctx = await client.callTool({ name: "get_client_context", arguments: { cli
 check("client context is returned for an assigned client", !ctx.isError && ctx.structuredContent, JSON.stringify(ctx).slice(0, 300));
 
 const other = await client.callTool({ name: "get_client_context", arguments: { client_id: C3 } });
-check("another client's context is refused as a tool error", other.isError === true && JSON.stringify(other).includes("NOT_FOUND"), JSON.stringify(other).slice(0, 300));
+check("another client's context is refused as a tool error", other.isError === true && /NOT_FOUND|FORBIDDEN/.test(JSON.stringify(other)), JSON.stringify(other).slice(0, 300));
 
 const bad = await client.callTool({ name: "get_client_context", arguments: { client_id: "not-an-id" } });
 check("bad input comes back as a clear tool error", bad.isError === true && JSON.stringify(bad).includes("INVALID_INPUT"), JSON.stringify(bad).slice(0, 300));

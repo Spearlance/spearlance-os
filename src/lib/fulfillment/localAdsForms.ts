@@ -70,3 +70,16 @@ export function toNumber(value: unknown): number | null {
   }
   return null;
 }
+
+export interface PageLike {
+  id: string;
+  page_title: string | null;
+  url: string | null;
+  page_path: string;
+}
+
+export const pageLabel = (page: PageLike) => page.page_title?.trim() || page.page_path || page.url || "Untitled page";
+
+/** Pages as choices in a form: the title with the path, so two pages with one title can be told apart. */
+export const pageOptions = (pages: PageLike[]) =>
+  pages.map((p) => ({ value: p.id, label: p.page_title?.trim() ? `${p.page_title.trim()} (${p.page_path})` : p.page_path }));

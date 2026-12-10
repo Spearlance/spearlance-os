@@ -7,7 +7,7 @@ import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessa
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { PageRef } from "@/hooks/useLocalSeo";
-import { NO_CHOICE } from "@/lib/fulfillment/localAdsForms";
+import { NO_CHOICE, pageLabel } from "@/lib/fulfillment/localAdsForms";
 import { fulfillmentErrorMessage } from "@/lib/fulfillment/work";
 import { cn } from "@/lib/utils";
 import { ExternalAddress } from "../shared/DetailPanel";
@@ -272,11 +272,6 @@ export function FormActions({
     </div>
   );
 }
-
-export const pageLabel = (page: PageRef) => page.page_title?.trim() || page.page_path || page.url || "Untitled page";
-
-export const pageOptions = (pages: PageRef[]) =>
-  pages.map((p) => ({ value: p.id, label: p.page_title?.trim() ? `${p.page_title.trim()} (${p.page_path})` : p.page_path }));
 
 /**
  * Linked pages by name. When the page list could not be read, or a page is

@@ -6,6 +6,7 @@ import {
   WEBSITE_PAGE_COLUMNS,
   healthLogSince,
   type ContactRow,
+  type DomainAccountRow,
   type DomainRow,
   type HealthCheckRow,
   type NamedRef,
@@ -95,7 +96,7 @@ async function fetchPageIssues(clientId: string): Promise<PageIssue[]> {
 export async function fetchWebsiteManagement(clientId: string, today: string = todayISO()): Promise<WebsiteManagementRaw> {
   // The id is written into a filter expression below, so it must be a plain id and nothing else.
   if (!UUID.test(clientId)) throw new Error("The client id is not valid.");
-  const [pages, pageServiceRows, pageAreaRows, healthChecks, domains, tools, routines, contacts, pageKeywords, pageIssues] =
+  const [pages, pageServiceRows, pageAreaRows, healthChecks, domains, tools, routines, contacts, pageKeywords, pageIssues, domainAccounts] =
     await Promise.all([
       fetchAllRows<WebsitePageRow>((from, to) =>
         supabase
@@ -157,7 +158,9 @@ export async function fetchWebsiteManagement(clientId: string, today: string = t
         fetchAllRows<ContactRow>((from, to) =>
           supabase
             .from("client_contacts")
-            .select("id, full_name, client_contact_role, client_contact_email, phone, approval_authority, is_primary, status")
+            .select(
+              "id, full_name, client_contact_role, client_contact_email, phone, approval_authority, is_primary, status, notes, updated_at, last_verified_at",
+            )
             .eq("client_id", clientId)
             .order("is_primary", { ascending: false })
             .order("full_name")
@@ -166,6 +169,17 @@ export async function fetchWebsiteManagement(clientId: string, today: string = t
       ),
       optional(() => fetchPageKeywords(clientId)),
       optional(() => fetchPageIssues(clientId)),
+      optional(() =>
+        fetchAllRows<DomainAccountRow>((from, to) =>
+          supabase
+            .from("client_domain_accounts")
+            .select("domain_id, tool_id, account_role")
+            .eq("client_id", clientId)
+            .order("domain_id")
+            .order("tool_id")
+            .range(from, to),
+        ),
+      ),
     ]);
 
   if (tools.error) throw tools.error;
@@ -203,6 +217,7 @@ export async function fetchWebsiteManagement(clientId: string, today: string = t
     contacts,
     pageKeywords,
     pageIssues,
+    domainAccounts,
   };
 }
 

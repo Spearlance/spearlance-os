@@ -137,6 +137,8 @@ export interface QuestionNode {
   dataSource: string | null;
   verificationStatus: string | null;
   lastVerifiedAt: string | null;
+  /** When the question itself last changed. A form sends it back so a newer change is never overwritten. */
+  updatedAt: string | null;
   pageLinks: PageLink[];
   serviceLinks: ServiceLink[];
   marketLinks: MarketLink[];
@@ -285,6 +287,7 @@ export function buildBuyerQuestionMap(raw: BuyerQuestionMapRaw): BuyerQuestionMa
       dataSource: row.data_source ?? null,
       verificationStatus: row.verification_status ?? null,
       lastVerifiedAt: row.last_verified_at ?? null,
+      updatedAt: row.updated_at ?? null,
       pageLinks: [],
       serviceLinks: [],
       marketLinks: [],

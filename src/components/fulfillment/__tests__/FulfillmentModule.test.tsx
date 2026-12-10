@@ -37,6 +37,12 @@ vi.mock("@/components/fulfillment/authority/BusinessAuthorityMap", () => ({
 vi.mock("@/components/fulfillment/website/WebsiteManagement", () => ({
   WebsiteManagement: () => <div data-testid="screen">website</div>,
 }));
+vi.mock("@/components/fulfillment/local-seo/LocalSeo", () => ({
+  LocalSeo: () => <div data-testid="screen">local-seo</div>,
+}));
+vi.mock("@/components/fulfillment/google-ads/GoogleAds", () => ({
+  GoogleAds: () => <div data-testid="screen">google-ads</div>,
+}));
 vi.mock("@/pages/NotFound", () => ({ default: () => <div>not found</div> }));
 
 import FulfillmentModule from "@/pages/fulfillment/FulfillmentModule";
@@ -51,7 +57,7 @@ function open(slug: string) {
   );
 }
 
-const GATED = /Access to the outside accounts it needs and the scope of the client's contract have not been confirmed yet/;
+const GATED = /have not been confirmed yet/;
 const PLACEHOLDER = /Its working screens have not been built yet/;
 
 describe("FulfillmentModule", () => {
@@ -68,6 +74,8 @@ describe("FulfillmentModule", () => {
     ["seo", "seo", "seo"],
     ["authority", "authority", "authority"],
     ["website", "website", "website"],
+    ["local-seo", "local-seo", "local_seo"],
+    ["google-ads", "google-ads", "google_ads"],
   ])("shows the working screen for %s with the Work panel below it", (slug, screenName, moduleKey) => {
     open(slug);
     expect(screen.getByTestId("screen")).toHaveTextContent(screenName);
@@ -76,17 +84,6 @@ describe("FulfillmentModule", () => {
     expect(screen.queryByText(GATED)).not.toBeInTheDocument();
     const order = screen.getByTestId("screen").compareDocumentPosition(screen.getByTestId("work-panel"));
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it.each([
-    ["local-seo", "local_seo"],
-    ["google-ads", "google_ads"],
-  ])("says plainly why %s has no screens yet, and keeps the Work panel", (slug, moduleKey) => {
-    open(slug);
-    expect(screen.getByText(GATED)).toBeInTheDocument();
-    expect(screen.queryByText(PLACEHOLDER)).not.toBeInTheDocument();
-    expect(screen.queryByTestId("screen")).not.toBeInTheDocument();
-    expect(screen.getByTestId("work-panel")).toHaveTextContent(moduleKey);
   });
 
   it("keeps the earlier placeholder for AI Visibility", () => {

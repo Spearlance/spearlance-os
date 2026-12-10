@@ -78,6 +78,10 @@ export const PLATFORMS = ["duda", "wordpress", "webflow", "shopify", "custom", "
 export const APPROVAL_AUTHORITIES = ["none", "content", "publish", "spend", "all"] as const;
 export const CONTACT_STATUSES = ["active", "former"] as const;
 
+/** Said under every list of links: a person's choice replaces the list and counts as confirmed. */
+export const LINK_SET_NOTE =
+  "If you change this list, exactly the ticked ones are kept, and they are saved as links confirmed by you.";
+
 export const ACCOUNT_ROLE_LABELS: Record<string, string> = {
   registrar: "Registrar",
   dns: "DNS",
@@ -270,8 +274,23 @@ export function historySentence(entry: HistoryEntry, mainTable: string | null): 
   return `${who} changed: ${fields.map((f) => humanize(f).toLowerCase()).join(", ")}.${reason}`;
 }
 
-/** The table most entries belong to is the record's own; the others are its links. */
-export function mainTableOf(entries: HistoryEntry[]): string | null {
+const HISTORY_TABLES: Partial<Record<HistoryType, string>> = {
+  keyword: "keywords",
+  website_page: "website_pages",
+  buyer_question: "buyer_questions",
+  authority_entity: "authority_entities",
+  authority_profile: "authority_entity_profiles",
+  authority_opportunity: "authority_opportunities",
+  client_domain: "client_domains",
+  tool: "marketing_tools",
+  client_contact: "client_contacts",
+  business_info: "business_info",
+};
+
+/** The record's own table. Entries from any other table are changes to its links. */
+export function mainTableOf(recordType: HistoryType, entries: HistoryEntry[]): string | null {
+  const known = HISTORY_TABLES[recordType];
+  if (known) return known;
   const counts = new Map<string, number>();
   for (const e of entries) counts.set(e.table_name, (counts.get(e.table_name) ?? 0) + 1);
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;

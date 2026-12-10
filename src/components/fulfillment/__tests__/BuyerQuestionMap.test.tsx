@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
+// These tests cover what a viewer without edit rights sees; the edit controls have their own tests (RecordEdits.test.tsx).
+vi.mock("@/hooks/useUserRole", () => ({ useUserRole: () => ({ role: null }) }));
 vi.mock("@/hooks/useBuyerQuestionMap", () => ({ useBuyerQuestionMap: vi.fn() }));
 
 import { useBuyerQuestionMap } from "@/hooks/useBuyerQuestionMap";

@@ -11,7 +11,7 @@ import { Form } from "@/components/ui/form";
 import { fulfillmentClientQueryKey, useFulfillmentMutation } from "@/hooks/useFulfillmentEdits";
 import { editError } from "@/lib/fulfillment/edits";
 import { InlineError } from "../../work/badges";
-import { useEditScope } from "./EditScope";
+import { useEditScope } from "./scope";
 import { FormFields, type FieldSpec } from "./fields";
 
 export interface EditDialogProps<V extends FieldValues> {

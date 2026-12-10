@@ -1,0 +1,187 @@
+import { useMemo, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useRankRunPoints } from "@/hooks/useLocalSeo";
+import {
+  RANK_BANDS,
+  RANK_BAND_LABELS,
+  averagePositionLabel,
+  bandCounts,
+  buildRankGrid,
+  foundShare,
+  gridSizeLabel,
+  type GridCell,
+  type LocalRankRun,
+  type RankBand,
+} from "@/lib/fulfillment/localSeo";
+import { NOT_RECORDED, formatDate } from "@/lib/fulfillment/records";
+import { fulfillmentErrorMessage } from "@/lib/fulfillment/work";
+import { cn } from "@/lib/utils";
+import { ExternalAddress } from "../shared/DetailPanel";
+import { VerificationBadge } from "../shared/badges";
+import { EmptyCard } from "../shared/states";
+import { InlineError } from "../work/badges";
+import { linkButton } from "./common";
+
+/**
+ * Each band has its own colour, border style and text, so the grid reads
+ * without colour: found cells show the position, "not found" shows a cross on
+ * a dashed border, and an unmeasured cell is an empty dotted box.
+ */
+const BAND_STYLES: Record<RankBand, string> = {
+  top3: "border-emerald-600 bg-emerald-100 text-emerald-950 font-bold dark:bg-emerald-900 dark:text-emerald-50",
+  top10: "border-sky-600 bg-sky-100 text-sky-950 font-semibold dark:bg-sky-900 dark:text-sky-50",
+  top20: "border-amber-600 bg-amber-100 text-amber-950 dark:bg-amber-900 dark:text-amber-50",
+  beyond: "border-red-600 bg-red-100 text-red-950 dark:bg-red-900 dark:text-red-50",
+  not_found: "border-2 border-dashed border-foreground/60 bg-background text-foreground",
+  not_measured: "border-dotted border-muted-foreground/40 bg-muted/30 text-muted-foreground",
+};
+
+const BAND_SAMPLE: Record<RankBand, string> = {
+  top3: "1",
+  top10: "7",
+  top20: "15",
+  beyond: "30",
+  not_found: "✕",
+  not_measured: "",
+};
+
+const cellText = (cell: GridCell) =>
+  cell.band === "not_found" ? "✕" : cell.band === "not_measured" ? "" : String(cell.position);
+
+const cellBox = "flex h-9 w-9 items-center justify-center rounded border text-xs tabular-nums";
+
+function RankGrid({ run, clientId }: { run: LocalRankRun; clientId: string | undefined }) {
+  const points = useRankRunPoints(clientId, run.id);
+  const grid = useMemo(() => buildRankGrid(run.grid_rows, run.grid_cols, points.data ?? []), [run, points.data]);
+  const counts = useMemo(() => bandCounts(grid), [grid]);
+  const name = `Rank grid for "${run.keyword}" on ${formatDate(run.snapshot_date)}`;
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">
+          Grid for "{run.keyword}", {formatDate(run.snapshot_date)}
+        </CardTitle>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <span>Grid {gridSizeLabel(run)}</span>
+          {run.grid_spacing_m ? <span>{run.grid_spacing_m.toLocaleString("en-US")} m between points</span> : null}
+          <span>Average position {averagePositionLabel(run.average_position)}</span>
+          <span>Found at {foundShare(run.points_found, run.points_recorded)}</span>
+          <VerificationBadge status={run.verification_status} />
+          {run.report_url && <ExternalAddress url={run.report_url} label="Provider report" />}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {points.isLoading ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-busy="true">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            Loading the grid points
+          </p>
+        ) : points.isError ? (
+          <InlineError message={fulfillmentErrorMessage(points.error)} />
+        ) : (
+          <>
+            <ul aria-label="Legend" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+              {RANK_BANDS.map((band) => (
+                <li key={band} className="flex items-center gap-2">
+                  <span className={cn(cellBox, "h-6 w-6", BAND_STYLES[band])} aria-hidden="true">
+                    {BAND_SAMPLE[band]}
+                  </span>
+                  <span>
+                    {RANK_BAND_LABELS[band]} ({counts[band]})
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="max-w-full overflow-x-auto">
+              <table aria-label={name} className="border-separate border-spacing-1">
+                <tbody>
+                  {grid.map((row, r) => (
+                    <tr key={r}>
+                      {row.map((cell) => (
+                        <td key={cell.col} className="p-0">
+                          <div className={cn(cellBox, BAND_STYLES[cell.band])} title={cell.label} data-band={cell.band}>
+                            <span aria-hidden="true">{cellText(cell)}</span>
+                            <span className="sr-only">{cell.label}</span>
+                          </div>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Each cell is one measured point, placed by its row and column in the grid. The number is the position the business was
+              found at. "Not found" means the point was measured and the business did not appear. "Not measured" means
+              no result was recorded for that point.
+            </p>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function RankingsTab({ clientId, runs }: { clientId: string | undefined; runs: LocalRankRun[] }) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  if (runs.length === 0) {
+    return (
+      <EmptyCard>
+        No local rank grids are recorded for this client yet. Each run will appear here with its keyword, date, grid
+        size and the position found at every point. Live collection is not connected yet.
+      </EmptyCard>
+    );
+  }
+
+  // The latest run is shown until a person picks another.
+  const selected = runs.find((r) => r.id === selectedId) ?? runs[0];
+
+  return (
+    <div className="space-y-4">
+      <p className="text-xs text-muted-foreground">
+        {runs.length} {runs.length === 1 ? "run" : "runs"} recorded, newest first. Select a keyword to see its grid.
+      </p>
+      <div className="min-w-0 overflow-x-auto rounded-md border">
+        <Table>
+          <caption className="sr-only">Local rank grid runs. Select a keyword to see its grid.</caption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col" className="h-10 px-3">Keyword</TableHead>
+              <TableHead scope="col" className="h-10 whitespace-nowrap px-3">Date</TableHead>
+              <TableHead scope="col" className="h-10 whitespace-nowrap px-3">Grid</TableHead>
+              <TableHead scope="col" className="h-10 whitespace-nowrap px-3 text-right">Avg. position</TableHead>
+              <TableHead scope="col" className="h-10 whitespace-nowrap px-3">Found at</TableHead>
+              <TableHead scope="col" className="h-10 whitespace-nowrap px-3 text-right">Best</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {runs.map((run) => {
+              const isSelected = run.id === selected.id;
+              return (
+                <TableRow key={run.id} data-state={isSelected ? "selected" : undefined}>
+                  <th scope="row" className="px-3 py-2.5 text-left font-medium">
+                    <button type="button" aria-pressed={isSelected} onClick={() => setSelectedId(run.id)} className={linkButton}>
+                      {run.keyword}
+                    </button>
+                  </th>
+                  <TableCell className="whitespace-nowrap px-3 py-2.5">{formatDate(run.snapshot_date)}</TableCell>
+                  <TableCell className="whitespace-nowrap px-3 py-2.5">{gridSizeLabel(run)}</TableCell>
+                  <TableCell className="px-3 py-2.5 text-right tabular-nums">{averagePositionLabel(run.average_position)}</TableCell>
+                  <TableCell className="whitespace-nowrap px-3 py-2.5 tabular-nums">
+                    {foundShare(run.points_found, run.points_recorded)}
+                  </TableCell>
+                  <TableCell className="px-3 py-2.5 text-right tabular-nums">{run.best_position ?? NOT_RECORDED}</TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+      <RankGrid key={selected.id} run={selected} clientId={clientId} />
+    </div>
+  );
+}

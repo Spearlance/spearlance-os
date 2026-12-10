@@ -10,6 +10,8 @@ import { FulfillmentGuard } from "@/components/fulfillment/FulfillmentGuard";
 import { OpenClickUpModuleLink } from "@/components/fulfillment/OpenClickUpModuleLink";
 import { BusinessAuthorityMap } from "@/components/fulfillment/authority/BusinessAuthorityMap";
 import { BuyerQuestionMap } from "@/components/fulfillment/buyer-questions/BuyerQuestionMap";
+import { GoogleAds } from "@/components/fulfillment/google-ads/GoogleAds";
+import { LocalSeo } from "@/components/fulfillment/local-seo/LocalSeo";
 import { SeoWorkbook } from "@/components/fulfillment/seo/SeoWorkbook";
 import { WebsiteManagement } from "@/components/fulfillment/website/WebsiteManagement";
 import { WorkPanel } from "@/components/fulfillment/work/WorkPanel";
@@ -18,10 +20,7 @@ import { moduleFromSlug, type FulfillmentModuleKey, type ModuleDefinition } from
 import NotFound from "@/pages/NotFound";
 
 /** Modules with working screens. Their tables need the full width of the page. */
-const BUILT_MODULES: readonly FulfillmentModuleKey[] = ["aeo", "seo", "authority", "website"];
-
-/** Modules held back until their outside access and contract scope are confirmed. */
-const GATED_MODULES: readonly FulfillmentModuleKey[] = ["local_seo", "google_ads"];
+const BUILT_MODULES: readonly FulfillmentModuleKey[] = ["aeo", "seo", "authority", "website", "local_seo", "google_ads"];
 
 function ModuleScreen({ definition, clientId }: { definition: ModuleDefinition; clientId: string | undefined }) {
   switch (definition.key) {
@@ -33,22 +32,21 @@ function ModuleScreen({ definition, clientId }: { definition: ModuleDefinition; 
       return <BusinessAuthorityMap clientId={clientId} />;
     case "website":
       return <WebsiteManagement clientId={clientId} />;
+    // Local SEO and Google Ads show and record information only. Live collection and
+    // any change at Google stay off until access and scope are confirmed.
+    case "local_seo":
+      return <LocalSeo clientId={clientId} />;
+    case "google_ads":
+      return <GoogleAds clientId={clientId} />;
     default:
       return (
         <Card>
           <CardContent className="pt-6 space-y-2 text-sm">
             <p>{definition.summary}</p>
-            {GATED_MODULES.includes(definition.key) ? (
-              <p className="text-muted-foreground">
-                The screens for this module have not been built. Access to the outside accounts it needs and the scope
-                of the client's contract have not been confirmed yet, so there is no data to show here.
-              </p>
-            ) : (
-              <p className="text-muted-foreground">
-                This module is active for the client. Its working screens have not been built yet, so there is no data
-                to show here.
-              </p>
-            )}
+            <p className="text-muted-foreground">
+              This module is active for the client. Its working screens have not been built yet, so there is no data
+              to show here.
+            </p>
           </CardContent>
         </Card>
       );

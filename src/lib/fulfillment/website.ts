@@ -24,7 +24,11 @@ export type DomainRow = Tables<"client_domains">;
 export type ContactRow = Pick<
   Tables<"client_contacts">,
   "id" | "full_name" | "client_contact_role" | "client_contact_email" | "phone" | "approval_authority" | "is_primary" | "status"
->;
+> &
+  /** Read for the edit form. Optional so older fixtures and callers stay valid. */
+  Partial<Pick<Tables<"client_contacts">, "notes" | "updated_at" | "last_verified_at">>;
+/** Which tool account holds which part of a domain (registrar, DNS, hosting). */
+export type DomainAccountRow = Pick<Tables<"client_domain_accounts">, "domain_id" | "tool_id" | "account_role">;
 export type RoutineRow = Tables<"automation_routines">;
 export type ToolRow = Database["public"]["Functions"]["fulfillment_list_tools"]["Returns"][number];
 export type NamedRef = { id: string; name: string };
@@ -48,6 +52,8 @@ export interface WebsiteManagementRaw {
   /** Empty when the SEO Workbook is not active for the client. */
   pageKeywords: PageKeyword[];
   pageIssues: PageIssue[];
+  /** Left out, or empty, when the caller may not see them. */
+  domainAccounts?: DomainAccountRow[];
 }
 
 /* ------------------------------------------------------------------ */

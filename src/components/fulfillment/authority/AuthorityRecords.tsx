@@ -55,9 +55,12 @@ import {
   Section,
   type ProvenanceLike,
 } from "../shared/DetailPanel";
+import type { HistoryType } from "@/lib/fulfillment/edits";
+import { AddButton, EditActions, EditButton, RecordTools } from "../shared/edit/RecordTools";
 import { LinkedTasks } from "../shared/LinkedTasks";
 import { RecordTable, type Column, type TableFilter } from "../shared/RecordTable";
 import { optionsFrom } from "@/lib/fulfillment/records";
+import { EntityForm, OpportunityForm, ProfileForm } from "./AuthorityForms";
 
 const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 const orMuted = (value: string | null | undefined, missing = NOT_RECORDED) => (value ? value : muted(missing));
@@ -117,14 +120,27 @@ interface RecordTab<T> {
   emptyText: string;
   /** A sentence above the table. */
   intro?: string;
+  /** Gives the detail panel its verification control and history. Left out for records that have neither. */
+  recordType?: HistoryType;
+  /** The form that adds a record of this kind, and the label of its button. */
+  addLabel?: string;
+  add?: (close: (open: boolean) => void) => ReactNode;
+  /** The form that corrects one record of this kind. */
+  edit?: (row: T, close: (open: boolean) => void) => ReactNode;
 }
 
 function RecordTabContent<T>({ tab }: { tab: RecordTab<T> }) {
+  const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = editingId ? tab.rows.find((row) => tab.getId(row) === editingId) : undefined;
   return (
     <div className="space-y-3">
       {tab.intro && <p className="text-sm text-muted-foreground">{tab.intro}</p>}
+      {adding && tab.add?.(setAdding)}
+      {editing && tab.edit?.(editing, (open) => !open && setEditingId(null))}
       <RecordTable
         name={tab.label}
+        toolbar={tab.add && tab.addLabel ? <AddButton label={tab.addLabel} onClick={() => setAdding(true)} /> : undefined}
         rows={tab.rows}
         getId={tab.getId}
         columns={tab.columns}
@@ -146,6 +162,11 @@ function RecordTabContent<T>({ tab }: { tab: RecordTab<T> }) {
               </>
             }
           >
+            {tab.edit && (
+              <EditActions>
+                <EditButton label={`Edit ${tab.noun}`} onClick={() => setEditingId(tab.getId(row))} />
+              </EditActions>
+            )}
             <Section title="Details">
               {tab.note?.(row)}
               <Fields>
@@ -158,6 +179,14 @@ function RecordTabContent<T>({ tab }: { tab: RecordTab<T> }) {
             </Section>
             {tab.after?.(row)}
             <Provenance record={tab.provenance(row)} />
+            {tab.recordType && (
+              <RecordTools
+                recordType={tab.recordType}
+                recordId={tab.getId(row)}
+                status={tab.provenance(row).verification_status}
+                lastVerifiedAt={tab.provenance(row).last_verified_at}
+              />
+            )}
           </DetailPanel>
         )}
       />
@@ -177,7 +206,9 @@ const entries = (labels: Record<string, string>) => Object.entries(labels).map((
 
 /**
  * One tab per kind of record behind the map. Every table can be searched,
- * sorted and exported, and every row opens a read-only detail panel.
+ * sorted and exported, and every row opens a detail panel. People on the
+ * team can add and correct entities, profiles and opportunities, and set the
+ * verification status of any record here.
  */
 export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; linked: LinkedTasksState }) {
   const [tab, setTab] = useState("entities");
@@ -218,6 +249,10 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         ],
         provenance: (r) => r,
         emptyText: "No business or expert has been recorded yet.",
+        recordType: "authority_entity",
+        addLabel: "Add entity",
+        add: (close) => <EntityForm onOpenChange={close} />,
+        edit: (r, close) => <EntityForm entity={r} onOpenChange={close} />,
         intro: "The business itself and the named experts who work for it.",
       }),
       defineTab<ProfileRow>({
@@ -245,6 +280,10 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         ],
         provenance: (r) => r,
         emptyText: "No public profiles have been recorded yet.",
+        recordType: "authority_profile",
+        addLabel: "Add profile",
+        add: (close) => <ProfileForm entities={data.entities} onOpenChange={close} />,
+        edit: (r, close) => <ProfileForm profile={r} entities={data.entities} onOpenChange={close} />,
       }),
       defineTab<MembershipRow>({
         value: "memberships",
@@ -269,6 +308,7 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         ],
         provenance: (r) => r,
         emptyText: "No memberships or partnerships have been recorded yet.",
+        recordType: "authority_membership",
       }),
       defineTab<CredentialRow>({
         value: "credentials",
@@ -298,6 +338,7 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         ],
         provenance: (r) => r,
         emptyText: "No awards, licences or certifications have been recorded yet.",
+        recordType: "authority_credential",
       }),
       defineTab<CitationRow>({
         value: "citations",
@@ -330,6 +371,7 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         ],
         provenance: (r) => r,
         emptyText: "No directory listings have been recorded yet.",
+        recordType: "business_citation",
         intro: "Directory listings of the business, and whether the name, address and phone shown there match.",
       }),
       defineTab<MapsListingRow>({
@@ -363,6 +405,7 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         ],
         provenance: (r) => r,
         emptyText: "No maps listings have been recorded yet.",
+        recordType: "maps_listing",
         intro: "The client's own maps listings and the competitor listings seen beside them.",
       }),
       defineTab<MediaFeatureRow>({
@@ -390,6 +433,7 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         ],
         provenance: (r) => r,
         emptyText: "No media coverage has been recorded yet.",
+        recordType: "media_feature",
       }),
       defineTab<ProjectRow>({
         value: "projects",
@@ -428,6 +472,7 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         ],
         provenance: (r) => r,
         emptyText: "No projects have been recorded yet.",
+        recordType: "authority_project",
         intro: "Finished work that could be shown as proof. A project is cleared for publishing only when the customer has said yes.",
       }),
       defineTab<ReviewRow>({
@@ -462,6 +507,7 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         ],
         provenance: (r) => r,
         emptyText: "No reviews have been recorded yet.",
+        recordType: "authority_review",
         intro: "Reviews as seen on each platform. Replies are recorded here, never sent from here.",
       }),
       defineTab<BacklinkRow>({
@@ -504,6 +550,7 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         ],
         provenance: (r) => r,
         emptyText: "No backlinks have been recorded yet.",
+        recordType: "backlink",
       }),
       defineTab<BaselineRow>({
         value: "baselines",
@@ -585,6 +632,10 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         after: (r) => <LinkedTasks linked={linked} sourceType="authority_opportunity" sourceId={r.id} />,
         provenance: (r) => r,
         emptyText: "No opportunities have been recorded yet.",
+        recordType: "authority_opportunity",
+        addLabel: "Add opportunity",
+        add: (close) => <OpportunityForm entities={data.entities} onOpenChange={close} />,
+        edit: (r, close) => <OpportunityForm opportunity={r} entities={data.entities} onOpenChange={close} />,
         intro: "Things that could be earned: a link, a listing, a feature, a membership. Each one is a proposal until it is won.",
       }),
     ];

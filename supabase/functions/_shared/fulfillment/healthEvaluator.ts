@@ -180,3 +180,417 @@ export function overallStatus(checks: Partial<Record<HealthCheckName, CheckResul
   if (values.includes("pass")) return "pass";
   return "unknown";
 }
+
+// ---------------------------------------------------------------------------
+// Report contract v2 (2026-12-11): several entry points per site, off-domain
+// redirects, collection validity and coverage.
+//
+// Everything below is pure as well. evaluateReport is the one function the
+// record_health_check operation calls; the database stores what it returns
+// and applies the same-day merge (idempotency, recovery, history).
+//
+// These rules classify the LOG. They are not an alert policy: who is told
+// about what, and at which thresholds, stays with the collector.
+// ---------------------------------------------------------------------------
+
+export const ENTRY_POINT_LABELS = ["https_apex", "http_apex", "https_www", "http_www", "https_host", "http_host"] as const;
+export type EntryPointLabel = (typeof ENTRY_POINT_LABELS)[number];
+export const MAX_ENTRY_POINTS = 8;
+
+/** One way into the site, as the collector measured it. */
+export interface EntryPointInput {
+  label: EntryPointLabel;
+  /** The address that was requested, for example http://example.com/. */
+  requested_url: string;
+  /** Did a response come back at all? This is NOT "the status was healthy". */
+  ok?: boolean | null;
+  /** Final HTTP status after following redirects. */
+  http_status?: number | null;
+  /** Where the request ended after redirects. */
+  final_url?: string | null;
+  /** The request error, when no response came back. */
+  error?: string | null;
+  redirect_hops?: number | null;
+  /** True when this entry point was deliberately not requested (for example no www form of a subdomain). */
+  skipped?: boolean | null;
+}
+
+export type EntryPointState = CheckResult | "skipped";
+
+/** An entry point with what was worked out from it. This is what is stored. */
+export interface EntryPointResult {
+  label: EntryPointLabel;
+  requested_url: string;
+  ok: boolean | null;
+  http_status: number | null;
+  final_url: string | null;
+  error: string | null;
+  redirect_hops: number | null;
+  skipped: boolean;
+  /** pass / warn / fail for this entry point, unknown when nothing usable was measured, skipped when not requested. */
+  state: EntryPointState;
+  final_host: string | null;
+  off_domain: boolean;
+  /** https -> http */
+  downgraded: boolean;
+  /** http entry point that ended on https. null when not applicable or not measured. */
+  upgraded: boolean | null;
+}
+
+export type FindingKind =
+  | "unreachable"
+  | "http_error"
+  | "off_domain_redirect"
+  | "https_downgrade"
+  | "no_https_upgrade"
+  | "not_collected"
+  | "measurement"
+  | "note";
+
+export interface ReportFinding {
+  check: HealthCheckName;
+  result: CheckResult;
+  kind: FindingKind;
+  detail: string;
+  entry_point?: EntryPointLabel;
+}
+
+/** The monitored site a report is for: its canonical root and the other hosts that are legitimately the same site. */
+export interface SiteIdentity {
+  site_url: string;
+  alternate_hosts?: readonly string[] | null;
+}
+
+export const COLLECTION_STATUSES = ["ok", "partial", "untrusted"] as const;
+export type CollectionStatus = (typeof COLLECTION_STATUSES)[number];
+
+/** How trustworthy the collection itself was. Separate from what was found. */
+export interface CollectionInput {
+  status: CollectionStatus;
+  /** Required for partial and untrusted. */
+  reason?: string | null;
+}
+
+export interface ReportInput {
+  probe?: HealthProbe & {
+    /** Where domain_expires_on came from. Only registry evidence may update the domain record. Default: registry. */
+    domain_expiry_source?: "rdap" | "whois" | "registrar_account" | "other" | null;
+    /** The registry lookup failed. The check stays unknown: a failed lookup is not an expired domain. */
+    domain_lookup_error?: string | null;
+  };
+  /** Results stated outright, for a check with no measurement field. Measurements win. */
+  checks?: Partial<Record<HealthCheckName, CheckResult>>;
+  notes?: readonly { check: HealthCheckName; detail: string }[];
+  entry_points?: readonly EntryPointInput[];
+  collection?: CollectionInput | null;
+}
+
+export interface Coverage {
+  checks_tested: number;
+  checks_total: number;
+  /** The checks that were not tested. They are unknown, never pass. */
+  untested: HealthCheckName[];
+  fully_tested: boolean;
+  /** For example "4 of 8 checks tested". */
+  coverage_label: string;
+}
+
+/**
+ * The day in one word, for display. Unlike overall_status this cannot read as
+ * fully verified when it is not: a day where everything tested passed but some
+ * checks were not tested is "partial_pass", and a day whose latest report
+ * could not be trusted is "collection_failed".
+ */
+export type HealthSummary = "fail" | "warn" | "collection_failed" | "unknown" | "partial_pass" | "pass";
+
+export interface ReportEvaluation {
+  /** What to store for this report. Every check is unknown when the collection is untrusted. */
+  checks: Record<HealthCheckName, CheckResult>;
+  measurements: HealthEvaluation["measurements"] & { domain_expiry_source?: string };
+  findings: ReportFinding[];
+  entry_points: EntryPointResult[];
+  collection: { status: CollectionStatus; reason: string | null };
+  coverage: Coverage;
+  summary: HealthSummary;
+  /** Stated results that the measurements contradicted. The measurement was used. */
+  overrides: { check: HealthCheckName; stated: CheckResult; derived: CheckResult }[];
+}
+
+const RANK: Record<CheckResult, number> = { unknown: 0, pass: 1, warn: 2, fail: 3 };
+
+/** The worse of two results (fail > warn > pass > unknown). */
+export function worse(a: CheckResult, b: CheckResult): CheckResult {
+  return RANK[a] >= RANK[b] ? a : b;
+}
+
+/** Lower-case host of an http(s) URL without its port, or null. */
+export function hostOf(url: string | null | undefined): string | null {
+  if (typeof url !== "string") return null;
+  const m = /^https?:\/\/([^/?#@\s]+)(?:[/?#]|$)/i.exec(url.trim());
+  if (!m) return null;
+  const host = m[1].toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
+  return /^[a-z0-9.-]+$/.test(host) && host.length > 0 ? host : null;
+}
+
+function schemeOf(url: string | null | undefined): "http" | "https" | null {
+  if (typeof url !== "string") return null;
+  const m = /^(https?):\/\//i.exec(url.trim());
+  return m ? (m[1].toLowerCase() as "http" | "https") : null;
+}
+
+/** The apex/www twin of a host: example.com <-> www.example.com. */
+export function twinHost(host: string): string {
+  return host.startsWith("www.") ? host.slice(4) : `www.${host}`;
+}
+
+/**
+ * The hosts that count as "this site": its own host, the apex/www twin, and
+ * the alternate hosts recorded on the monitored site. Nothing else. A redirect
+ * that ends anywhere else left the site.
+ */
+export function siteHosts(site: SiteIdentity): Set<string> {
+  const hosts = new Set<string>();
+  const own = hostOf(site.site_url);
+  if (own) {
+    hosts.add(own);
+    hosts.add(twinHost(own));
+  }
+  for (const h of site.alternate_hosts ?? []) {
+    if (typeof h === "string" && h.trim()) hosts.add(h.trim().toLowerCase().replace(/\.$/, ""));
+  }
+  return hosts;
+}
+
+export interface EntryPointEvaluation {
+  entry_points: EntryPointResult[];
+  reachability: CheckResult;
+  https_redirect: CheckResult;
+  findings: ReportFinding[];
+  /** The final status of the site's own canonical entry point, when it was measured. */
+  canonical_http_status: number | null;
+  tested: number;
+}
+
+/**
+ * Works out reachability and the https redirect from every entry point.
+ *
+ * Reachability
+ *   fail  - any HTTPS entry point that was requested did not answer or ended
+ *           in HTTP 400 or above (a healthy www never hides a failed apex);
+ *         - any entry point, HTTP or HTTPS, ended on a host that is not this
+ *           site (off_domain_redirect), whatever the status: a parked or
+ *           forwarded domain answering 200 is not a pass.
+ *   warn  - only HTTP (port 80) entry points failed.
+ *   pass  - nothing failed AND the site's own canonical address was requested
+ *           and answered below 400.
+ *   unknown - otherwise (nothing usable measured, or the canonical address
+ *           itself was not among the entry points tested).
+ *
+ * HTTPS redirect
+ *   fail  - an HTTPS entry point ended on http (downgrade), or the HTTP form of
+ *           the canonical host never reached https.
+ *   warn  - another HTTP entry point (the twin host) never reached https.
+ *   pass  - at least one HTTP entry point was measured and every measured one
+ *           ended on https.
+ *   unknown - no HTTP entry point gave an answer.
+ */
+export function evaluateEntryPoints(entryPoints: readonly EntryPointInput[], site: SiteIdentity): EntryPointEvaluation {
+  const allowed = siteHosts(site);
+  const siteHost = hostOf(site.site_url);
+  const siteScheme = schemeOf(site.site_url);
+  const findings: ReportFinding[] = [];
+  let reach: CheckResult = "unknown";
+  let redirect: CheckResult = "unknown";
+  let canonicalPass = false;
+  let canonicalStatus: number | null = null;
+  let httpMeasured = 0;
+  let tested = 0;
+
+  const results: EntryPointResult[] = [];
+  for (const raw of entryPoints) {
+    const https = raw.label.startsWith("https_");
+    const r: EntryPointResult = {
+      label: raw.label,
+      requested_url: raw.requested_url,
+      ok: isBool(raw.ok) ? raw.ok : null,
+      http_status: isNum(raw.http_status) ? Math.trunc(raw.http_status) : null,
+      final_url: typeof raw.final_url === "string" && raw.final_url.trim() ? raw.final_url.trim() : null,
+      error: typeof raw.error === "string" && raw.error.trim() ? raw.error.trim().slice(0, 300) : null,
+      redirect_hops: isNum(raw.redirect_hops) ? Math.trunc(raw.redirect_hops) : null,
+      skipped: raw.skipped === true,
+      state: "unknown",
+      final_host: null,
+      off_domain: false,
+      downgraded: false,
+      upgraded: null,
+    };
+    results.push(r);
+    if (r.skipped) {
+      r.state = "skipped";
+      continue;
+    }
+    const where = `${raw.label} (${raw.requested_url})`;
+    r.final_host = hostOf(r.final_url);
+    const answered = r.http_status !== null;
+    const unreachable = !answered && (r.ok === false || r.error !== null);
+    if (!answered && !unreachable) continue; // nothing usable was measured: unknown
+    tested += 1;
+
+    let state: CheckResult = "pass";
+    if (unreachable) {
+      state = https ? "fail" : "warn";
+      findings.push({ check: "reachability", result: state, kind: "unreachable", entry_point: raw.label,
+        detail: `${where} did not answer${r.error ? ` (${r.error})` : ""}.` });
+    } else if ((r.http_status as number) >= 400) {
+      state = https ? "fail" : "warn";
+      findings.push({ check: "reachability", result: state, kind: "http_error", entry_point: raw.label,
+        detail: `${where} ended in HTTP ${r.http_status}.` });
+    }
+    if (r.final_host !== null && !allowed.has(r.final_host)) {
+      r.off_domain = true;
+      state = "fail";
+      findings.push({ check: "reachability", result: "fail", kind: "off_domain_redirect", entry_point: raw.label,
+        detail: `${where} ended on ${r.final_host}, which is not this site${answered ? ` (HTTP ${r.http_status})` : ""}.` });
+    }
+    r.state = state;
+    reach = worse(reach, state);
+    if (hostOf(raw.requested_url) === siteHost && schemeOf(raw.requested_url) === siteScheme) {
+      if (state === "pass") canonicalPass = true;
+      if (answered) canonicalStatus = r.http_status;
+    }
+
+    // Redirect behaviour is only judged where a response came back.
+    const finalScheme = schemeOf(r.final_url);
+    if (answered && finalScheme !== null) {
+      if (https && finalScheme === "http") {
+        r.downgraded = true;
+        redirect = "fail";
+        findings.push({ check: "https_redirect", result: "fail", kind: "https_downgrade", entry_point: raw.label,
+          detail: `${where} was sent from https to http (${r.final_url}).` });
+      }
+      if (!https) {
+        httpMeasured += 1;
+        r.upgraded = finalScheme === "https";
+        if (!r.upgraded) {
+          const own = hostOf(raw.requested_url) === siteHost;
+          const s: CheckResult = own ? "fail" : "warn";
+          redirect = worse(redirect, s);
+          findings.push({ check: "https_redirect", result: s, kind: "no_https_upgrade", entry_point: raw.label,
+            detail: `${where} never reached https.` });
+        }
+      }
+    }
+  }
+
+  // A pass needs the site's own address to have been tested, not just a twin.
+  if (reach === "pass" && !canonicalPass) reach = "unknown";
+  if (redirect === "unknown" && httpMeasured > 0) redirect = "pass";
+
+  return { entry_points: results, reachability: reach, https_redirect: redirect, findings, canonical_http_status: canonicalStatus, tested };
+}
+
+/** How much of the day was actually tested. */
+export function coverageOf(checks: Partial<Record<HealthCheckName, CheckResult>>): Coverage {
+  const untested = HEALTH_CHECKS.filter((c) => (checks[c] ?? "unknown") === "unknown");
+  const tested = HEALTH_CHECKS.length - untested.length;
+  return {
+    checks_tested: tested,
+    checks_total: HEALTH_CHECKS.length,
+    untested: [...untested],
+    fully_tested: untested.length === 0,
+    coverage_label: `${tested} of ${HEALTH_CHECKS.length} checks tested`,
+  };
+}
+
+/** Same rule as the health_summary column of website_health_checks. */
+export function healthSummary(checks: Partial<Record<HealthCheckName, CheckResult>>, collectionFailed: boolean): HealthSummary {
+  const overall = overallStatus(checks);
+  if (overall === "fail" || overall === "warn") return overall;
+  if (collectionFailed) return "collection_failed";
+  if (overall === "unknown") return "unknown";
+  return coverageOf(checks).fully_tested ? "pass" : "partial_pass";
+}
+
+/**
+ * Turns one report into what is stored for it.
+ *
+ * Order of authority for each check:
+ *   1. raw measurements: entry points and probe fields (the worse of the two
+ *      when both speak);
+ *   2. a result stated in `checks`, only where the measurements say nothing.
+ * A stated result the measurements contradict is replaced and listed in
+ * `overrides`.
+ *
+ * An untrusted collection (for example the monitoring network was blocked)
+ * stores every check as unknown, with no findings and no measurements: it can
+ * be neither a pass nor a failure.
+ */
+export function evaluateReport(input: ReportInput, checkDate: string, site: SiteIdentity): ReportEvaluation {
+  const probe = input.probe ?? {};
+  const base = evaluateHealth(probe, checkDate);
+  const ep = evaluateEntryPoints(input.entry_points ?? [], site);
+  const status: CollectionStatus = input.collection?.status ?? "ok";
+  const reason = typeof input.collection?.reason === "string" && input.collection.reason.trim() ? input.collection.reason.trim() : null;
+
+  if (status === "untrusted") {
+    const checks = Object.fromEntries(HEALTH_CHECKS.map((c) => [c, "unknown"])) as Record<HealthCheckName, CheckResult>;
+    return {
+      checks,
+      measurements: {},
+      findings: [],
+      // The raw entry points are kept as evidence, but none of them is judged.
+      entry_points: ep.entry_points.map((e) => ({ ...e, state: e.skipped ? "skipped" : "unknown", off_domain: false, downgraded: false, upgraded: null })),
+      collection: { status, reason },
+      coverage: coverageOf(checks),
+      summary: "collection_failed",
+      overrides: [],
+    };
+  }
+
+  const checks: Record<HealthCheckName, CheckResult> = { ...base.checks };
+  const findings: ReportFinding[] = base.findings.map((f) => ({ ...f, kind: "measurement" as FindingKind }));
+
+  // Entry points and the single probe are both raw evidence: the worse wins.
+  if (ep.reachability !== "unknown") {
+    if (RANK[ep.reachability] >= RANK[checks.reachability]) checks.reachability = ep.reachability;
+  }
+  if (ep.https_redirect !== "unknown") {
+    if (RANK[ep.https_redirect] >= RANK[checks.https_redirect]) checks.https_redirect = ep.https_redirect;
+  }
+  findings.push(...ep.findings);
+
+  // A failed registry lookup is not evidence about the domain.
+  const lookupFailed = typeof probe.domain_lookup_error === "string" && probe.domain_lookup_error.trim() !== "" && checks.domain_expiry === "unknown";
+  if (lookupFailed) {
+    findings.push({ check: "domain_expiry", result: "unknown", kind: "not_collected",
+      detail: `The registry lookup failed (${(probe.domain_lookup_error as string).trim().slice(0, 200)}). Not tested.` });
+  }
+
+  const overrides: ReportEvaluation["overrides"] = [];
+  const stated = input.checks ?? {};
+  for (const name of HEALTH_CHECKS) {
+    const s = stated[name];
+    if (!s || s === "unknown") continue;
+    if (checks[name] === "unknown" && !(name === "domain_expiry" && lookupFailed)) checks[name] = s;
+    else if (checks[name] !== s) overrides.push({ check: name, stated: s, derived: checks[name] });
+  }
+
+  for (const note of input.notes ?? []) {
+    findings.push({ check: note.check, result: checks[note.check], kind: "note", detail: note.detail });
+  }
+
+  const measurements: ReportEvaluation["measurements"] = { ...base.measurements };
+  if (measurements.http_status === undefined && ep.canonical_http_status !== null) measurements.http_status = ep.canonical_http_status;
+  if (measurements.domain_expires_on !== undefined) measurements.domain_expiry_source = probe.domain_expiry_source ?? "registry";
+
+  return {
+    checks,
+    measurements,
+    findings,
+    entry_points: ep.entry_points,
+    collection: { status, reason },
+    coverage: coverageOf(checks),
+    summary: healthSummary(checks, false),
+    overrides,
+  };
+}

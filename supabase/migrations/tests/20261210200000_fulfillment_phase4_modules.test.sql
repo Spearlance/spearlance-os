@@ -58,6 +58,16 @@ INSERT INTO public.marketing_tools (client_id, name, category, url, credentials_
   ('0f400000-0000-4000-8000-00000000000a', 'ZZ Registrar', 'domain', 'https://registrar.invalid', 'zz-not-a-real-secret', 'active');
 INSERT INTO public.client_domains (client_id, domain, is_primary) VALUES
   ('0f400000-0000-4000-8000-00000000000a', 'zz-p4a.invalid', true);
+-- From 20261211130000 on, a health report is accepted only for a site recorded
+-- as an active monitored site of the client. Before that migration the table
+-- does not exist and this does nothing.
+DO $$
+BEGIN
+  IF to_regclass('public.monitored_sites') IS NOT NULL THEN
+    INSERT INTO public.monitored_sites (client_id, site_url, monitoring_state)
+    VALUES ('0f400000-0000-4000-8000-00000000000a', 'https://zz-p4a.invalid/', 'active');
+  END IF;
+END $$;
 INSERT INTO public.client_contacts (client_id, full_name, client_contact_email, approval_authority) VALUES
   ('0f400000-0000-4000-8000-00000000000a', 'ZZ Owner', 'owner@zz-p4a.invalid', 'all');
 

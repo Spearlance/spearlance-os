@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { LinkedTasksState } from "@/hooks/useLinkedTasks";
 import { NOT_RECORDED, formatNumber, groupBy, verificationLabel } from "@/lib/fulfillment/records";
 import { deviceLabel, issueTypeLabel } from "@/lib/fulfillment/seo";
@@ -12,10 +12,12 @@ import {
 import { formatDateTime } from "@/lib/fulfillment/work";
 import { LinkStateBadge, VerificationBadge } from "../shared/badges";
 import { DetailPanel, ExternalAddress, Field, Fields, None, Provenance, Section } from "../shared/DetailPanel";
+import { AddButton, EditActions, EditButton, RecordTools } from "../shared/edit/RecordTools";
 import { LinkedTasks } from "../shared/LinkedTasks";
 import { RecordTable, type Column } from "../shared/RecordTable";
 import { optionsPresent } from "@/lib/fulfillment/records";
 import { IssueStateBadge, SeverityBadge } from "../seo/badges";
+import { WebsitePageForm } from "./WebsitePageForm";
 
 const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 
@@ -81,8 +83,14 @@ interface Props {
   linked: LinkedTasksState;
 }
 
-/** The canonical page inventory. The page text itself is never loaded here. */
+/**
+ * The canonical page inventory. The page text itself is never loaded here.
+ * People on the team can add a page and correct one; saving changes the
+ * record only, never the live website.
+ */
 export function WebsitePagesTab({ data, linked }: Props) {
+  const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const lookup = useMemo(
     () => ({
       services: groupBy(data.pageServices, (l) => l.page_id),
@@ -107,6 +115,9 @@ export function WebsitePagesTab({ data, linked }: Props) {
         onClose={onClose}
         badges={<VerificationBadge status={page.verification_status} />}
       >
+        <EditActions>
+          <EditButton label="Edit page" onClick={() => setEditingId(page.id)} />
+        </EditActions>
         <Section title="Page">
           <Fields>
             <Field label="Address" wide>
@@ -196,13 +207,23 @@ export function WebsitePagesTab({ data, linked }: Props) {
 
         <LinkedTasks linked={linked} sourceType="website_page" sourceId={page.id} />
         <Provenance record={page} />
+        <RecordTools
+          recordType="website_page"
+          recordId={page.id}
+          status={page.verification_status}
+          lastVerifiedAt={page.last_verified_at}
+        />
       </DetailPanel>
     );
   };
 
+  const editing = editingId ? data.pages.find((p) => p.id === editingId) : undefined;
+
   return (
+    <>
     <RecordTable
       name="Pages"
+      toolbar={<AddButton label="Add page" onClick={() => setAdding(true)} />}
       rows={data.pages}
       getId={(p) => p.id}
       columns={COLUMNS}
@@ -222,5 +243,15 @@ export function WebsitePagesTab({ data, linked }: Props) {
       detailLabel="Page details"
       detail={detail}
     />
+    {adding && <WebsitePageForm onOpenChange={setAdding} />}
+    {editing && (
+      <WebsitePageForm
+        onOpenChange={(open) => !open && setEditingId(null)}
+        page={editing}
+        serviceIds={(lookup.services.get(editing.id) ?? []).map((l) => l.ref_id)}
+        serviceAreaIds={(lookup.areas.get(editing.id) ?? []).map((l) => l.ref_id)}
+      />
+    )}
+    </>
   );
 }
