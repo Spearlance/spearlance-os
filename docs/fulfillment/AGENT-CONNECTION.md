@@ -54,7 +54,7 @@ claude mcp add --transport http spearlance-fulfillment \
 ```
 curl -s https://<project-ref>.supabase.co/functions/v1/fulfillment-api \
   -H "Authorization: Bearer $SLOS_AGENT_KEY" -H "Content-Type: application/json" \
-  -d '{"operation":"list_assigned_clients","input":{}}'
+  -d '{"operation":"list_clients","input":{}}'
 ```
 
 **ChatGPT**: through the API (Responses API remote MCP tool, which accepts a

@@ -88,7 +88,7 @@ if "keys" in SECTIONS:
                    headers={"Origin": "http://localhost:8080", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type"}, want_headers=True)
     hl = {k.lower(): v for k, v in h.items()}
     check(P + "the browser's permission check is answered", s == 204 and "authorization" in hl.get("access-control-allow-headers", ""), f"{s} {hl}")
-    s, d, h = http("/functions/v1/fulfillment-api", {"operation": "list_assigned_clients", "input": {}}, None, want_headers=True)
+    s, d, h = http("/functions/v1/fulfillment-api", {"operation": "list_clients", "input": {}}, None, want_headers=True)
     check(P + "a refusal is still readable by the browser", s == 401 and {k.lower() for k in h} >= {"access-control-allow-origin"}, f"{s}")
     P = "agent keys: "
     s, d = issue("viktor", f"zz p5 test {RUN}")
@@ -113,12 +113,12 @@ if "keys" in SECTIONS:
     check(P + "the key lookup cannot be called by a signed-in user", s2 in (401, 403, 404), f"{s2} {d2}")
 
     if key:
-        s2, d2 = api("list_assigned_clients", {}, token=key)
+        s2, d2 = api("list_clients", {}, token=key)
         ids = [c.get("client_id") or c.get("id") for c in (d2.get("data", {}).get("clients", []) if ok(s2, d2) else [])]
         check(P + "the key works on the API and sees the agent's clients only", ok(s2, d2) and C2 in ids and C3 not in ids, f"{s2} {str(d2)[:300]}")
         s2, d2 = api("get_client_context", {"client_id": C3}, token=key)
         check(P + "the key cannot read another client", code(d2) == "NOT_FOUND", f"{s2} {d2}")
-        s2, d2 = api("list_assigned_clients", {}, token=key)
+        s2, d2 = api("list_clients", {}, token=key)
         check(P + "the key works a second time (session reused)", ok(s2, d2), f"{s2}")
         s2, d2 = mcp("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "p5-test", "version": "1"}}, token=key)
         check(P + "the key connects to the MCP server", s2 == 200 and d2.get("result", {}).get("serverInfo", {}).get("version") == "0.5.0", f"{s2} {str(d2)[:300]}")
@@ -126,28 +126,28 @@ if "keys" in SECTIONS:
         names = [t["name"] for t in d2.get("result", {}).get("tools", [])] if s2 == 200 else []
         check(P + "MCP lists the tools over the key", len(names) >= 30 and "update_client_task" in names and "add_task_comment" in names, f"{len(names)}")
         check(P + "no generic or raw-access tool is offered", not any(n in names for n in ("update_record", "execute_sql", "run_sql", "query")), names)
-        s2, d2, sc, err = tool("list_assigned_clients", {}, token=key)
+        s2, d2, sc, err = tool("list_clients", {}, token=key)
         check(P + "an MCP tool call works over the key", s2 == 200 and not err and sc is not None, f"{s2} {str(d2)[:300]}")
 
         bad = key[:-4] + ("0000" if not key.endswith("0000") else "1111")
-        s2, d2 = api("list_assigned_clients", {}, token=bad)
+        s2, d2 = api("list_clients", {}, token=bad)
         check(P + "a wrong key is refused", s2 == 401 and code(d2) == "UNAUTHENTICATED", f"{s2} {d2}")
-        s2, d2 = api("list_assigned_clients", {}, token="slos_short")
+        s2, d2 = api("list_clients", {}, token="slos_short")
         check(P + "a malformed key is refused", s2 == 401, f"{s2} {d2}")
-        s2, d2 = api("list_assigned_clients", {}, who=None)
+        s2, d2 = api("list_clients", {}, who=None)
         check(P + "no token is refused", s2 == 401, f"{s2} {d2}")
-        s2, d2 = api("list_assigned_clients", {}, token=ANON)
+        s2, d2 = api("list_clients", {}, token=ANON)
         check(P + "the public site key alone is refused", s2 in (401, 403), f"{s2} {d2}")
 
         s2, d2 = rpc("fulfillment_revoke_agent_key", {"_key_id": key_id}, "viktor")
         check(P + "an agent cannot revoke a key", s2 != 200 or not (isinstance(d2, dict) and d2.get("revoked")), f"{s2} {d2}")
         s2, d2 = rpc("fulfillment_revoke_agent_key", {"_key_id": key_id})
         check(P + "an admin revokes the key", s2 == 200, f"{s2} {d2}")
-        s2, d2 = api("list_assigned_clients", {}, token=key)
+        s2, d2 = api("list_clients", {}, token=key)
         check(P + "the revoked key stops working on the very next request", s2 == 401 and code(d2) == "UNAUTHENTICATED", f"{s2} {d2}")
         s2, d2 = mcp("tools/list", {}, token=key)
         check(P + "the revoked key stops working on MCP too", s2 == 401, f"{s2} {str(d2)[:200]}")
-    s2, d2 = api("list_assigned_clients", {})
+    s2, d2 = api("list_clients", {})
     check(P + "the agent's ordinary sign-in still works after the key is revoked", ok(s2, d2), f"{s2}")
 
 # --------------------------------------------------------------------------
@@ -233,7 +233,7 @@ if "ratelimit" in SECTIONS:
     # The ChatGPT test agent is used so the other sections are not slowed down.
     first429 = None; retry_after = None; body429 = None; n_ok = 0
     for i in range(140):
-        s, d, h = http("/functions/v1/fulfillment-api", {"operation": "list_assigned_clients", "input": {}}, tok["chatgpt"], want_headers=True)
+        s, d, h = http("/functions/v1/fulfillment-api", {"operation": "list_clients", "input": {}}, tok["chatgpt"], want_headers=True)
         if s == 429:
             first429 = i + 1; body429 = d
             retry_after = next((v for k, v in h.items() if k.lower() == "retry-after"), None)
@@ -243,9 +243,9 @@ if "ratelimit" in SECTIONS:
     check(P + "the refusal is clear and says when to retry", code(body429) == "RATE_LIMITED" and retry_after is not None and 1 <= int(retry_after) <= 60, f"{body429} retry={retry_after}")
     s, d = mcp("tools/list", {}, who="chatgpt")
     check(P + "the limit is shared with the MCP server", s == 429, f"{s} {str(d)[:200]}")
-    s, d = api("list_assigned_clients", {}, who="viktor")
+    s, d = api("list_clients", {}, who="viktor")
     check(P + "another agent is not affected", ok(s, d), f"{s} {d}")
-    s, d = api("list_assigned_clients", {}, who="fmm")
+    s, d = api("list_clients", {}, who="fmm")
     check(P + "a person is not affected", ok(s, d), f"{s} {d}")
 
 # --------------------------------------------------------------------------

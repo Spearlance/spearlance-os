@@ -41,7 +41,7 @@ check("tools are listed", names.length >= 30, names.length);
 check("every tool has an input schema and read/write hints", tools.every((t) => t.inputSchema?.type === "object" && t.annotations), "");
 check("no generic or raw-access tool is offered", !names.some((n) => ["update_record", "execute_sql", "run_sql"].includes(n)), names.join(","));
 
-const clients = await client.callTool({ name: "list_assigned_clients", arguments: {} });
+const clients = await client.callTool({ name: "list_clients", arguments: {} });
 const list = clients.structuredContent?.clients ?? [];
 const ids = list.map((c) => c.client_id ?? c.id);
 check("a read tool returns structured data", !clients.isError && ids.includes(C2), JSON.stringify(clients).slice(0, 300));
