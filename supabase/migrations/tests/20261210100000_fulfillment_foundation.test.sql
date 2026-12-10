@@ -15,7 +15,7 @@ INSERT INTO public.clients (id, name) VALUES
   ('0f000000-0000-4000-8000-00000000000a', 'ZZ Fulfillment Test A'),
   ('0f000000-0000-4000-8000-00000000000b', 'ZZ Fulfillment Test B');
 
-INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+INSERT INTO auth.users (id, email, raw_app_meta_data) VALUES
   ('0f000000-0000-4000-8000-000000000001', 'ff-admin@test.invalid',    '{"role":"admin"}'),
   ('0f000000-0000-4000-8000-000000000002', 'ff-fmm-a@test.invalid',    '{"role":"fmm"}'),
   ('0f000000-0000-4000-8000-000000000003', 'ff-designer@test.invalid', '{"role":"web_designer"}'),

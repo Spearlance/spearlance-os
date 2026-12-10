@@ -41,13 +41,16 @@ Status key: `[x]` done and evidenced, `[~]` partly done, `[ ]` not started, `[!]
 
 ## Phase 2: canonical data and first vertical slice
 
-- [ ] Migration 2.0 (policy hardening on shared page tables) approved and tested
-- [ ] Buyer Question stage taxonomy confirmed
-- [ ] Pages, services, service areas extended; provenance and uniqueness enforced
-- [ ] Buyer questions, evidence, evaluations and typed relations
-- [ ] Buyer Question Map (graph) and table alternative from the same query
-- [ ] Read-only client-context and page APIs; MCP tools in Dev
-- [ ] Tests: unauthorized, cross-client, disabled-module; one page update visible in every related view
+- [x] Migration 2.0 (policy hardening on shared page tables): done as the security fix, released to Dev and production
+- [x] Buyer Question stage taxonomy: five fixed stages (Decision D5); client wording kept as text
+- [x] Pages, services, service areas extended; provenance and uniqueness enforced (Dev)
+- [x] Buyer questions, evidence, evaluations and typed relations (Dev)
+- [x] Buyer Question Map (stage map) and table alternative from the same query
+- [x] Read-only client-context and page APIs; MCP tools in Dev (`fulfillment-api`, `fulfillment-mcp`)
+- [x] Tests: unauthorized, cross-client, disabled-module (92 API/MCP checks, 37 database checks); one page update visible in every related view; unknown coverage kept apart from confirmed gaps
+- [x] Query speed checked at 2,000 questions (12 ms after an access-rule fix; 1.4 s before)
+- [~] Not done: real MCP client connection, agent credentials, rate limiting, request log, write paths, AI Visibility tables (2.9), Preview check
+- [ ] **Review gate: Garrett approves before Phase 3.** Evidence: `evidence/2026-12-10-phase2/README.md`
 
 ## Phase 3: work coordination and QA
 

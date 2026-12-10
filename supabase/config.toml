@@ -318,3 +318,11 @@ verify_jwt = true
 
 [functions.task-qa-agent]
 verify_jwt = false
+
+# Fulfillment (Phase 2, read-only). Deployed to Dev only; production needs approval.
+# Both check the caller themselves as well; the gateway check stays on.
+[functions.fulfillment-api]
+verify_jwt = true
+
+[functions.fulfillment-mcp]
+verify_jwt = true

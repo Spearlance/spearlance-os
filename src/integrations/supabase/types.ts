@@ -1255,6 +1255,397 @@ export type Database = {
           },
         ]
       }
+      buyer_journey_stages: {
+        Row: {
+          description: string | null
+          key: string
+          label: string
+          sort_order: number
+        }
+        Insert: {
+          description?: string | null
+          key: string
+          label: string
+          sort_order: number
+        }
+        Update: {
+          description?: string | null
+          key?: string
+          label?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      buyer_question_evaluations: {
+        Row: {
+          answer_score: number | null
+          client_id: string
+          coverage: string
+          created_at: string
+          current_answer: string | null
+          evaluated_at: string
+          evaluated_by: string | null
+          id: string
+          method: string | null
+          method_version: string | null
+          question_id: string
+          rationale: string | null
+          recommended_answer: string | null
+        }
+        Insert: {
+          answer_score?: number | null
+          client_id: string
+          coverage: string
+          created_at?: string
+          current_answer?: string | null
+          evaluated_at?: string
+          evaluated_by?: string | null
+          id?: string
+          method?: string | null
+          method_version?: string | null
+          question_id: string
+          rationale?: string | null
+          recommended_answer?: string | null
+        }
+        Update: {
+          answer_score?: number | null
+          client_id?: string
+          coverage?: string
+          created_at?: string
+          current_answer?: string | null
+          evaluated_at?: string
+          evaluated_by?: string | null
+          id?: string
+          method?: string | null
+          method_version?: string | null
+          question_id?: string
+          rationale?: string | null
+          recommended_answer?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_question_evaluations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_question_evaluations_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      buyer_question_evidence: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          evidence_ref: Json
+          evidence_type: string
+          id: string
+          observed_on: string | null
+          original_wording: string | null
+          provider_result_id: string | null
+          question_id: string
+          source_description: string | null
+          source_url: string | null
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          evidence_ref?: Json
+          evidence_type: string
+          id?: string
+          observed_on?: string | null
+          original_wording?: string | null
+          provider_result_id?: string | null
+          question_id: string
+          source_description?: string | null
+          source_url?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          evidence_ref?: Json
+          evidence_type?: string
+          id?: string
+          observed_on?: string | null
+          original_wording?: string | null
+          provider_result_id?: string | null
+          question_id?: string
+          source_description?: string | null
+          source_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_question_evidence_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_question_evidence_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      buyer_question_pages: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          page_id: string
+          question_id: string
+          relation_state: string
+          relation_type: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id: string
+          question_id: string
+          relation_state?: string
+          relation_type?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id?: string
+          question_id?: string
+          relation_state?: string
+          relation_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_question_pages_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_question_pages_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_pages_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      buyer_question_service_areas: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          question_id: string
+          relation_state: string
+          service_area_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          question_id: string
+          relation_state?: string
+          service_area_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          question_id?: string
+          relation_state?: string
+          service_area_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_question_service_areas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_question_service_areas_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_service_areas_area_fk"
+            columns: ["client_id", "service_area_id"]
+            isOneToOne: false
+            referencedRelation: "service_areas"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      buyer_question_services: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          question_id: string
+          relation_state: string
+          service_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          question_id: string
+          relation_state?: string
+          service_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          question_id?: string
+          relation_state?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_question_services_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_question_services_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_services_service_fk"
+            columns: ["client_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      buyer_questions: {
+        Row: {
+          client_id: string
+          client_stage_text: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          intent: string | null
+          last_verified_at: string | null
+          locale: string
+          normalized_question: string | null
+          priority: string | null
+          question_text: string
+          record_key: string | null
+          source_lineage: Json
+          source_url: string | null
+          stage_key: string | null
+          status: string
+          topic: string | null
+          updated_at: string
+          verification_status: string | null
+        }
+        Insert: {
+          client_id: string
+          client_stage_text?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          intent?: string | null
+          last_verified_at?: string | null
+          locale?: string
+          priority?: string | null
+          question_text: string
+          record_key?: string | null
+          source_lineage?: Json
+          source_url?: string | null
+          stage_key?: string | null
+          status?: string
+          topic?: string | null
+          updated_at?: string
+          verification_status?: string | null
+        }
+        Update: {
+          client_id?: string
+          client_stage_text?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          intent?: string | null
+          last_verified_at?: string | null
+          locale?: string
+          priority?: string | null
+          question_text?: string
+          record_key?: string | null
+          source_lineage?: Json
+          source_url?: string | null
+          stage_key?: string | null
+          status?: string
+          topic?: string | null
+          updated_at?: string
+          verification_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_questions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_questions_stage_key_fkey"
+            columns: ["stage_key"]
+            isOneToOne: false
+            referencedRelation: "buyer_journey_stages"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       cal_webhook_logs: {
         Row: {
           created_at: string | null
@@ -5330,39 +5721,180 @@ export type Database = {
           },
         ]
       }
+      service_areas: {
+        Row: {
+          city: string | null
+          client_id: string
+          client_location_id: string | null
+          country: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          market_type: string
+          name: string
+          postal_code: string | null
+          record_key: string | null
+          region: string | null
+          source_url: string | null
+          status: string
+          updated_at: string
+          verification_status: string | null
+        }
+        Insert: {
+          city?: string | null
+          client_id: string
+          client_location_id?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          market_type?: string
+          name: string
+          postal_code?: string | null
+          record_key?: string | null
+          region?: string | null
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+          verification_status?: string | null
+        }
+        Update: {
+          city?: string | null
+          client_id?: string
+          client_location_id?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          market_type?: string
+          name?: string
+          postal_code?: string | null
+          record_key?: string | null
+          region?: string | null
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+          verification_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_areas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_areas_location_fk"
+            columns: ["client_id", "client_location_id"]
+            isOneToOne: false
+            referencedRelation: "client_locations"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      service_slug_aliases: {
+        Row: {
+          alias_slug: string
+          client_id: string
+          created_at: string
+          id: string
+          service_id: string
+        }
+        Insert: {
+          alias_slug: string
+          client_id: string
+          created_at?: string
+          id?: string
+          service_id: string
+        }
+        Update: {
+          alias_slug?: string
+          client_id?: string
+          created_at?: string
+          id?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_slug_aliases_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_slug_aliases_service_fk"
+            columns: ["client_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       services: {
         Row: {
           client_id: string
           created_at: string | null
           created_by: string | null
+          data_source: string | null
           description: string | null
           differentiators: string | null
           id: string
           key_benefits: string[] | null
+          last_verified_at: string | null
           name: string
+          record_key: string | null
+          slug: string | null
+          status: string | null
+          target_page_id: string | null
           updated_at: string | null
+          verification_status: string | null
         }
         Insert: {
           client_id: string
           created_at?: string | null
           created_by?: string | null
+          data_source?: string | null
           description?: string | null
           differentiators?: string | null
           id?: string
           key_benefits?: string[] | null
+          last_verified_at?: string | null
           name: string
+          record_key?: string | null
+          slug?: string | null
+          status?: string | null
+          target_page_id?: string | null
           updated_at?: string | null
+          verification_status?: string | null
         }
         Update: {
           client_id?: string
           created_at?: string | null
           created_by?: string | null
+          data_source?: string | null
           description?: string | null
           differentiators?: string | null
           id?: string
           key_benefits?: string[] | null
+          last_verified_at?: string | null
           name?: string
+          record_key?: string | null
+          slug?: string | null
+          status?: string | null
+          target_page_id?: string | null
           updated_at?: string | null
+          verification_status?: string | null
         }
         Relationships: [
           {
@@ -7183,6 +7715,54 @@ export type Database = {
           },
         ]
       }
+      website_page_aliases: {
+        Row: {
+          alias_url: string
+          client_id: string
+          created_at: string
+          data_source: string | null
+          id: string
+          observed_at: string
+          page_id: string
+          reason: string
+        }
+        Insert: {
+          alias_url: string
+          client_id: string
+          created_at?: string
+          data_source?: string | null
+          id?: string
+          observed_at?: string
+          page_id: string
+          reason?: string
+        }
+        Update: {
+          alias_url?: string
+          client_id?: string
+          created_at?: string
+          data_source?: string | null
+          id?: string
+          observed_at?: string
+          page_id?: string
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_page_aliases_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_page_aliases_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       website_page_assets: {
         Row: {
           asset_id: string
@@ -7255,44 +7835,202 @@ export type Database = {
         }
         Relationships: []
       }
-      website_pages: {
+      website_page_service_areas: {
         Row: {
           client_id: string
-          created_at: string | null
-          full_content: string | null
-          id: string
-          is_indexable: boolean | null
-          last_crawled_at: string | null
-          meta_description: string | null
-          page_path: string
-          page_title: string | null
-          updated_at: string | null
-          word_count: number | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          page_id: string
+          relation_state: string
+          service_area_id: string
         }
         Insert: {
           client_id: string
-          created_at?: string | null
-          full_content?: string | null
-          id?: string
-          is_indexable?: boolean | null
-          last_crawled_at?: string | null
-          meta_description?: string | null
-          page_path: string
-          page_title?: string | null
-          updated_at?: string | null
-          word_count?: number | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id: string
+          relation_state?: string
+          service_area_id: string
         }
         Update: {
           client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id?: string
+          relation_state?: string
+          service_area_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_page_service_areas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_page_service_areas_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "website_page_service_areas_area_fk"
+            columns: ["client_id", "service_area_id"]
+            isOneToOne: false
+            referencedRelation: "service_areas"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      website_page_services: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          page_id: string
+          relation_state: string
+          service_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id: string
+          relation_state?: string
+          service_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id?: string
+          relation_state?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_page_services_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_page_services_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "website_page_services_service_fk"
+            columns: ["client_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      website_pages: {
+        Row: {
+          canonical_url: string | null
+          classification_status: string | null
+          client_id: string
+          content_status: string | null
+          content_topic: string | null
+          created_at: string | null
+          data_source: string | null
+          discovery_method: string | null
+          first_discovered_on: string | null
+          full_content: string | null
+          h1: string | null
+          http_status: number | null
+          id: string
+          index_status: string | null
+          is_indexable: boolean | null
+          last_crawled_at: string | null
+          last_verified_at: string | null
+          meta_description: string | null
+          page_path: string
+          page_title: string | null
+          page_type: string | null
+          provider_result_id: string | null
+          published_on: string | null
+          record_key: string | null
+          source_url: string | null
+          updated_at: string | null
+          url: string | null
+          verification_status: string | null
+          word_count: number | null
+        }
+        Insert: {
+          canonical_url?: string | null
+          classification_status?: string | null
+          client_id: string
+          content_status?: string | null
+          content_topic?: string | null
           created_at?: string | null
+          data_source?: string | null
+          discovery_method?: string | null
+          first_discovered_on?: string | null
           full_content?: string | null
+          h1?: string | null
+          http_status?: number | null
           id?: string
+          index_status?: string | null
           is_indexable?: boolean | null
           last_crawled_at?: string | null
+          last_verified_at?: string | null
+          meta_description?: string | null
+          page_path: string
+          page_title?: string | null
+          page_type?: string | null
+          provider_result_id?: string | null
+          published_on?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          updated_at?: string | null
+          url?: string | null
+          verification_status?: string | null
+          word_count?: number | null
+        }
+        Update: {
+          canonical_url?: string | null
+          classification_status?: string | null
+          client_id?: string
+          content_status?: string | null
+          content_topic?: string | null
+          created_at?: string | null
+          data_source?: string | null
+          discovery_method?: string | null
+          first_discovered_on?: string | null
+          full_content?: string | null
+          h1?: string | null
+          http_status?: number | null
+          id?: string
+          index_status?: string | null
+          is_indexable?: boolean | null
+          last_crawled_at?: string | null
+          last_verified_at?: string | null
           meta_description?: string | null
           page_path?: string
           page_title?: string | null
+          page_type?: string | null
+          provider_result_id?: string | null
+          published_on?: string | null
+          record_key?: string | null
+          source_url?: string | null
           updated_at?: string | null
+          url?: string | null
+          verification_status?: string | null
           word_count?: number | null
         }
         Relationships: [
@@ -7307,6 +8045,53 @@ export type Database = {
       }
     }
     Views: {
+      buyer_question_current: {
+        Row: {
+          answer_score: number | null
+          client_id: string | null
+          client_stage_text: string | null
+          coverage_state: string | null
+          created_at: string | null
+          current_answer: string | null
+          data_source: string | null
+          evaluation_method: string | null
+          evaluation_method_version: string | null
+          evaluation_rationale: string | null
+          evidence_count: number | null
+          id: string | null
+          intent: string | null
+          last_evaluated_at: string | null
+          last_observed_on: string | null
+          last_verified_at: string | null
+          locale: string | null
+          priority: string | null
+          question_text: string | null
+          recommended_answer: string | null
+          record_key: string | null
+          stage_key: string | null
+          status: string | null
+          strongest_evidence_type: string | null
+          topic: string | null
+          updated_at: string | null
+          verification_status: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_questions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_questions_stage_key_fkey"
+            columns: ["stage_key"]
+            isOneToOne: false
+            referencedRelation: "buyer_journey_stages"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       content_daily: {
         Row: {
           client_id: string | null
@@ -7437,6 +8222,7 @@ export type Database = {
           source_table: string
         }[]
       }
+      normalize_page_url: { Args: { _url: string }; Returns: string }
       refresh_materialized_view: {
         Args: { view_name: string }
         Returns: undefined

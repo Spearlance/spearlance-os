@@ -2,6 +2,23 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: Phase 2 built in Dev (canonical data, read-only API and MCP, Buyer Question Map)
+
+Requested by Garrett on 2026-12-10. Dev only; production not contacted.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261210140000_fulfillment_canonical_data`: new nullable columns and keys on `website_pages`, `services`, `client_locations`; 12 new tables and one view for service areas, buyer questions, evidence, evaluations and relations. Existing columns, policies and triggers unchanged.
+- Loaded synthetic data (`supabase/seeds/fulfillment_phase2_synthetic.sql`).
+- Deployed two new Edge Functions: `fulfillment-api` and `fulfillment-mcp` (read-only, sign-in required). No existing function changed.
+- Temporary: a synthetic admin and client user (created, then deleted); the AEO module on Demo Construction Co paused for one test run, then set back to active.
+
+**Repository:** migration, rollback, test, seed, service layer and two functions, the Buyer Question Map screen, hand-added types, two `config.toml` entries. `FulfillmentModule.tsx` now shows the new screen for the AEO module only. The Phase 1 isolation test fixture now sets roles through app metadata.
+
+**Production and Vercel:** not touched.
+
+Results and limits: `evidence/2026-12-10-phase2/README.md`.
+
 ## 2026-12-10: security fix released to production
 
 Approved by Garrett on 2026-12-10 (read-only production checks, then apply).
