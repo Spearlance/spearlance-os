@@ -3,16 +3,20 @@
 2026-12-10. Code: `tools/site-check-reporter/`. Nothing was installed,
 scheduled, committed or run against the real API or any real website.
 
+Updated the same day to **Revision 2** of `HEALTH-REPORTING-CONTRACT.md`. The
+first-draft findings that Revision 2 answered are kept at the end for the record.
+
 ## Test results
 
 `cd tools/site-check-reporter && python3 -m unittest test_report_site_checks`
 
 ```
-Ran 53 tests in 28.858s
+Ran 70 tests in 38.928s
 OK
 ```
 
-53 run, 53 passed, 0 failed, 0 errors, 0 skipped. Python 3, standard library
+70 run, 70 passed, 0 failed, 0 errors, 0 skipped (53 before Revision 2; 17
+added, 9 existing ones changed to the new rules). Python 3, standard library
 only. The API in the tests is `FakeFulfillmentApi` in the test file: a
 simplified stand-in on 127.0.0.1. Passing tests show the adapter does what it
 was specified to do against that fake. They are not evidence about the real
@@ -34,7 +38,7 @@ was specified to do against that fake. They are not evidence about the real
 | Off-domain 200 | `test_off_domain_200_sends_final_url` |
 | RDAP failure | `test_rdap_failure_leaves_domain_expiry_unknown` |
 | `.co` unavailable | `test_co_registry_unavailable_sends_no_domain_expiry_and_no_failure` |
-| TLS error without a diagnosis | `test_tls_probe_error_is_a_note_not_a_diagnosis` |
+| TLS error without a diagnosis | `test_tls_probe_error_is_a_lookup_error_not_a_diagnosis` |
 | Missing optional checks never sent | `test_optional_checks_are_never_sent`, `test_healthy_site_sends_measurements_only` |
 | True subdomain, no invented www | `test_true_subdomain_has_no_invented_www_entry_points` |
 | Second pass and independent verification | `test_alternative_layout_and_second_pass_rows_are_used`, `test_no_verification_means_not_confirmed`, `test_verification_file_sets_confirmed_only_where_it_agrees` |
@@ -49,6 +53,11 @@ was specified to do against that fake. They are not evidence about the real
 | Time budget, pacing, `--limit`, run receipt refused | `test_time_budget_leaves_the_rest_pending`, `test_requests_are_paced`, `test_limit_restricts_the_rows_read`, `test_routine_run_refused_is_reported_as_partial` |
 | `--dry-run` makes zero network calls | `DryRunAndInputTests.test_dry_run_makes_zero_network_calls_and_writes_nothing` |
 | Full dry-run mapping report | `test_dry_run_online_only_looks_up_the_mapping` |
+| **Rev 2, 1:** certificate probe failed sends `tls_lookup_error` | `test_tls_probe_error_is_a_lookup_error_not_a_diagnosis`, `RevisionTwoTests.test_tls_expiry_read_despite_an_error_sends_the_date_and_no_lookup_error`, `test_tls_lookup_error_is_clipped_to_the_limit` |
+| **Rev 2, 2:** read-back by `submission_id`, exactly one | `test_readback_asks_for_the_submission_and_expects_exactly_one`, `test_readback_works_on_a_day_with_more_than_100_reports`, `test_readback_total_other_than_one_stays_pending`, `test_readback_with_a_different_observed_at_stays_pending` |
+| **Rev 2, 3:** one stable run id; better repeat updates; worse repeat left alone | `test_run_id_is_stable_and_has_no_status_in_it`, `test_worse_repeat_gets_conflict_and_the_stored_run_is_left_alone`, `test_failed_resend_after_success_does_not_downgrade_the_run`, `test_conflict_on_a_first_report_is_still_an_error`, and the earlier-run update in `test_5xx_exhaustion_stays_pending_then_delivered_on_next_run` |
+| **Rev 2, 4:** unmapped is out of scope (`items_skipped`), exit 0 | `test_unmapped_sites_are_skipped_items_and_the_run_succeeds`, `test_mapped_site_pending_makes_the_run_partial_unmapped_does_not`, `test_mapped_site_refused_makes_the_run_partial`, `test_allowed_site_delivered_and_unmapped_site_reported` |
+| **Rev 2, 5:** late delivery carries the original `observed_at` | `test_backlog_delivered_days_later_carries_the_original_observed_at`, `test_every_report_carries_observed_at`, `test_input_that_cannot_be_dated_sends_nothing`, `test_queued_report_without_observed_at_is_not_sent` |
 | Defensive reading, bad input, fixtures synthetic | `test_unknown_and_missing_fields_do_not_break_translation`, `test_unreadable_input_sends_nothing`, `test_shared_temp_path_is_refused_as_state_dir`, `test_fixtures_use_only_synthetic_names` |
 
 ## Assumptions about the collector's JSON (Viktor to confirm)
@@ -96,11 +105,37 @@ Each item below is a guess the adapter depends on.
     `last_published` and `final_host` are not sent: the contract has no field
     for them and the API derives findings itself.
 
-## Decisions that go beyond the brief
+## How Revision 2 was implemented
 
-- **Run id carries the status**: `<collector>:<date>:<input hash>:<status>`.
-  See contract point 1 below. Without it a re-run that finishes delivery could
-  not replace the earlier "partial" receipt.
+1. **Certificate probe failed, no expiry read:** `probe.tls_lookup_error` (the
+   collector's error text, cut to 200 characters) with `collection: partial`,
+   as in example 10.6a. No `notes` entry any more. `tls_valid: false` and
+   `error: "tls"` are never sent. If an expiry date was read despite an error,
+   only the date is sent and the API judges it.
+2. **Read-back:** `get_health_reports` with `submission_id`. Accepted only when
+   `total` is 1, exactly one report comes back, and its `submission_id`,
+   `check_date`, `observed_at`, `collection_status` and `checks` match.
+3. **Run id:** `<collector>:<check_date>:<first 16 of the input file's sha256>`.
+   `run_receipts.json` remembers each run's sites and its first `finished_at`.
+   When held-back sites are delivered later (same input again, or the backlog
+   pass of a later day's run) the **same** `run_id` is reported again with the
+   better status. The stored `finished_at` is re-sent unchanged, so a worse
+   repeat is never dressed up as later; the API then answers `CONFLICT` and the
+   stored run is left alone (`routine_run.kept_stored: true`, not an error).
+   A site that was read back once stays "delivered" for its run even if a
+   later re-send fails.
+4. **Scope:** `items_processed` = mapped sites (reported + not delivered),
+   `items_failed` = mapped sites pending or refused, `items_skipped` = not
+   mapped (not found, not active, ambiguous, host mismatch) plus rows left out
+   by `--limit`. `succeeded` = trusted and nothing mapped is open. Exit 0 then,
+   with the unmapped list still on stdout and in `last_run.json`.
+5. **`observed_at`:** always sent, always the collector's `checked_at` (or the
+   second pass's own time). A file without a usable `checked_at`, or with a
+   `--check-date` more than a day away from it, is refused locally (exit 5):
+   nothing is sent with a made-up time.
+
+## Other decisions that go beyond the brief
+
 - **Unmapped-yet evidence is queued too.** A site is put in `pending.json`
   before its mapping is looked up, so a 401 or a timeout before the lookup
   still leaves it pending.
@@ -109,46 +144,59 @@ Each item below is a guess the adapter depends on.
   verified entry point agrees (no response / HTTP error / answered on the same
   final host) and every failing https entry point was verified.
 - **Exit code 5** was added for unusable input or settings.
-- `--limit` makes the run "partial", because the other sites were not reported.
 - A `FORBIDDEN` on one client stops the whole run, as instructed.
+- `collection_ok` is `true` whenever the collection was trusted and the run was
+  not stopped by a key, permission or environment failure, including a
+  `partial` run (as in example 10.12).
 
-## Where the contract was ambiguous or looks wrong
+## Still ambiguous in Revision 2
 
-1. **A run receipt cannot be corrected.** "The same `run_id` again returns the
-   stored run with `duplicate: true`." A run that was `partial` and is completed
-   by a retry cannot become `succeeded` under the same id. Worked around with
-   the status suffix; the registry then shows two runs for that morning.
-2. **One unmapped site marks the routine failed every day.**
-   "`routine_run_status` (`ok` on `succeeded`; `failed` on `partial` or
-   `failed`...)". The Phase 5 mapping dry run has unmatched Duda sites, so the
-   registry will read "failed" daily until each is mapped or dropped from the
-   collector. There is no way to say "known, out of scope".
-3. **No way to report "certificate probe failed, cause unknown".**
-   "`error` | `timeout`, `dns`, `connection`, `tls` | ... `tls` (`tls`: fail)"
-   and "`tls_valid` | boolean | `tls`: `false` fails". Both assert an invalid
-   certificate. The inventory says not to infer that from a generic exception.
-   The adapter sends a `notes` entry on `tls` and `collection: partial`; the
-   check stays unknown. A `tls_lookup_error` field, like `domain_lookup_error`,
-   would fit.
-4. **`confirmed` is one flag for the whole report.** "An independent second
+1. **`CONFLICT` means two different things for `report_routine_run`.** "Makes
+   the status worse without a later `finished_at` | Refused: `CONFLICT`" and
+   also "`CONFLICT` when the entry's `state` is not `active` or `paused`". The
+   adapter tells them apart from its own `run_receipts.json` (a worse repeat of
+   a run it knows it reported). If the state directory is lost it cannot, and
+   it also would send a fresh, later `finished_at`, which the contract accepts
+   as a downgrade ("Differs, makes the status worse, and carries a `finished_at`
+   later than the stored one | The same row is updated"). A distinct code, or
+   `details`, would remove the guess.
+2. **`items_processed`.** The table says "For the site check: sites reported;
+   sites that should have been reported and were not", but example 10.12 sends
+   `items_processed: 27` with 25 reported and 2 not delivered. The adapter
+   follows the example (in-scope sites).
+3. **What counts as skipped.** Section 2 says of several matches "do not guess;
+   count it as ambiguous", but the run report has only `items_skipped`. The
+   adapter counts ambiguous, not-active and host-mismatch sites as skipped,
+   and also a `MAPPING_MISSING` answer from `record_health_check` after the
+   lookup said the site was active. Rows left out with `--limit` are counted
+   the same way. Confirm.
+4. **An earlier run whose backlog expired stays `partial` for ever.** There is
+   no status for "closed, not delivered, reconciled by a person".
+5. **`finished_at` of an updated run.** Example 10.12 keeps the first
+   `finished_at` when the run becomes `succeeded` later; the adapter does the
+   same, so the registry's "last successful run" shows the first attempt's
+   time, not the time delivery was completed.
+6. **`confirmed` is one flag for the whole report.** "An independent second
    look (another network, or a browser) agreed with this report." Agreement on
-   which entry points, and how many, is not defined.
-5. **`.co` and "partial".** Example 10.6 marks a failed registry lookup
-   `collection: partial`. For a domain the collector never looks up, the
+   which entry points, and how many, is still not defined.
+7. **`.co` and "partial".** For a domain the collector never looks up, the
    adapter sends nothing about domain expiry and does not mark the report
-   partial, so such a site is not "partial" for ever. Confirm this reading.
-6. **`observed_at` default on a backlog.** "Default: the time of the call. Must
-   be on `check_date` or the day either side". It is unclear whether a late
-   delivery without `observed_at` is refused. The adapter always sends
-   `observed_at` when the file has `checked_at`.
-7. **Read-back limit.** `get_health_reports` returns "oldest first, at most
-   100". Past 100 reports for one site and day, the newest cannot be read back
-   and would stay pending.
+   partial. Confirm this reading.
 8. **`FORBIDDEN` is per client in the contract** ("The caller is not assigned
    to this client") but is treated as a full stop here, as instructed.
 9. **Inventory vs contract on sign-in.** The inventory (section 8) describes a
    Supabase user token; `AGENT-CONNECTION.md` describes an `slos_` agent key.
    The adapter was written for the agent key.
+
+## First-draft findings answered by Revision 2
+
+For the record; none of these is open any more: a run receipt could not be
+corrected (now `updated: true`); one unmapped site marked the routine failed
+(now `items_skipped`, and `partial` no longer sets `routine_run_status` to
+`failed`); no way to report a failed certificate probe (now
+`tls_lookup_error`); read-back limited to the first 100 reports (now the
+`submission_id` filter); unclear default `observed_at` on a backlog (now
+stated: refused without it).
 
 ## Risks carried over from the collector
 
@@ -165,6 +213,9 @@ Each item below is a guess the adapter depends on.
   real agent key, a real collector output file or a real website.
 - Field names in the real collector JSON and the real browser verification file.
 - That the real API's answers match the fake's in every field the read-back
-  compares (`submission_id`, `collection_status`, `check_date`, `checks`).
+  compares (`total`, `submission_id`, `collection_status`, `check_date`,
+  `observed_at`, `checks`), and in `updated` / `CONFLICT` for a repeated run.
+- The Revision 2 migration and API code themselves were not read or run for
+  this update; only the contract document was.
 - Real rate limiting: 42 sites need about 127 requests, a little over a minute
   at the built-in pace of 100 a minute.

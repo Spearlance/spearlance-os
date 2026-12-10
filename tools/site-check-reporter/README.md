@@ -8,7 +8,8 @@ Not installed, not scheduled, never run against the real API.**
 Viktor's daily site check already measures about 42 websites and writes a JSON
 file. This is one extra step that runs **after** that check, reads the file,
 and reports what was measured into SpearlanceOS through the existing
-fulfillment API, so the Daily Health Log fills in.
+fulfillment API, so the Daily Health Log fills in. It follows Revision 2 of
+`docs/fulfillment/HEALTH-REPORTING-CONTRACT.md`.
 
 It is one Python file, standard library only (Python 3.10+). Nothing to install.
 
@@ -16,7 +17,8 @@ It is one Python file, standard library only (Python 3.10+). Nothing to install.
 
 - Looks up each site by its Duda site id. Only sites that Garrett has already
   approved as active monitored sites are reported. Anything else is listed as
-  "unmapped" and skipped. It never creates a client or a site, and never guesses.
+  "not mapped" and left out. That is not a failure: the run still counts as
+  successful. It never creates a client or a site, and never guesses.
 - Sends the raw measurements only: the four ways into each site (status, final
   address, error, redirect count), the certificate expiry date and the domain
   expiry date. SpearlanceOS works out pass or fail from those; this step does not.
@@ -24,11 +26,15 @@ It is one Python file, standard library only (Python 3.10+). Nothing to install.
   is sent with its final address, even if it answered 200.
 - A failed registry lookup, or a domain the registry check does not cover
   (`.co`), is left as "not tested". It is never a failure.
+- A certificate check that failed without saying why is reported as "the check
+  failed", never as "the certificate is invalid".
 - If the run could not be trusted (the monitoring network was blocked), every
   site is reported as "could not tell". No outage and no all-clear is recorded.
 - Keeps a list of deliveries that are not yet confirmed, and retries them on
-  the next run. A delivery is confirmed only after it has been read back.
-- Finishes with one receipt saying how the run itself went.
+  the next run, always with the time the measurement was originally taken. A
+  delivery is confirmed only after it has been read back.
+- Finishes with one receipt saying how the run itself went. If a later run
+  delivers what was held back, the same receipt is updated to "succeeded".
 
 ## What it does not do
 
@@ -88,23 +94,22 @@ The state directory must be this step's own. It refuses `/work/temp`.
 | `last_run.json` | The result of the last run: counts and one line per site |
 | `runs/` | A copy of every run's result |
 | `pending.json` | Deliveries not yet confirmed. Retried first on the next run |
+| `run_receipts.json` | What each run has reported so far, so an earlier run can be marked complete later |
 | `expired.json` | Deliveries that could not be made within seven days. SpearlanceOS no longer accepts that date, and the date is never changed. A person decides what to do with these |
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
-| 0 | Every site was delivered and read back |
-| 2 | Partial: something is pending, unmapped, refused or expired, or `--limit` left sites out. Look at `last_run.json` |
+| 0 | Every mapped site was delivered and read back. Sites that are not mapped are listed, in the output and in `last_run.json`, but do not count against the run |
+| 2 | Partial: a mapped site is still pending or was refused, a backlog entry expired, or the run receipt could not be recorded. Look at `last_run.json` |
 | 3 | The run was untrusted. Reported as "could not tell" for every site |
 | 4 | The key was rejected, permission was refused, or the answer came from the wrong environment. Stopped at once; nothing retried. Needs a person |
-| 5 | The input file or the settings could not be used. Nothing was sent |
+| 5 | The input file or the settings could not be used (for example the file has no `checked_at`, so the measurements cannot be dated). Nothing was sent |
 
 Sites being down does not change the exit code. A run that correctly reports
-three outages exits 0.
-
-Until every site in the collector is either mapped or removed from the
-collector's list, the run will exit 2 and show as "partial" each day.
+three outages exits 0. Sites left out with `--limit` are counted as out of
+scope, like unmapped ones.
 
 ## Three small changes recommended in the collector
 
@@ -138,7 +143,7 @@ kept or deleted.
 cd tools/site-check-reporter && python3 -m unittest -v test_report_site_checks
 ```
 
-53 tests. They run against a fake API inside the test file and made-up sites
+70 tests. They run against a fake API inside the test file and made-up sites
 (`.invalid`, `example.com`). They show the step behaves as described; they do
 not prove anything about the real API. See
 `docs/fulfillment/evidence/2026-12-11-phase5/NOTES-site-check-reporter.md`.

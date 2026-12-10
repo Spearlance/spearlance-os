@@ -3,7 +3,7 @@
 
 This is a reporting step. It runs AFTER the existing collector, reads the JSON
 file the collector wrote, and sends what was measured to the SpearlanceOS
-fulfillment API (docs/fulfillment/HEALTH-REPORTING-CONTRACT.md, version 2).
+fulfillment API (docs/fulfillment/HEALTH-REPORTING-CONTRACT.md, version 2, Revision 2).
 
 It does not probe any website, does not alert anyone, does not create clients
 or sites, and does not decide pass or fail: the API derives results from the
@@ -12,8 +12,9 @@ raw measurements.
 Standard library only. Python 3.10+.
 
 Exit codes
-  0  every site was delivered and read back
-  2  partial: something is pending, unmapped, refused, expired or not attempted
+  0  every MAPPED site was delivered and read back (unmapped sites are out of
+     scope: listed, not failures)
+  2  partial: a mapped site is pending or refused, or a backlog entry expired
   3  the collection run was untrusted (reported as such; no outage, no all-clear)
   4  authentication, permission or environment failure: stopped
   5  the input or the configuration could not be used; nothing was sent
@@ -35,7 +36,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1"
+VERSION = "2"
 EXIT_OK, EXIT_PARTIAL, EXIT_UNTRUSTED, EXIT_AUTH_ENV, EXIT_INPUT = 0, 2, 3, 4, 5
 
 MAX_ATTEMPTS = 4            # per request
@@ -320,7 +321,7 @@ def find_domain_record(domains, domain: str, bare: str, is_sub: bool):
     return None
 
 
-def build_evidence(row: dict, data: dict, verification: dict, default_observed: str | None) -> dict:
+def build_evidence(row: dict, data: dict, verification: dict, default_observed: str) -> dict:
     """What the collector measured for one site, in contract field names.
 
     Returns {"ok": False, "problem": ...} for a row that cannot be read.
@@ -353,14 +354,13 @@ def build_evidence(row: dict, data: dict, verification: dict, default_observed: 
             source["tls"] = row.get("tls")
         evidence_pass = "second"
         stamp = to_timestamp(second.get("checked_at") or second.get("observed_at"))
-        if stamp and default_observed and abs((stamp - to_timestamp(default_observed)).days) <= 1:
+        if stamp and abs((stamp - to_timestamp(default_observed)).days) <= 1:
             observed = iso(stamp)
 
     entry_points, ep_remarks = build_entry_points(source, domain, bare, is_sub)
     remarks += ep_remarks
 
     probe: dict = {}
-    notes: list[dict] = []
     partial: list[str] = []
 
     tls = source.get("tls")
@@ -369,10 +369,11 @@ def build_evidence(row: dict, data: dict, verification: dict, default_observed: 
         if expires:
             probe["tls_expires_on"] = expires
         if tls.get("error"):
-            # A generic TLS probe error is not a diagnosis. It is passed on as a
-            # note; the check stays untested unless an expiry date was read.
-            notes.append({"check": "tls", "detail": clip(f"Certificate probe error, cause not diagnosed: {tls['error']}", 300)})
-            partial.append("Certificate probe failed for this site")
+            # A probe that failed is not a diagnosis: never tls_valid false, never
+            # error "tls". If an expiry date was read anyway, the date decides.
+            if not expires:
+                probe["tls_lookup_error"] = clip(tls["error"], 200)
+                partial.append("Certificate probe failed for this site")
         elif expires:
             probe["tls_valid"] = True
         elif any(tls.get(f) is not None for f in ("days_remaining", "days_left")):
@@ -410,15 +411,11 @@ def build_evidence(row: dict, data: dict, verification: dict, default_observed: 
         confirmed = not disagreed and not uncovered
         verification_detail = {"compared": [c[0] for c in compared], "disagreed": disagreed, "failing_not_verified": uncovered}
 
-    evidence: dict = {}
-    if observed:
-        evidence["observed_at"] = observed
+    evidence: dict = {"observed_at": observed}
     if entry_points:
         evidence["entry_points"] = entry_points
     if probe:
         evidence["probe"] = probe
-    if notes:
-        evidence["notes"] = notes[:20]
     if partial:
         evidence["collection"] = {"status": "partial", "reason": clip("; ".join(dict.fromkeys(partial)), 500)}
     if confirmed:
@@ -720,10 +717,12 @@ def main(argv=None, env=None, now=None, sleep=None, out=None) -> int:
     check_date = args.check_date or (checked_at.date().isoformat() if checked_at else None)
     if not check_date or not DATE_RE.match(check_date) or to_date(check_date) is None:
         return fail(EXIT_INPUT, "No usable check date: the file has no 'checked_at' and --check-date was not given (or is not YYYY-MM-DD).")
-    # observed_at must be on the check date or the day either side; otherwise it is left out.
-    default_observed = None
-    if checked_at and abs((checked_at.date() - dt.date.fromisoformat(check_date)).days) <= 1:
-        default_observed = iso(checked_at)
+    # The original observed_at is always sent: a late delivery without it is refused
+    # by the API, and dating old measurements "now" is never acceptable.
+    if checked_at is None or abs((checked_at.date() - dt.date.fromisoformat(check_date)).days) > 1:
+        return fail(EXIT_INPUT, "The measurements cannot be dated: 'checked_at' is missing, unreadable, or more than a day from the "
+                                "check date. Nothing was sent.")
+    default_observed = iso(checked_at)
 
     rows = [r for r in data["rows"] if isinstance(r, dict)]
     all_rows = len(data["rows"])
@@ -838,7 +837,7 @@ def main(argv=None, env=None, now=None, sleep=None, out=None) -> int:
             entry["expired_at"] = iso(now())
             expired_now.append(entry)
             outcomes.append({"site_name": entry.get("site_name"), "domain": entry.get("domain"), "check_date": entry.get("check_date"),
-                             "outcome": "expired", "submission_id": entry.get("submission_id"),
+                             "outcome": "expired", "submission_id": entry.get("submission_id"), "key": entry["key"],
                              "from_earlier_run": entry["key"] not in this_run_keys,
                              "detail": "older than the seven days the API accepts; kept in expired.json for manual reconciliation"})
     if expired_now:
@@ -848,7 +847,7 @@ def main(argv=None, env=None, now=None, sleep=None, out=None) -> int:
 
     def outcome(entry: dict, kind: str, **extra) -> None:
         outcomes.append({"site_name": entry["site_name"], "domain": entry["domain"], "check_date": entry["check_date"],
-                         "outcome": kind, "submission_id": entry.get("submission_id"),
+                         "outcome": kind, "submission_id": entry.get("submission_id"), "key": entry["key"],
                          "from_earlier_run": entry["key"] not in this_run_keys, **extra})
 
     def deliver(entry: dict) -> None:
@@ -862,6 +861,8 @@ def main(argv=None, env=None, now=None, sleep=None, out=None) -> int:
             entry["payload"] = build_payload(entry["environment"], entry["collector"], mapping, entry["check_date"], entry["evidence"])
             entry["submission_id"] = entry["payload"]["submission_id"]
         payload = entry["payload"]
+        if not payload.get("observed_at"):
+            raise Refused("LOCAL_NO_OBSERVED_AT", "the queued report has no observed_at; it is not sent with a made-up time")
         entry["attempts"] = int(entry.get("attempts") or 0) + 1
         entry["last_attempt_at"] = iso(now())
         save()
@@ -874,18 +875,20 @@ def main(argv=None, env=None, now=None, sleep=None, out=None) -> int:
         # Read the day back before believing the delivery.
         stored_at = (answer.get("site") or {}).get("site_url") if isinstance(answer.get("site"), dict) else None
         read = api.call("get_health_reports", {"client_id": payload["client_id"], "site_url": stored_at or payload["site_url"],
-                                               "check_date": payload["check_date"]})
-        report = next((r for r in (read.get("reports") or []) if isinstance(r, dict) and r.get("submission_id") == payload["submission_id"]), None)
+                                               "check_date": payload["check_date"], "submission_id": payload["submission_id"]})
+        found = [r for r in (read.get("reports") or []) if isinstance(r, dict)]
+        report = found[0] if len(found) == 1 and read.get("total") == 1 and found[0].get("submission_id") == payload["submission_id"] else None
         problem = None
         if report is None:
-            problem = "READBACK_NOT_FOUND"
+            problem = "READBACK_NOT_FOUND" if not found and read.get("total") in (0, None) else "READBACK_MISMATCH"
         else:
             sent_status = (payload.get("collection") or {}).get("status", "ok")
             said = (answer.get("this_report") or {}).get("checks") if isinstance(answer.get("this_report"), dict) else None
             stored = report.get("checks")
             if report.get("collection_status") not in (None, sent_status):
                 problem = "READBACK_MISMATCH"
-            elif report.get("check_date") not in (None, payload["check_date"]):
+            elif report.get("check_date") not in (None, payload["check_date"]) or (
+                    to_timestamp(report.get("observed_at")) not in (None, to_timestamp(payload["observed_at"]))):
                 problem = "READBACK_MISMATCH"
             elif isinstance(said, dict) and isinstance(stored, dict) and any(stored[k] != v for k, v in said.items() if k in stored):
                 problem = "READBACK_MISMATCH"
@@ -935,57 +938,111 @@ def main(argv=None, env=None, now=None, sleep=None, out=None) -> int:
         if entry["key"] not in handled:
             outcome(entry, "pending", last_error_class=entry.get("last_error_class") or "NOT_ATTEMPTED")
 
-    # ---- the run report --------------------------------------------------
+    # ---- run receipts ---------------------------------------------------
+    # One stable run id per collector + check date + input file. The state of
+    # every site of a run is remembered, so a later run that delivers what was
+    # held back can report the SAME run again with the better status.
     counts = {k: 0 for k in ("delivered", "duplicate", "pending", "unmapped", "expired", "refused")}
     for item in outcomes:
         counts[item["outcome"]] += 1
-    not_in_scope = all_rows - len(rows)
+    left_out = all_rows - len(rows)                # not read because of --limit, or not a row at all
     auth_or_env = stopped is not None and stopped["class"] != "OUT_OF_TIME"
-    incomplete = counts["pending"] or counts["unmapped"] or counts["expired"] or counts["refused"] or not_in_scope > 0
-    if auth_or_env or not validity["trusted"]:
-        status = "failed"
-    elif incomplete:
-        status = "partial"
-    else:
-        status = "succeeded"
     finished = now()
-    note = clip(f"{len(rows)} site(s) read, {counts['delivered']} delivered, {counts['duplicate']} already held, {counts['pending']} pending, "
-                f"{counts['unmapped']} unmapped, {counts['refused']} refused, {counts['expired']} expired."
-                + ("" if validity["trusted"] else " Collection not trustworthy: " + validity["reason"])
-                + (f" Stopped: {stopped['class']}." if stopped else ""), 500)
-    run_id = f"{collector}:{check_date}:{input_hash[:16]}:{status}"
-    routine = {"reported": False, "run_id": run_id, "status": status}
-    if stopped is None or stopped["class"] in ("OUT_OF_TIME", "FORBIDDEN"):
-        report_input = {"routine_key": collector, "run_id": run_id, "status": status, "finished_at": iso(finished),
-                        "collection_ok": bool(validity["trusted"] and not auth_or_env and not counts["pending"] and not counts["refused"]),
-                        "items_processed": len(rows),
-                        "items_failed": sum(1 for o in outcomes if o["outcome"] not in ("delivered", "duplicate") and not o.get("from_earlier_run")),
-                        "note": note}
-        if checked_at and checked_at <= finished and (finished - checked_at).days < 35:
-            report_input["started_at"] = iso(checked_at)
+    run_id = f"{collector}:{check_date}:{input_hash[:16]}"
+    receipts_path = state_dir / "run_receipts.json"
+    try:
+        receipts = read_json(receipts_path, {}).get("runs", {})
+    except (OSError, ValueError, AttributeError):
+        receipts = {}
+    receipts = {k: v for k, v in receipts.items() if isinstance(v, dict) and to_date(v.get("check_date"))
+                and (today - dt.date.fromisoformat(v["check_date"])).days <= 35}
+    current = receipts.get(run_id)
+    if current is None or current.get("environment") != environment:
+        current = receipts[run_id] = {"environment": environment, "collector": collector, "check_date": check_date,
+                                      "started_at": iso(checked_at), "finished_at": iso(max(finished, checked_at)),
+                                      "sites": {}, "reported_status": None}
+    current["trusted"] = bool(validity["trusted"])
+    current["left_out"] = left_out
+    for key_id in this_run_keys:
+        current["sites"].setdefault(key_id, "pending")
+    state_of = {"delivered": "delivered", "duplicate": "delivered", "unmapped": "skipped", "refused": "failed", "expired": "failed", "pending": "pending"}
+    for index, item in enumerate(outcomes):
+        if "key" not in item:                      # a row refused locally: in scope, not reported
+            current["sites"][f"local:{item['site_name']}:{index}"] = "failed"
+            continue
+        for receipt in receipts.values():
+            # Once read back, a site stays delivered: a failed re-send does not undo it.
+            if receipt.get("environment") == environment and item["key"] in receipt["sites"] and receipt["sites"][item["key"]] != "delivered":
+                receipt["sites"][item["key"]] = state_of[item["outcome"]]
+
+    def tally(receipt: dict) -> dict:
+        states = list(receipt["sites"].values())
+        return {"delivered": states.count("delivered"), "open": states.count("pending") + states.count("failed"),
+                "skipped": states.count("skipped") + int(receipt.get("left_out") or 0)}
+
+    def status_of(receipt: dict, stopped_now: bool) -> str:
+        if not receipt.get("trusted") or stopped_now:
+            return "failed"
+        return "partial" if tally(receipt)["open"] else "succeeded"
+
+    def report_run(this_id: str, receipt: dict, stopped_now: bool) -> dict:
+        numbers, state = tally(receipt), status_of(receipt, stopped_now)
+        text = clip(f"{numbers['delivered'] + numbers['open'] + numbers['skipped']} site(s) seen, {numbers['delivered']} reported, "
+                    f"{numbers['open']} not delivered, {numbers['skipped']} out of scope (not mapped or left out)."
+                    + ("" if receipt.get("trusted") else " Collection not trustworthy" + (": " + validity["reason"] if receipt is current else "."))
+                    + (f" Stopped: {stopped['class']}." if stopped_now and stopped else ""), 500)
+        result = {"run_id": this_id, "status": state, "reported": False, "note": text}
         try:
-            api.deadline = max(api.deadline, time.monotonic() + 30.0)   # the receipt gets its own short allowance
-            answer = api.call("report_routine_run", report_input)
-            routine.update(reported=True, duplicate=answer.get("duplicate") is True)
+            api.deadline = max(api.deadline, time.monotonic() + 30.0)   # a receipt gets its own short allowance
+            answer = api.call("report_routine_run", {
+                "routine_key": receipt["collector"], "run_id": this_id, "status": state,
+                "started_at": receipt["started_at"], "finished_at": receipt["finished_at"],   # stable: a repeat never looks "later"
+                "collection_ok": bool(receipt.get("trusted")) and not stopped_now,
+                "items_processed": numbers["delivered"] + numbers["open"], "items_failed": numbers["open"],
+                "items_skipped": numbers["skipped"], "note": text})
+            result.update(reported=True, duplicate=answer.get("duplicate") is True, updated=answer.get("updated") is True)
+            receipt["reported_status"] = state
         except Refused as refusal:
-            routine.update(error=refusal.code, detail=refusal.message)
+            rank = {"failed": 0, "skipped": 0, "partial": 1, "succeeded": 2}
+            if refusal.code == "CONFLICT" and receipt.get("reported_status") and rank[state] < rank[receipt["reported_status"]]:
+                # A worse repeat of a run already on record: the stored run is left alone.
+                result.update(reported=True, kept_stored=True, stored_status=receipt["reported_status"])
+            else:
+                result.update(error=refusal.code, detail=refusal.message)
         except Transient as problem:
-            routine.update(error=problem.cls)
+            result.update(error=problem.cls)
         except OutOfTime:
-            routine.update(error="OUT_OF_TIME")
+            result.update(error="OUT_OF_TIME")
+        return result
+
+    status = status_of(current, auth_or_env)
+    routine = {"reported": False, "run_id": run_id, "status": status}
+    earlier_runs: list[dict] = []
+    if stopped is None or stopped["class"] in ("OUT_OF_TIME", "FORBIDDEN"):
+        try:
+            routine = report_run(run_id, current, auth_or_env)
+            if not auth_or_env:
+                for other_id, receipt in receipts.items():
+                    if (receipt is not current and receipt.get("environment") == environment
+                            and receipt.get("reported_status") != status_of(receipt, False)
+                            and (receipt.get("reported_status") is None or status_of(receipt, False) != "failed")):
+                        earlier_runs.append(report_run(other_id, receipt, False))
         except StopRun as stop:
-            routine.update(error=stop.cls)
+            routine.setdefault("error", stop.cls)
             if stopped is None:
                 stopped = {"class": stop.cls, "message": stop.message}
                 auth_or_env = True
     else:
         routine["error"] = "NOT_SENT_AFTER_" + stopped["class"]
+    write_json_atomic(receipts_path, {"note": "What each run has reported so far. No credentials are stored here.", "runs": receipts})
+    numbers = tally(current)
+    note = routine.get("note") or f"{numbers['delivered']} reported, {numbers['open']} not delivered, {numbers['skipped']} out of scope."
 
     if auth_or_env:
         exit_code = EXIT_AUTH_ENV
     elif not validity["trusted"]:
         exit_code = EXIT_UNTRUSTED
-    elif incomplete or stopped or not routine["reported"]:
+    elif counts["pending"] or counts["refused"] or counts["expired"] or stopped or not routine["reported"]:
         exit_code = EXIT_PARTIAL
     else:
         exit_code = EXIT_OK
@@ -1004,7 +1061,7 @@ def main(argv=None, env=None, now=None, sleep=None, out=None) -> int:
         "expired": [o for o in outcomes if o["outcome"] == "expired"],
         "remarks": [{"site_name": s["site_name"], "remarks": s["remarks"], "evidence_pass": s["evidence_pass"], "verification": s["verification"]}
                     for s in sites if s["remarks"] or s["verification"] or s["evidence_pass"] != "first"],
-        "routine_run": routine, "stopped": stopped, "api_requests": api.requests, "exit_code": exit_code,
+        "routine_run": routine, "earlier_runs_updated": earlier_runs, "left_out": left_out, "stopped": stopped, "api_requests": api.requests, "exit_code": exit_code,
     }
     text = api.redact(json.dumps(report, indent=2, sort_keys=True))
     report = json.loads(text)
@@ -1018,7 +1075,9 @@ def main(argv=None, env=None, now=None, sleep=None, out=None) -> int:
     if stopped:
         say("  " + api.redact(stopped["message"]))
     for item in report["unmapped"]:
-        say(f"  unmapped: {item['site_name']} {item['domain']} ({item.get('reason')})")
+        say(f"  not mapped, out of scope: {item['site_name']} {item['domain']} ({item.get('reason')})")
+    for item in earlier_runs:
+        say(f"  earlier run {item['run_id']} is now {item['status']}" + ("" if item["reported"] else f" (not recorded: {item.get('error')})"))
     if not routine["reported"]:
         say(f"  routine run not recorded ({routine.get('error')}).")
     say(f"  report: {state_dir / 'last_run.json'}   exit code {exit_code}")

@@ -60,3 +60,7 @@ scripts/auth-users-insert.sql
 e2e/.auth/
 e2e/fixtures/
 docs/*.docx
+
+# Python test debris
+__pycache__/
+*.pyc

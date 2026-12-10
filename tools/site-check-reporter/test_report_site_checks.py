@@ -156,7 +156,7 @@ class FakeFulfillmentApi:
                    "notes", "collection", "confirmed"}
         entry_keys = {"label", "requested_url", "ok", "http_status", "final_url", "error", "redirect_hops", "skipped"}
         probe_keys = {"error", "http_status", "response_time_ms", "tls_valid", "tls_expires_on", "domain_expires_on", "domain_expiry_source",
-                      "domain_lookup_error", "redirects_to_https", "robots_txt_status", "robots_blocks_all", "sitemap_status",
+                      "domain_lookup_error", "tls_lookup_error", "redirects_to_https", "robots_txt_status", "robots_blocks_all", "sitemap_status",
                       "sitemap_url_count", "homepage_marker_found", "homepage_noindex"}
         labels = {"https_apex", "http_apex", "https_www", "http_www", "https_host", "http_host"}
         entries = data.get("entry_points", [])
@@ -168,13 +168,17 @@ class FakeFulfillmentApi:
                         and len(entries) <= 8 and len(json.dumps(entries)) <= 6000
                         and all(set(e) <= entry_keys and e["label"] in labels and len(e.get("error", "")) <= 300 for e in entries)
                         and set(data.get("probe", {})) <= probe_keys
-                        and len(data.get("probe", {}).get("domain_lookup_error", "x")) <= 200
+                        and 1 <= len(data.get("probe", {}).get("domain_lookup_error", "x")) <= 200
+                        and 1 <= len(data.get("probe", {}).get("tls_lookup_error", "x")) <= 200
                         and all(set(n) == {"check", "detail"} and n["check"] in CHECKS and len(n["detail"]) <= 300 for n in data.get("notes", []))
                         and (data.get("collection") is None or data["collection"]["status"] == "ok" or len(data["collection"].get("reason", "")) >= 3)
                         and self.today - dt.timedelta(days=7) <= day <= self.today + dt.timedelta(days=1))
             if shape_ok and "observed_at" in data:
                 seen = dt.datetime.fromisoformat(data["observed_at"].replace("Z", "+00:00"))
                 shape_ok = abs((seen.date() - day).days) <= 1
+            elif shape_ok and abs((day - self.today).days) > 1:
+                # Revision 2, section 6: an older day without observed_at is refused, not dated now.
+                return self.error(400, "INVALID_INPUT", "This check date is not today. Send observed_at.")
         except (KeyError, ValueError, TypeError):
             shape_ok = False
         if not shape_ok:
@@ -244,27 +248,42 @@ class FakeFulfillmentApi:
         if probe.get("tls_valid") is False:
             checks["tls"] = "fail"
         elif probe.get("tls_expires_on") or probe.get("tls_valid"):
-            checks["tls"] = "pass"
+            checks["tls"] = "pass"          # a real measurement decides, even next to tls_lookup_error
         if probe.get("domain_expires_on") and not probe.get("domain_lookup_error"):
             checks["domain_expiry"] = "pass"
         return checks
 
     def op_get_health_reports(self, data):
-        if set(data) != {"client_id", "site_url", "check_date"}:
+        if not {"client_id", "site_url", "check_date"} <= set(data) <= {"client_id", "site_url", "check_date", "submission_id", "limit"}:
             return self.error(400, "INVALID_INPUT")
-        reports = [] if self.hide_reports else self.reports.get((data["client_id"], data["site_url"], data["check_date"]), [])
-        return {"site_url": data["site_url"], "check_date": data["check_date"],
-                "reports": [{k: v for k, v in r.items() if not k.startswith("_")} for r in reports]}
+        site = self._site_for(data["client_id"], data["site_url"])
+        reports = [] if self.hide_reports or site is None else self.reports.get((data["client_id"], site["site_url"], data["check_date"]), [])
+        if "submission_id" in data:
+            reports = [r for r in reports if r["submission_id"] == data["submission_id"]]
+        newest_first = list(reversed(reports))
+        return {"site_url": data["site_url"], "check_date": data["check_date"], "total": len(newest_first),
+                "reports": [{k: v for k, v in r.items() if not k.startswith("_")} for r in newest_first[: data.get("limit", 50)]]}
 
     def op_report_routine_run(self, data):
-        allowed = {"routine_key", "status", "run_id", "started_at", "finished_at", "collection_ok", "items_processed", "items_failed", "note"}
-        if not set(data) <= allowed or data.get("status") not in ("succeeded", "partial", "failed", "skipped") or len(data.get("note", "")) > 500:
+        compared = ["status", "started_at", "finished_at", "collection_ok", "items_processed", "items_failed", "items_skipped", "note"]
+        if (not {"routine_key", "run_id", "status"} <= set(data) <= {"routine_key", "run_id", *compared}
+                or data["status"] not in ("succeeded", "partial", "failed", "skipped") or len(data.get("note", "")) > 500
+                or not re.fullmatch(r"[A-Za-z0-9._:\-]{8,200}", data["run_id"])):
             return self.error(400, "INVALID_INPUT")
         if not self.routine_active:
-            return self.error(409, "CONFLICT")
-        duplicate = data["run_id"] in self.runs
-        self.runs.setdefault(data["run_id"], dict(data))
-        return {"routine": {"routine_key": data["routine_key"]}, "run": self.runs[data["run_id"]], "duplicate": duplicate}
+            return self.error(409, "CONFLICT", "The routine is not registered as active.")
+        stored = self.runs.get(data["run_id"])
+        if stored is None:
+            stored = self.runs[data["run_id"]] = {**data, "revision": 1, "updated_at": None}
+            return {"routine": {"routine_key": data["routine_key"]}, "run": stored, "duplicate": False, "updated": False}
+        changed = {k: data[k] for k in compared if k in data and data[k] != stored.get(k)}   # a field left out keeps its value
+        if not changed:
+            return {"routine": {"routine_key": data["routine_key"]}, "run": stored, "duplicate": True, "updated": False}
+        rank = {"failed": 0, "skipped": 0, "partial": 1, "succeeded": 2}
+        if rank[data["status"]] < rank[stored["status"]] and not data.get("finished_at", "") > stored.get("finished_at", ""):
+            return self.error(409, "CONFLICT", "This would make the stored run worse without a later finished_at.")
+        stored.update(changed, revision=stored["revision"] + 1, updated_at="fake-now")
+        return {"routine": {"routine_key": data["routine_key"]}, "run": stored, "duplicate": False, "updated": True}
 
 
 class ReporterTestCase(unittest.TestCase):
@@ -330,7 +349,7 @@ class ReporterTestCase(unittest.TestCase):
 class MappingTests(ReporterTestCase):
     def test_allowed_site_delivered_and_unmapped_site_reported(self):
         code = self.run_reporter("collector_healthy.json")
-        self.assertEqual(code, rsc.EXIT_PARTIAL)                       # one site is unmapped
+        self.assertEqual(code, rsc.EXIT_OK)                            # an unmapped site is out of scope, not a failure
         run = self.last_run()
         self.assertEqual(run["counts"], {"delivered": 6, "duplicate": 0, "pending": 0, "unmapped": 1, "expired": 0, "refused": 0})
         self.assertTrue(run["environment_confirmed"])
@@ -340,14 +359,17 @@ class MappingTests(ReporterTestCase):
         self.assertEqual(self.pending(), [])
         self.assertEqual(len(self.api.stored()), 6)
         self.assertEqual(self.api.ops("find_monitored_site")[0]["input"], {"platform": "duda", "platform_site_id": "s-alpha001"})
-        self.assertEqual(list(self.api.runs.values())[0]["status"], "partial")
+        run = list(self.api.runs.values())[0]
+        self.assertEqual((run["status"], run["items_processed"], run["items_failed"], run["items_skipped"]), ("succeeded", 6, 0, 1))
+        self.assertIn("not mapped, out of scope: s-fox00006 www.foxtrot-unmapped.invalid", self.stdout)   # still shown
         self.assert_key_nowhere()
 
     def test_every_site_mapped_and_delivered_is_success(self):
         code = self.run_reporter(self.variant("collector_healthy.json", self.drop("s-fox00006")))
         self.assertEqual(code, rsc.EXIT_OK)
         run = list(self.api.runs.values())[0]
-        self.assertEqual((run["status"], run["collection_ok"], run["items_processed"], run["items_failed"]), ("succeeded", True, 6, 0))
+        self.assertEqual((run["status"], run["collection_ok"], run["items_processed"], run["items_failed"], run["items_skipped"]),
+                         ("succeeded", True, 6, 0, 0))
         self.assertEqual(run["routine_key"], "duda-daily-monitor")
 
     def test_site_recorded_but_not_active_is_unmapped(self):
@@ -513,14 +535,15 @@ class EvidenceTests(ReporterTestCase):
         stored = self.api.reports[(CLIENT_E, "https://www.echo-client.invalid/", "2026-12-09")][0]
         self.assertEqual(stored["checks"]["domain_expiry"], "unknown")
 
-    def test_tls_probe_error_is_a_note_not_a_diagnosis(self):
+    def test_tls_probe_error_is_a_lookup_error_not_a_diagnosis(self):
         self.run_reporter("collector_incident.json")
         sent = self.sent("www.bravo-client")[0]
-        self.assertNotIn("tls_valid", sent["probe"])
+        self.assertEqual(sent["probe"]["tls_lookup_error"], "TimeoutError: timed out")
+        self.assertNotIn("tls_valid", sent["probe"])                    # never "the certificate is invalid"
         self.assertNotIn("tls_expires_on", sent["probe"])
         self.assertNotIn("error", sent["probe"])
-        self.assertEqual(sent["notes"][0]["check"], "tls")
-        self.assertEqual(sent["collection"]["status"], "partial")
+        self.assertNotIn("notes", sent)
+        self.assertEqual(sent["collection"], {"status": "partial", "reason": "Certificate probe failed for this site"})
         stored = self.api.reports[(CLIENT_B, "https://www.bravo-client.invalid/", "2026-12-09")][0]
         self.assertEqual(stored["checks"]["tls"], "unknown")
 
@@ -532,7 +555,7 @@ class EvidenceTests(ReporterTestCase):
         for item in sent:
             self.assertNotIn("checks", item)
             self.assertEqual(set(item.get("probe", {})) & NEVER_MEASURED, set())
-            self.assertTrue(all(n["check"] in ("tls", "domain_expiry") for n in item.get("notes", [])))
+            self.assertNotIn("notes", item)
         for report in self.api.stored():
             for check in ("robots_txt", "sitemap", "homepage_content", "indexability"):
                 self.assertEqual(report["checks"][check], "unknown")
@@ -640,6 +663,8 @@ class DeliveryTests(ReporterTestCase):
         self.assertEqual((counts["delivered"], counts["duplicate"]), (0, 6))
         self.assertEqual(len(self.api.stored()), 6)                    # one stored report per site, not two
         self.assertEqual(len(self.api.runs), 1)                        # the run receipt is idempotent too
+        self.assertEqual(list(self.api.runs.values())[0]["revision"], 1)
+        self.assertTrue(self.last_run()["routine_run"]["duplicate"])
         self.assertEqual(self.pending(), [])
 
     def test_same_day_recovery_is_a_new_submission(self):
@@ -673,6 +698,8 @@ class DeliveryTests(ReporterTestCase):
         self.assertEqual(self.last_run()["counts"]["pending"], 6)
         self.assertEqual(self.api.ops("report_routine_run")[-1]["input"]["status"], "partial")
         ids = {p["submission_id"] for p in pending}
+        first_run_id = self.last_run()["run_id"]
+        self.assertEqual((self.api.runs[first_run_id]["items_processed"], self.api.runs[first_run_id]["items_failed"]), (6, 6))
         self.assert_key_nowhere()
 
         self.api.failures.clear()
@@ -684,6 +711,14 @@ class DeliveryTests(ReporterTestCase):
         self.assertEqual(self.last_run()["counts"]["delivered"], 12)
         self.assertEqual(self.pending(), [])
         self.assertEqual(len(self.api.stored()), 12)
+        # The earlier run is reported again under its own id, now complete.
+        self.assertEqual(len(self.api.runs), 2)
+        first = self.api.runs[first_run_id]
+        self.assertEqual((first["status"], first["revision"], first["items_processed"], first["items_failed"], first["items_skipped"]),
+                         ("succeeded", 2, 6, 0, 1))
+        self.assertEqual(first["finished_at"], "2026-12-09T17:00:00Z")   # the stored times were not moved
+        self.assertEqual([(r["run_id"], r["status"], r["updated"]) for r in self.last_run()["earlier_runs_updated"]],
+                         [(first_run_id, "succeeded", True)])
 
     def test_network_failure_stays_pending(self):
         self.api.close()
@@ -706,6 +741,9 @@ class DeliveryTests(ReporterTestCase):
         counts = self.last_run()["counts"]
         self.assertEqual((counts["duplicate"], counts["pending"]), (6, 0))   # acknowledged only once it can be read back
         self.assertEqual(len(self.api.stored()), 6)
+        run = self.last_run()["routine_run"]
+        self.assertEqual((run["status"], run["updated"]), ("succeeded", True))   # same run id, better status
+        self.assertEqual(len(self.api.runs), 1)
 
     def test_readback_mismatch_stays_pending(self):
         original = self.api.op_get_health_reports
@@ -756,13 +794,194 @@ class DeliveryTests(ReporterTestCase):
 
     def test_limit_restricts_the_rows_read(self):
         code = self.run_reporter("collector_healthy.json", "--limit", "1")
-        self.assertEqual(code, rsc.EXIT_PARTIAL)                       # the other rows were not reported
+        self.assertEqual(code, rsc.EXIT_OK)                            # rows left out on purpose are out of scope
         self.assertEqual(len(self.api.ops("record_health_check")), 1)
+        run = list(self.api.runs.values())[0]
+        self.assertEqual((run["status"], run["items_processed"], run["items_skipped"]), ("succeeded", 1, 6))
 
     def test_requests_are_paced(self):
         self.run_reporter("collector_healthy.json")
         self.assertTrue(self.sleeps)
         self.assertTrue(all(0 < s <= 0.6 for s in self.sleeps))        # 100 a minute
+
+
+class RevisionTwoTests(ReporterTestCase):
+    """One test or more for each change made for Revision 2 of the contract."""
+
+    # 1. certificate probe failed
+    def test_tls_expiry_read_despite_an_error_sends_the_date_and_no_lookup_error(self):
+        def mutate(data):
+            data["rows"][0]["tls"] = {"expires": "2026-12-01", "error": "certificate verify failed"}
+        self.run_reporter(self.variant("collector_healthy.json", mutate))
+        probe = self.sent("alpha-client")[0]["probe"]
+        self.assertEqual(probe["tls_expires_on"], "2026-12-01")         # the measured date is passed on; the API judges it
+        self.assertNotIn("tls_lookup_error", probe)
+        self.assertNotIn("tls_valid", probe)
+        self.assertNotIn("error", probe)
+
+    def test_tls_lookup_error_is_clipped_to_the_limit(self):
+        def mutate(data):
+            data["rows"][0]["tls"] = {"expires": None, "error": "x" * 900}
+        self.run_reporter(self.variant("collector_healthy.json", mutate))
+        self.assertEqual(len(self.sent("alpha-client")[0]["probe"]["tls_lookup_error"]), 200)
+        self.assertEqual(self.outcome("s-alpha001")["outcome"], "delivered")
+
+    # 2. read-back by submission id
+    def test_readback_asks_for_the_submission_and_expects_exactly_one(self):
+        self.run_reporter("collector_healthy.json")
+        records, reads = self.api.ops("record_health_check"), self.api.ops("get_health_reports")
+        self.assertEqual(len(reads), 6)
+        self.assertEqual([r["input"]["submission_id"] for r in reads], [r["input"]["submission_id"] for r in records])
+        self.assertTrue(all(set(r["input"]) == {"client_id", "site_url", "check_date", "submission_id"} for r in reads))
+
+    def test_readback_works_on_a_day_with_more_than_100_reports(self):
+        key = (CLIENT_A, "https://www.alpha-client.invalid/", "2026-12-09")
+        self.api.reports[key] = [{"id": f"old-{i}", "submission_id": f"someone-else:{i:04d}", "check_date": "2026-12-09", "checks": {},
+                                  "collection_status": "ok", "_input": {}} for i in range(150)]
+        self.run_reporter("collector_healthy.json")
+        self.assertEqual(self.outcome("s-alpha001")["outcome"], "delivered")
+        self.assertEqual(len(self.api.reports[key]), 151)
+
+    def test_readback_total_other_than_one_stays_pending(self):
+        original = self.api.op_get_health_reports
+
+        def doubled(data):
+            answer = original(data)
+            answer["reports"] = answer["reports"] * 2
+            answer["total"] = 2
+            return answer
+        self.api.op_get_health_reports = doubled
+        self.assertEqual(self.run_reporter("collector_healthy.json"), rsc.EXIT_PARTIAL)
+        self.assertTrue(all(p["last_error_class"] == "READBACK_MISMATCH" for p in self.pending()))
+        self.assertEqual(len(self.pending()), 6)
+
+    def test_readback_with_a_different_observed_at_stays_pending(self):
+        original = self.api.op_get_health_reports
+
+        def redated(data):
+            answer = original(data)
+            for report in answer["reports"]:
+                report["observed_at"] = "2026-12-09T16:59:00+00:00"
+            return answer
+        self.api.op_get_health_reports = redated
+        self.run_reporter("collector_healthy.json")
+        self.assertEqual(len(self.pending()), 6)
+
+    # 3. one stable run id; better repeat updates; worse repeat leaves the stored run alone
+    def test_run_id_is_stable_and_has_no_status_in_it(self):
+        self.api.failures.append({"operation": "record_health_check", "status": 503, "code": "UPSTREAM_UNAVAILABLE", "times": None})
+        self.run_reporter("collector_healthy.json")
+        partial_id = self.last_run()["run_id"]
+        self.api.failures.clear()
+        self.now = NOW + dt.timedelta(hours=2)
+        self.run_reporter("collector_healthy.json")
+        self.assertEqual(self.last_run()["run_id"], partial_id)
+        self.assertRegex(partial_id, r"^duda-daily-monitor:2026-12-09:[0-9a-f]{16}$")
+        self.assertEqual(list(self.api.runs), [partial_id])            # one row for the run, always
+        run = self.api.runs[partial_id]
+        self.assertEqual((run["status"], run["revision"], run["items_failed"]), ("succeeded", 2, 0))
+        self.assertEqual([r["input"]["status"] for r in self.api.ops("report_routine_run")], ["partial", "succeeded"])
+        self.assertEqual(self.last_run()["routine_run"]["updated"], True)
+        sent = self.api.ops("report_routine_run")
+        self.assertEqual(sent[0]["input"]["finished_at"], sent[1]["input"]["finished_at"])   # the repeat is not dressed up as later
+
+    def test_worse_repeat_gets_conflict_and_the_stored_run_is_left_alone(self):
+        self.assertEqual(self.run_reporter("collector_healthy.json"), rsc.EXIT_OK)
+        run_id = self.last_run()["run_id"]
+        self.now = NOW + dt.timedelta(hours=1)
+        code = self.run_reporter("collector_healthy.json", "--run-valid", "false", "--run-invalid-reason", "operator doubt")
+        self.assertEqual(code, rsc.EXIT_UNTRUSTED)
+        self.assertEqual((self.api.runs[run_id]["status"], self.api.runs[run_id]["revision"]), ("succeeded", 1))
+        routine = self.last_run()["routine_run"]
+        self.assertEqual((routine["status"], routine["reported"], routine["kept_stored"], routine["stored_status"]),
+                         ("failed", True, True, "succeeded"))
+        self.assertNotIn("error", routine)
+        self.assertEqual(len(self.api.runs), 1)
+
+    def test_failed_resend_after_success_does_not_downgrade_the_run(self):
+        self.run_reporter("collector_healthy.json")
+        self.api.failures.append({"operation": "record_health_check", "status": 503, "code": "UPSTREAM_UNAVAILABLE", "times": None})
+        self.run_reporter("collector_healthy.json")                    # same evidence again while the API is down
+        run = list(self.api.runs.values())[0]
+        self.assertEqual((run["status"], run["revision"]), ("succeeded", 1))   # already read back once: still delivered
+        self.assertEqual(self.last_run()["routine_run"]["status"], "succeeded")
+
+    def test_conflict_on_a_first_report_is_still_an_error(self):
+        self.api.routine_active = False
+        self.run_reporter("collector_healthy.json")
+        routine = self.last_run()["routine_run"]
+        self.assertEqual((routine["reported"], routine["error"]), (False, "CONFLICT"))
+        self.assertNotIn("kept_stored", routine)
+
+    # 4. unmapped sites are out of scope
+    def test_unmapped_sites_are_skipped_items_and_the_run_succeeds(self):
+        self.api.sites = [s for s in self.api.sites if s["client_id"] in (CLIENT_A, CLIENT_B)]
+        code = self.run_reporter("collector_healthy.json")
+        self.assertEqual(code, rsc.EXIT_OK)
+        run = self.api.ops("report_routine_run")[0]["input"]
+        self.assertEqual((run["status"], run["collection_ok"], run["items_processed"], run["items_failed"], run["items_skipped"]),
+                         ("succeeded", True, 3, 0, 4))
+        self.assertEqual(sorted(u["site_name"] for u in self.last_run()["unmapped"]), ["s-delta004", "s-echo0005", "s-fox00006", "s-golf0007"])
+        self.assertEqual(self.stdout.count("not mapped, out of scope"), 4)
+        self.assertEqual(self.pending(), [])
+
+    def test_mapped_site_pending_makes_the_run_partial_unmapped_does_not(self):
+        self.api.failures.append({"operation": "record_health_check", "status": 503, "code": "UPSTREAM_UNAVAILABLE", "times": 4})
+        code = self.run_reporter("collector_healthy.json")             # the first mapped site exhausts its attempts
+        self.assertEqual(code, rsc.EXIT_PARTIAL)
+        run = self.api.ops("report_routine_run")[0]["input"]
+        self.assertEqual((run["status"], run["collection_ok"], run["items_processed"], run["items_failed"], run["items_skipped"]),
+                         ("partial", True, 6, 1, 1))
+
+    def test_mapped_site_refused_makes_the_run_partial(self):
+        self.api.disabled_clients.add(CLIENT_D)
+        self.run_reporter("collector_healthy.json")
+        run = self.api.ops("report_routine_run")[0]["input"]
+        self.assertEqual((run["status"], run["items_processed"], run["items_failed"], run["items_skipped"]), ("partial", 6, 1, 1))
+
+    # 5. late and backlog deliveries carry the original observed_at
+    def test_backlog_delivered_days_later_carries_the_original_observed_at(self):
+        self.api.failures.append({"operation": "record_health_check", "status": 503, "code": "UPSTREAM_UNAVAILABLE", "times": None})
+        self.run_reporter("collector_healthy.json")
+        self.api.failures.clear()
+        self.api.requests.clear()
+        self.now = NOW + dt.timedelta(days=3)
+        self.api.today = self.now.date()                               # the fake refuses an older day without observed_at
+        code = self.run_reporter(self.variant("collector_healthy.json", lambda d: d.update(checked_at="2026-12-12T12:31:04Z")))
+        self.assertEqual(code, rsc.EXIT_OK)
+        sent = [r["input"] for r in self.api.ops("record_health_check")]
+        late = [s for s in sent if s["check_date"] == "2026-12-09"]
+        self.assertEqual(len(late), 6)
+        self.assertTrue(all(s["observed_at"] == "2026-12-09T12:31:04Z" for s in late))
+        self.assertEqual(self.last_run()["counts"], {"delivered": 12, "duplicate": 0, "pending": 0, "unmapped": 1, "expired": 0, "refused": 0})
+        stored = self.api.reports[(CLIENT_A, "https://www.alpha-client.invalid/", "2026-12-09")][0]
+        self.assertEqual(stored["observed_at"], "2026-12-09T12:31:04Z")
+
+    def test_every_report_carries_observed_at(self):
+        for fixture in ("collector_healthy.json", "collector_incident.json", "collector_mass_block.json", "collector_alt_shape.json"):
+            self.run_reporter(fixture)
+        sent = [r["input"] for r in self.api.ops("record_health_check")]
+        self.assertGreaterEqual(len(sent), 18)
+        self.assertTrue(all(re.fullmatch(r"2026-12-09T\d\d:\d\d:\d\dZ", s.get("observed_at", "")) for s in sent))
+
+    def test_input_that_cannot_be_dated_sends_nothing(self):
+        undated = self.variant("collector_healthy.json", lambda d: d.pop("checked_at"), "undated.json")
+        self.assertEqual(self.run_reporter(undated, "--check-date", "2026-12-09"), rsc.EXIT_INPUT)
+        self.assertEqual(self.run_reporter("collector_healthy.json", "--check-date", "2026-12-05"), rsc.EXIT_INPUT)   # date and time disagree
+        self.assertEqual(self.api.requests, [])
+        self.assertEqual(self.pending(), [])
+
+    def test_queued_report_without_observed_at_is_not_sent(self):
+        self.api.failures.append({"operation": "record_health_check", "status": 503, "code": "UPSTREAM_UNAVAILABLE", "times": None})
+        self.run_reporter("collector_healthy.json", "--limit", "1")
+        self.api.failures.clear()
+        self.api.requests.clear()
+        ledger = json.loads((self.state / "pending.json").read_text())
+        del ledger["entries"][0]["payload"]["observed_at"]             # as if written by an older version
+        (self.state / "pending.json").write_text(json.dumps(ledger))
+        self.run_reporter("collector_healthy.json", "--limit", "1")
+        self.assertEqual(self.api.ops("record_health_check"), [])
+        self.assertEqual(self.outcome("s-alpha001")["code"], "LOCAL_NO_OBSERVED_AT")
 
 
 class DryRunAndInputTests(ReporterTestCase):
