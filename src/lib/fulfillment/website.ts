@@ -20,7 +20,7 @@ import {
 /** A page without its full text, which this screen never reads. */
 export type WebsitePageRow = Omit<Tables<"website_pages">, "full_content">;
 export const WEBSITE_PAGE_COLUMNS =
-  "id, client_id, url, page_path, canonical_url, page_title, h1, meta_description, page_type, content_status, content_topic, index_status, is_indexable, http_status, word_count, last_crawled_at, published_on, classification_status, discovery_method, data_source, source_url, provider_result_id, first_discovered_on, last_verified_at, verification_status, record_key, created_at, updated_at";
+  "id, client_id, url, page_path, canonical_url, page_title, h1, meta_description, page_type, content_status, content_topic, index_status, is_indexable, http_status, word_count, last_crawled_at, published_on, classification_status, discovery_method, data_source, source_url, provider_result_id, first_discovered_on, last_verified_at, verification_status, record_key, created_at, updated_at, verified_by";
 
 export type HealthCheckRow = Tables<"website_health_checks">;
 export type DomainRow = Tables<"client_domains">;

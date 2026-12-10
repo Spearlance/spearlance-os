@@ -60,6 +60,7 @@ function page(id: string, path: string, overrides: Partial<WebsitePageRow> = {})
     first_discovered_on: "2026-11-01",
     last_verified_at: null,
     verification_status: "verified",
+    verified_by: null,
     record_key: null,
     created_at: "2026-11-01T00:00:00Z",
     updated_at: "2026-11-01T00:00:00Z",
