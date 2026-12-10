@@ -1012,6 +1012,15 @@ if "monitoring" in SECTIONS:
            day(3): "collection_failed", day(4): "partial_pass"} and rows[day(0)].get("untested") == [] and rows[day(4)].get("coverage_label") == "2 of 8 checks tested",
           f"{s} { {k: (v.get('health_summary'), v.get('coverage_label')) for k, v in rows.items()} }")
 
+    # ---- day 5: eight stated passes with no measurement at all ----------------------------------
+    ALL8 = ["reachability", "tls", "domain_expiry", "https_redirect", "robots_txt", "sitemap", "homepage_content", "indexability"]
+    s, d = hc(5, "d5-stated-only", observed_at=at(5, "10"), checks={k: "pass" for k in ALL8})
+    r = data(s, d); cov = r.get("coverage", {})
+    check(P + "eight stated passes with no measurement never read as fully tested or pass", ok(s, d) and r.get("summary") != "pass"
+          and cov.get("fully_tested") is False and r.get("this_report", {}).get("checks", {}).get("reachability") == "unknown"
+          and any(o.get("check") == "reachability" and o.get("stated") == "pass" and o.get("derived") == "unknown" for o in r.get("overrides", [])),
+          f"{s} {str(d)[:900]}")
+
     # ---- a check that does not run daily -------------------------------------------------------------
     s, d = xapi("list_check_types", {})
     types = {t["key"]: t for t in data(s, d).get("check_types", [])}
@@ -1134,7 +1143,7 @@ if "monitoring" in SECTIONS:
         s, d = api("save_routine", {"routine_key": key, "registry_status": "retired"}, who="admin")
         c2.append(ok(s, d) and data(s, d)["routine"].get("state") == "retired")
     check(P + "clean-up: the three synthetic register entries are retired", all(c2), c2)
-    left.append(f"monitoring: monitored site {SITE} (platform duda, id {PSID}), retired, with its append-only health history: 5 day rows, 10 report rows, 1 weekly check row")
+    left.append(f"monitoring: monitored site {SITE} (platform duda, id {PSID}), retired, with its append-only health history: 6 day rows, 11 report rows, 1 weekly check row")
     left.append(f"monitoring: register entries {AP} and {AD} (retired) and {MON} (retired; fixed key, reused and re-activated by every run) with 1 run row per run")
 
 # @@EXTRA-END@@
