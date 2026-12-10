@@ -40,6 +40,9 @@ vi.mock("@/components/fulfillment/website/WebsiteManagement", () => ({
 vi.mock("@/components/fulfillment/local-seo/LocalSeo", () => ({
   LocalSeo: () => <div data-testid="screen">local-seo</div>,
 }));
+vi.mock("@/components/fulfillment/ai-visibility/AiVisibility", () => ({
+  AiVisibility: () => <div data-testid="screen">ai-visibility</div>,
+}));
 vi.mock("@/components/fulfillment/google-ads/GoogleAds", () => ({
   GoogleAds: () => <div data-testid="screen">google-ads</div>,
 }));
@@ -58,7 +61,7 @@ function open(slug: string) {
 }
 
 const GATED = /have not been confirmed yet/;
-const PLACEHOLDER = /Its working screens have not been built yet/;
+const PLACEHOLDER = /Its working screens have not been built yet/; // no module uses the placeholder any more
 
 describe("FulfillmentModule", () => {
   beforeEach(() => {
@@ -74,6 +77,7 @@ describe("FulfillmentModule", () => {
     ["seo", "seo", "seo"],
     ["authority", "authority", "authority"],
     ["website", "website", "website"],
+    ["ai-visibility", "ai-visibility", "ai_visibility"],
     ["local-seo", "local-seo", "local_seo"],
     ["google-ads", "google-ads", "google_ads"],
   ])("shows the working screen for %s with the Work panel below it", (slug, screenName, moduleKey) => {
@@ -84,13 +88,6 @@ describe("FulfillmentModule", () => {
     expect(screen.queryByText(GATED)).not.toBeInTheDocument();
     const order = screen.getByTestId("screen").compareDocumentPosition(screen.getByTestId("work-panel"));
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("keeps the earlier placeholder for AI Visibility", () => {
-    open("ai-visibility");
-    expect(screen.getByText(PLACEHOLDER)).toBeInTheDocument();
-    expect(screen.queryByText(GATED)).not.toBeInTheDocument();
-    expect(screen.getByTestId("work-panel")).toHaveTextContent("ai_visibility");
   });
 
   it("shows not found for a module that does not exist", () => {
