@@ -24,6 +24,7 @@
 // clear it where the field says so.
 
 import { z } from "https://esm.sh/zod@3.23.8";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.75.0";
 import { READ_TOOL, WRITE_TOOL } from "./opsKit.ts";
 import type { OpsCaller, OpsFactory, OpsHelpers, OpsTool } from "./opsKit.ts";
 
@@ -186,7 +187,32 @@ const schemas = {
   regenerate_expert_portal_link: z.object({ client_id: uuid, entity_id: uuid }).strict(),
   revoke_expert_portal_link: z.object({ client_id: uuid, entity_id: uuid }).strict(),
   reset_expert_portal_password: z.object({ client_id: uuid, entity_id: uuid }).strict(),
+
+  // Remove an expert's photo (soft delete; the stored file is deleted too). PEOPLE ONLY, not an MCP tool.
+  remove_expert_image: z.object({ client_id: uuid, image_id: uuid }).strict(),
 };
+
+const IMAGE_BUCKET = "expert-media";
+const IMAGE_URL_SECONDS = 3600;
+function storageClient() {
+  return createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+/** Replaces each image's storage path with a one-hour signed URL. The path itself is never returned. */
+async function signImages(images: unknown): Promise<unknown[]> {
+  if (!Array.isArray(images) || images.length === 0) return [];
+  const rows = images.filter((i): i is Record<string, unknown> => !!i && typeof i === "object" && typeof (i as Record<string, unknown>).storage_path === "string");
+  const paths = rows.map((i) => i.storage_path as string);
+  const { data } = await storageClient().storage.from(IMAGE_BUCKET).createSignedUrls(paths, IMAGE_URL_SECONDS);
+  const byPath = new Map<string, string>();
+  for (const d of (data ?? []) as { path: string | null; signedUrl: string | null }[]) if (d.path && d.signedUrl) byPath.set(d.path, d.signedUrl);
+  const expires = new Date(Date.now() + IMAGE_URL_SECONDS * 1000 - 5000).toISOString();
+  return rows.map((i) => {
+    const { storage_path, ...rest } = i;
+    return { ...rest, url: byPath.get(storage_path as string) ?? null, url_expires_at: expires };
+  });
+}
 
 type In<K extends keyof typeof schemas> = z.infer<(typeof schemas)[K]>;
 type Row = Record<string, unknown>;
@@ -239,7 +265,19 @@ export const expertOps: OpsFactory = (h: OpsHelpers) => {
       await authority(caller, i.client_id);
       const result = await h.call(caller, "fulfillment_expert_overview", { _client_id: i.client_id, _entity_id: i.entity_id });
       const experts = Array.isArray(result.experts) ? (result.experts as Row[]) : [];
-      return { expert: experts[0] ?? null, as_of: result.as_of ?? null };
+      const expert = experts[0] ?? null;
+      if (expert) expert.images = await signImages(expert.images);
+      return { expert, as_of: result.as_of ?? null };
+    },
+
+    // PEOPLE ONLY. The database refuses agents again.
+    async remove_expert_image(caller: OpsCaller, i: In<"remove_expert_image">) {
+      await peopleOnly(caller, i.client_id);
+      const out = await h.call(caller, "fulfillment_remove_expert_image", { _client_id: i.client_id, _image_id: i.image_id });
+      if (typeof out.storage_path === "string") {
+        try { await storageClient().storage.from(IMAGE_BUCKET).remove([out.storage_path]); } catch { console.error("[fulfillment] photo file cleanup failed"); }
+      }
+      return { image_id: out.image_id, removed: true };
     },
 
     async save_expert_details(caller: OpsCaller, i: In<"save_expert_details">) {
@@ -466,7 +504,7 @@ export const expertOps: OpsFactory = (h: OpsHelpers) => {
     },
     {
       name: "get_expert",
-      description: "Everything recorded about ONE expert: the entity, details (bios, headshot, preferred topics, onboarding stage, the client-contact id), profiles, credentials, memberships, permissions with is_active and is_expired worked out for today (UTC), services and media features. A client contact's email and phone are never returned. Read-only. Needs an active Authority module.",
+      description: "Everything recorded about ONE expert: the entity, details (bios, headshot, preferred topics, onboarding stage, the client-contact id), photos (id, kind, caption, alt text, size, verification and a one-hour signed url; read-only), profiles, credentials, memberships, permissions with is_active and is_expired worked out for today (UTC), services and media features. A client contact's email and phone are never returned. Read-only. Needs an active Authority module.",
       annotations: READ_TOOL,
       inputSchema: {
         type: "object",

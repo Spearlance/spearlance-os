@@ -213,7 +213,8 @@ export type VerifiableType =
   | "authority_opportunity"
   | "client_domain"
   | "tool"
-  | "expert_details";
+  | "expert_details"
+  | "expert_image";
 /** History also covers two record types that have no verification status. */
 export type HistoryType = VerifiableType | "expert_permission" | "client_contact" | "business_info";
 
@@ -284,6 +285,7 @@ const HISTORY_TABLES: Partial<Record<HistoryType, string>> = {
   authority_profile: "authority_entity_profiles",
   authority_opportunity: "authority_opportunities",
   expert_details: "authority_expert_details",
+  expert_image: "authority_expert_images",
   expert_permission: "expert_permissions",
   client_domain: "client_domains",
   tool: "marketing_tools",

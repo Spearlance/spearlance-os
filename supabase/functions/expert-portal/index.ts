@@ -21,6 +21,15 @@
 //   save_membership               link token + session + { id?, data }
 //   save_profile_url              link token + session + { id?, data }
 //   submit_onboarding             link token + session.
+//   begin_image_upload            link token + session + { mime_type, size_bytes, image_kind }. Returns a ONE-TIME
+//                                 signed upload URL for exactly one server-chosen path in the private bucket.
+//   confirm_image_upload          link token + session + { image_id, width?, height? }. The function itself looks at
+//                                 the stored object (real size, first bytes) and refuses and deletes anything that is
+//                                 not a real JPEG, PNG or WebP of at most 10 MB; the client's type is never trusted.
+//   update_image                  link token + session + { image_id, caption?, alt_text?, make_main? }
+//   remove_image                  link token + session + { image_id }. Soft delete; the stored object is deleted.
+//   get_profile now carries `images`: id, kind, caption, alt_text, review, width, height and a 1-hour signed READ URL.
+//   The storage path and bucket name are never returned (only inside the signed URLs themselves).
 //
 // This function never queries a table. It calls the SECURITY DEFINER functions expert_portal_*,
 // executable only by service_role, which do ALL authorization: link status, expert and client
@@ -58,6 +67,10 @@ function json(status: number, body: unknown): Response {
 const NOT_FOUND = () => json(404, { error: "not_found" });
 
 const MAX_BODY_BYTES = 120_000;
+const BUCKET = "expert-media";
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const READ_URL_SECONDS = 3600;
+const IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 // ---------------------------------------------------------------------------
 // Input. Limits match the table constraints; the database checks them again.
@@ -108,6 +121,10 @@ const profileUrlSchema = z.object({
   profile_url: httpUrl.optional(),
 }).strict();
 
+const imageId = z.string().uuid();
+const dimension = z.number().int().min(1).max(20000).optional();
+const imageText = z.union([z.string().trim().max(300), z.null()]).optional();
+
 const password = z.string().min(1).max(200);
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("check") }).strict(),
@@ -120,6 +137,10 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save_credential"), id: optId, data: credentialSchema }).strict(),
   z.object({ action: z.literal("save_membership"), id: optId, data: membershipSchema }).strict(),
   z.object({ action: z.literal("save_profile_url"), id: optId, data: profileUrlSchema }).strict(),
+  z.object({ action: z.literal("begin_image_upload"), mime_type: z.enum(IMAGE_MIMES), size_bytes: z.number().int().min(1).max(MAX_IMAGE_BYTES), image_kind: z.enum(["main", "additional"]) }).strict(),
+  z.object({ action: z.literal("confirm_image_upload"), image_id: imageId, width: dimension, height: dimension }).strict(),
+  z.object({ action: z.literal("update_image"), image_id: imageId, caption: imageText, alt_text: imageText, make_main: z.boolean().optional() }).strict(),
+  z.object({ action: z.literal("remove_image"), image_id: imageId }).strict(),
 ]);
 
 // Field names only. Never the offending value.
@@ -141,10 +162,31 @@ function fieldNames(error: z.ZodError): string[] {
 // ---------------------------------------------------------------------------
 type Envelope = { ok?: boolean; code?: string; fields?: unknown } & Record<string, unknown>;
 
-function answer(env: Envelope | null): Response {
+// deno-lint-ignore no-explicit-any
+type Db = any;
+
+// The database hands this function storage paths; the page gets signed read URLs and nothing else.
+async function publicImages(db: Db, images: unknown): Promise<unknown[]> {
+  if (!Array.isArray(images) || images.length === 0) return [];
+  const rows = images.filter((i): i is Record<string, unknown> => !!i && typeof i === "object" && typeof (i as Record<string, unknown>).storage_path === "string");
+  const paths = rows.map((i) => i.storage_path as string);
+  const { data } = await db.storage.from(BUCKET).createSignedUrls(paths, READ_URL_SECONDS);
+  const byPath = new Map<string, string>();
+  for (const d of (data ?? []) as { path: string | null; signedUrl: string | null }[]) if (d.path && d.signedUrl) byPath.set(d.path, d.signedUrl);
+  const expires = new Date(Date.now() + READ_URL_SECONDS * 1000 - 5000).toISOString();
+  return rows.map((i) => ({
+    id: i.id, kind: i.kind, caption: i.caption ?? null, alt_text: i.alt_text ?? null, width: i.width ?? null, height: i.height ?? null,
+    review: i.review, url: byPath.get(i.storage_path as string) ?? null, url_expires_at: expires,
+  }));
+}
+
+async function answer(env: Envelope | null, db: Db): Promise<Response> {
   if (!env || typeof env !== "object") return json(503, { error: "unavailable" });
   if (env.ok === true) {
-    const { ok: _ok, ...rest } = env;
+    // Never pass a path on: only the profile's images (turned into signed URLs) leave this function.
+    const { ok: _ok, storage_path: _p, stale_paths: _s, ...rest } = env as Record<string, unknown>;
+    const profile = rest.profile as Record<string, unknown> | undefined;
+    if (profile && typeof profile === "object") rest.profile = { ...profile, images: await publicImages(db, profile.images) };
     return json(200, { ok: true, ...rest });
   }
   switch (env.code) {
@@ -159,6 +201,100 @@ function answer(env: Envelope | null): Response {
     }
     default: return NOT_FOUND();
   }
+}
+
+// ---------------------------------------------------------------------------
+// Images. The bucket is private and has no policy for any client role: only this function (service role)
+// touches it. The browser gets a one-time signed upload URL for one server-chosen path; before an image is
+// activated this function looks at the stored object itself.
+// ---------------------------------------------------------------------------
+// deno-lint-ignore no-explicit-any
+type Rpc = (fn: string, args: Record<string, unknown>) => Promise<any>;
+
+async function dropObjects(db: Db, paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  try {
+    await db.storage.from(BUCKET).remove(paths);
+  } catch (_e) {
+    console.error("[expert-portal] object cleanup failed");
+  }
+}
+
+/** What the first bytes say the file really is. The declared type and the file name are never trusted. */
+function sniffImage(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) return "image/png";
+  if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  return null;
+}
+
+async function firstBytes(db: Db, path: string, n: number): Promise<Uint8Array | null> {
+  const { data, error } = await db.storage.from(BUCKET).createSignedUrl(path, 60);
+  if (error || !data?.signedUrl) return null;
+  const res = await fetch(data.signedUrl, { headers: { Range: `bytes=0-${n - 1}` } });
+  if (!res.ok || !res.body) return null;
+  const reader = res.body.getReader();
+  const out = new Uint8Array(n);
+  let got = 0;
+  while (got < n) {
+    const { value, done } = await reader.read();
+    if (done || !value) break;
+    const take = Math.min(value.length, n - got);
+    out.set(value.subarray(0, take), got);
+    got += take;
+  }
+  try { await reader.cancel(); } catch { /* done reading */ }
+  return out.subarray(0, got);
+}
+
+/** The object's real size, from Storage's own metadata (null when it does not exist). */
+async function objectSize(db: Db, path: string): Promise<number | null> {
+  const slash = path.lastIndexOf("/");
+  const { data, error } = await db.storage.from(BUCKET).list(path.slice(0, slash), { limit: 5, search: path.slice(slash + 1) });
+  if (error || !Array.isArray(data)) return null;
+  const hit = data.find((o: { name: string }) => o.name === path.slice(slash + 1));
+  const size = hit?.metadata?.size;
+  return typeof size === "number" ? size : null;
+}
+
+async function beginUpload(db: Db, rpc: Rpc, token: string, session: string | null,
+  input: { mime_type: string; size_bytes: number; image_kind: string }): Promise<Response> {
+  const out = await rpc("expert_portal_begin_image_upload", {
+    _token: token, _session: session, _mime_type: input.mime_type, _size_bytes: input.size_bytes, _image_kind: input.image_kind,
+  });
+  if (!out || out.ok !== true) return answer(out, db);
+  if (Array.isArray(out.stale_paths)) await dropObjects(db, out.stale_paths.filter((p: unknown): p is string => typeof p === "string"));
+  const { data, error } = await db.storage.from(BUCKET).createSignedUploadUrl(out.storage_path);
+  if (error || !data?.signedUrl) {
+    console.error("[expert-portal] signed upload url failed");
+    await rpc("expert_portal_remove_image", { _token: token, _session: session, _image_id: out.image_id });
+    return json(503, { error: "unavailable" });
+  }
+  return json(200, { ok: true, image_id: out.image_id, upload_url: data.signedUrl, max_bytes: MAX_IMAGE_BYTES });
+}
+
+async function confirmUpload(db: Db, rpc: Rpc, token: string, session: string | null,
+  input: { image_id: string; width?: number; height?: number }): Promise<Response> {
+  const found = await rpc("expert_portal_get_image_path", { _token: token, _session: session, _image_id: input.image_id });
+  if (!found || found.ok !== true) return answer(found, db);
+  const path = found.storage_path as string;
+  const refuse = async () => {
+    // Delete what was uploaded and retire the pending row. The expert only learns that the file was not accepted.
+    await dropObjects(db, [path]);
+    await rpc("expert_portal_remove_image", { _token: token, _session: session, _image_id: input.image_id });
+    return json(400, { error: "invalid", fields: ["file"] });
+  };
+  const size = await objectSize(db, path);
+  if (size === null || size < 1 || size > MAX_IMAGE_BYTES) return await refuse();
+  const head = await firstBytes(db, path, 16);
+  const real = head ? sniffImage(head) : null;
+  if (!real || real !== found.mime_type) return await refuse();
+  const out = await rpc("expert_portal_confirm_image_upload", {
+    _token: token, _session: session, _image_id: input.image_id, _actual_size: size, _actual_mime: real,
+    _width: input.width ?? null, _height: input.height ?? null,
+  });
+  if (out && out.ok === false && (out.code === "invalid")) return await refuse();
+  return answer(out, db);
 }
 
 Deno.serve(async (req: Request) => {
@@ -199,21 +335,33 @@ Deno.serve(async (req: Request) => {
       return data;
     };
     const s = session ?? null;
+    const answerOf = (env: Envelope | null) => answer(env, db);
     switch (input.action) {
-      case "check": return answer(await rpc("expert_portal_check", { _token: token }));
-      case "sign_in": return answer(await rpc("expert_portal_sign_in", { _token: token, _password: input.password }));
+      case "check": return answerOf(await rpc("expert_portal_check", { _token: token }));
+      case "sign_in": return answerOf(await rpc("expert_portal_sign_in", { _token: token, _password: input.password }));
       case "set_password":
-        return answer(await rpc("expert_portal_set_password", { _token: token, _setup_code: input.setup_code, _password: input.password }));
-      case "sign_out": return answer(await rpc("expert_portal_sign_out", { _token: token, _session: s }));
-      case "get_profile": return answer(await rpc("expert_portal_get_profile", { _token: token, _session: s }));
-      case "submit_onboarding": return answer(await rpc("expert_portal_submit_onboarding", { _token: token, _session: s }));
-      case "update_profile": return answer(await rpc("expert_portal_update_profile", { _token: token, _session: s, _patch: input.patch }));
+        return answerOf(await rpc("expert_portal_set_password", { _token: token, _setup_code: input.setup_code, _password: input.password }));
+      case "sign_out": return answerOf(await rpc("expert_portal_sign_out", { _token: token, _session: s }));
+      case "get_profile": return answerOf(await rpc("expert_portal_get_profile", { _token: token, _session: s }));
+      case "submit_onboarding": return answerOf(await rpc("expert_portal_submit_onboarding", { _token: token, _session: s }));
+      case "update_profile": return answerOf(await rpc("expert_portal_update_profile", { _token: token, _session: s, _patch: input.patch }));
       case "save_credential":
-        return answer(await rpc("expert_portal_save_credential", { _token: token, _session: s, _id: input.id ?? null, _data: input.data }));
+        return answerOf(await rpc("expert_portal_save_credential", { _token: token, _session: s, _id: input.id ?? null, _data: input.data }));
       case "save_membership":
-        return answer(await rpc("expert_portal_save_membership", { _token: token, _session: s, _id: input.id ?? null, _data: input.data }));
+        return answerOf(await rpc("expert_portal_save_membership", { _token: token, _session: s, _id: input.id ?? null, _data: input.data }));
       case "save_profile_url":
-        return answer(await rpc("expert_portal_save_profile_url", { _token: token, _session: s, _id: input.id ?? null, _data: input.data }));
+        return answerOf(await rpc("expert_portal_save_profile_url", { _token: token, _session: s, _id: input.id ?? null, _data: input.data }));
+      case "begin_image_upload": return await beginUpload(db, rpc, token, s, input);
+      case "confirm_image_upload": return await confirmUpload(db, rpc, token, s, input);
+      case "update_image":
+        return answerOf(await rpc("expert_portal_update_image", {
+          _token: token, _session: s, _image_id: input.image_id, _caption: input.caption ?? null, _alt_text: input.alt_text ?? null, _make_main: input.make_main ?? false,
+        }));
+      case "remove_image": {
+        const out = await rpc("expert_portal_remove_image", { _token: token, _session: s, _image_id: input.image_id });
+        if (out && out.ok === true && typeof out.storage_path === "string") await dropObjects(db, [out.storage_path]);
+        return answerOf(out);
+      }
     }
   } catch (_e) {
     // Nothing from the request is logged.

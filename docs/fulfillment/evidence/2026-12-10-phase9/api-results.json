@@ -1,0 +1,316 @@
+{
+ "run": "20261210223631",
+ "environment": "Dev (zlljsdaxsggkasvympku)",
+ "passed": 77,
+ "failed": 0,
+ "checks": [
+  {
+   "check": "begin: no session is 401 signin_required",
+   "pass": true
+  },
+  {
+   "check": "begin: no link token is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "begin: Bob's link with Ann's session is 401 (sessions belong to one link)",
+   "pass": true
+  },
+  {
+   "check": "begin: image/gif is refused before anything is created, naming only the field",
+   "pass": true
+  },
+  {
+   "check": "begin: image/svg+xml is refused before anything is created, naming only the field",
+   "pass": true
+  },
+  {
+   "check": "begin: image/heic is refused before anything is created, naming only the field",
+   "pass": true
+  },
+  {
+   "check": "begin: text/html is refused before anything is created, naming only the field",
+   "pass": true
+  },
+  {
+   "check": "begin: application/octet-stream is refused before anything is created, naming only the field",
+   "pass": true
+  },
+  {
+   "check": "begin: a declared size over 10 MB is refused",
+   "pass": true
+  },
+  {
+   "check": "begin: an unknown field (a bucket or path of the caller's choosing) is refused by name",
+   "pass": true
+  },
+  {
+   "check": "begin: none of the refusals created a row",
+   "pass": true
+  },
+  {
+   "check": "upload: begin returns 200 with an image id and a one-time upload URL",
+   "pass": true
+  },
+  {
+   "check": "upload: the answer carries no storage_path and no bucket name outside the URL itself",
+   "pass": true
+  },
+  {
+   "check": "upload: the URL is a signed Storage upload URL for the private bucket",
+   "pass": true
+  },
+  {
+   "check": "upload: the file is accepted by Storage at the signed URL (no key sent)",
+   "pass": true
+  },
+  {
+   "check": "upload: confirm activates the image: it is the main photo with a signed read URL and an expiry",
+   "pass": true
+  },
+  {
+   "check": "upload: the image entry has id, kind, caption, alt text, review label, size and url, and no path, bucket or status",
+   "pass": true
+  },
+  {
+   "check": "upload: the confirm answer does not include the storage path or bucket name outside the signed URL",
+   "pass": true
+  },
+  {
+   "check": "upload: the signed read URL works (no key) and returns exactly the bytes that were uploaded",
+   "pass": true
+  },
+  {
+   "check": "upload: the database row is active, main, self_reported, and the path is client/expert/uuid.png",
+   "pass": true
+  },
+  {
+   "check": "upload: the signed upload URL is one-time: a second upload to it is refused",
+   "pass": true
+  },
+  {
+   "check": "validation: text claiming to be a PNG: the upload is stored but confirm refuses it (400, field 'file')",
+   "pass": true
+  },
+  {
+   "check": "validation: ...and the stored object is deleted and the row is removed",
+   "pass": true
+  },
+  {
+   "check": "validation: a real JPEG declared as PNG is refused (the first bytes decide, not the declared type) and deleted",
+   "pass": true
+  },
+  {
+   "check": "validation: an SVG with a script, uploaded as image/png, is refused and deleted",
+   "pass": true
+  },
+  {
+   "check": "validation: Storage itself refuses a content type outside the bucket's list, and confirm cannot activate it",
+   "pass": true
+  },
+  {
+   "check": "validation: a file over 10 MB (declared small) is refused by Storage and cannot be confirmed",
+   "pass": true
+  },
+  {
+   "check": "validation: confirming an image id that does not exist is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "validation: confirming an already active image is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "gallery: a JPEG is accepted as an additional photo",
+   "pass": true
+  },
+  {
+   "check": "gallery: a WebP is accepted as an additional photo",
+   "pass": true
+  },
+  {
+   "check": "gallery: a new main photo replaces the old one: exactly one main, listed first, the old one is now additional",
+   "pass": true
+  },
+  {
+   "check": "gallery: caption and alt text are saved",
+   "pass": true
+  },
+  {
+   "check": "gallery: a caption over 300 characters is refused by name",
+   "pass": true
+  },
+  {
+   "check": "gallery: make main swaps the main photo and keeps exactly one",
+   "pass": true
+  },
+  {
+   "check": "gallery: editing needs a session",
+   "pass": true
+  },
+  {
+   "check": "gallery: an unknown field is refused",
+   "pass": true
+  },
+  {
+   "check": "isolation: Bob (same client) calling update_image with Ann's image id gets the generic 404",
+   "pass": true
+  },
+  {
+   "check": "isolation: Bob (same client) calling remove_image with Ann's image id gets the generic 404",
+   "pass": true
+  },
+  {
+   "check": "isolation: Bob (same client) calling confirm_image_upload with Ann's image id gets the generic 404",
+   "pass": true
+  },
+  {
+   "check": "isolation: Bea (another client) calling update_image with Ann's image id gets the generic 404",
+   "pass": true
+  },
+  {
+   "check": "isolation: Bea (another client) calling remove_image with Ann's image id gets the generic 404",
+   "pass": true
+  },
+  {
+   "check": "isolation: Bea (another client) calling confirm_image_upload with Ann's image id gets the generic 404",
+   "pass": true
+  },
+  {
+   "check": "isolation: Ann's image is unchanged after those attempts",
+   "pass": true
+  },
+  {
+   "check": "isolation: Bob's profile lists none of Ann's images",
+   "pass": true
+  },
+  {
+   "check": "isolation: Ann's profile lists her 4 active images, each with a signed URL",
+   "pass": true
+  },
+  {
+   "check": "remove: remove succeeds and the image is gone from the page",
+   "pass": true
+  },
+  {
+   "check": "remove: it is a soft delete in the database (status removed) and the stored file is deleted",
+   "pass": true
+  },
+  {
+   "check": "remove: removing it again is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "remove: removing needs a session",
+   "pass": true
+  },
+  {
+   "check": "caps: with 20 active photos the 21st upload is refused (400, field images)",
+   "pass": true
+  },
+  {
+   "check": "caps: after 20 uploads in an hour the next one is 429 rate_limited",
+   "pass": true
+  },
+  {
+   "check": "staff: an FMM of the client sees Ann's 3 images with signed URLs, main first, and no storage path",
+   "pass": true
+  },
+  {
+   "check": "staff: a staff signed URL works",
+   "pass": true
+  },
+  {
+   "check": "staff: an agent sees the same images (metadata, verification fields and signed URL) and no storage path",
+   "pass": true
+  },
+  {
+   "check": "staff: list_experts carries only the count of images (no urls)",
+   "pass": true
+  },
+  {
+   "check": "staff: the FMM of another client is refused",
+   "pass": true
+  },
+  {
+   "check": "staff: an AGENT is refused remove_expert_image",
+   "pass": true
+  },
+  {
+   "check": "staff: an AGENT cannot verify an image",
+   "pass": true
+  },
+  {
+   "check": "staff: an FMM of the client verifies the image",
+   "pass": true
+  },
+  {
+   "check": "staff: the image's history is readable by an agent and shows the expert as the actor",
+   "pass": true
+  },
+  {
+   "check": "staff: remove_expert_image is not an MCP tool, while get_expert is",
+   "pass": true
+  },
+  {
+   "check": "staff: an agent reads the photos through the MCP get_expert tool too",
+   "pass": true
+  },
+  {
+   "check": "staff: the FMM of another client cannot remove it",
+   "pass": true
+  },
+  {
+   "check": "staff: an FMM of the client removes the photo: soft delete in the database and the file is deleted",
+   "pass": true
+  },
+  {
+   "check": "staff: removing it again is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "staff: the removed photo no longer appears for staff",
+   "pass": true
+  },
+  {
+   "check": "state: flag off: begin is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "state: Authority module paused: remove is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "state: everything restored: the page works and the images are still there",
+   "pass": true
+  },
+  {
+   "check": "secrecy: responses with images are still Cache-Control no-store",
+   "pass": true
+  },
+  {
+   "check": "secrecy: no public response contained a link token, setup code or password",
+   "pass": true
+  },
+  {
+   "check": "secrecy: a session token appears only in the response that issued it",
+   "pass": true
+  },
+  {
+   "check": "secrecy: no public response shows a storage path or the bucket name outside a signed URL",
+   "pass": true
+  },
+  {
+   "check": "secrecy: no secret appears in the audit log",
+   "pass": true
+  },
+  {
+   "check": "secrecy: image changes are audited with actor kinds expert and fmm",
+   "pass": true
+  },
+  {
+   "check": "cleanup: no synthetic client, person, expert, link, image row, stored file or audit row left, and the flag is back on",
+   "pass": true
+  }
+ ]
+}

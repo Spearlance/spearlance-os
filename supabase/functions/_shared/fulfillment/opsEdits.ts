@@ -79,7 +79,7 @@ const VERIFIABLE_TYPES = [
   "keyword", "keyword_target_page", "technical_seo_issue", "website_page", "buyer_question",
   "authority_entity", "authority_profile", "authority_membership", "authority_credential",
   "business_citation", "maps_listing", "media_feature", "authority_project", "authority_review",
-  "backlink", "authority_opportunity", "client_domain", "tool", "expert_details",
+  "backlink", "authority_opportunity", "client_domain", "tool", "expert_details", "expert_image",
 ] as const;
 // History also covers two record types that have no verification status.
 const HISTORY_TYPES = [...VERIFIABLE_TYPES, "expert_permission", "client_contact", "business_info"] as const;
