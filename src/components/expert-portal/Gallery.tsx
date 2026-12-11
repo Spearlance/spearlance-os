@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from "@/components/ui/textarea";
 import type { Call, PortalImage, PortalProfile } from "@/lib/expertPortal";
 import { IMAGE_ACCEPT, MAX_IMAGES, ImageProblem, describeImageProblem, prepareImage, uploadPrepared } from "@/lib/expertPortalImages";
-import { Empty, Field, ReviewBadge, Status, describeError, primaryButton, secondaryButton } from "./ui";
+import { Empty, Field, ReviewBadge, Status, describeError, primaryButton, secondaryButton, textareaClass } from "./ui";
 
 interface QueueItem {
   key: number;
@@ -47,22 +47,30 @@ function EditPhoto({ image, name, call, onProfile, onClose }: {
         </DialogHeader>
         <div className="space-y-4">
           {image.url && (
-            <img src={image.url} alt={image.alt_text || `Photo of ${name}`} referrerPolicy="no-referrer" className="mx-auto max-h-56 w-auto max-w-full rounded-xl object-contain ring-1 ring-stone-200" />
+            <img src={image.url} alt={image.alt_text || `Photo of ${name}`} referrerPolicy="no-referrer" className="mx-auto max-h-40 w-auto max-w-full rounded-xl object-contain ring-1 ring-stone-200" />
           )}
           <Field id="photo-caption" label="Caption" hint={`Shown with the photo. ${caption.length} / 300`}>
-            <Textarea id="photo-caption" rows={2} maxLength={300} value={caption} onChange={(e) => setCaption(e.target.value)} aria-describedby="photo-caption-hint" />
+            <Textarea id="photo-caption" className={textareaClass} rows={2} maxLength={300} value={caption} onChange={(e) => setCaption(e.target.value)} aria-describedby="photo-caption-hint" />
           </Field>
           <Field id="photo-alt" label="Describe the photo" hint={`For people who cannot see it, for example: "Sam on a roof with a safety harness". ${alt.length} / 300`}>
-            <Textarea id="photo-alt" rows={2} maxLength={300} value={alt} onChange={(e) => setAlt(e.target.value)} aria-describedby="photo-alt-hint" />
+            <Textarea id="photo-alt" className={textareaClass} rows={2} maxLength={300} value={alt} onChange={(e) => setAlt(e.target.value)} aria-describedby="photo-alt-hint" />
           </Field>
           <Status error={error} saved={false} />
-          {image.kind !== "main" && (
-            <Button type="button" variant="outline" className={`${secondaryButton} w-full`} onClick={makeMain} disabled={busy !== null}>
-              <Crown className="mr-2 h-4 w-4" aria-hidden="true" />
-              {busy === "main" ? "Changing..." : "Make main photo"}
-            </Button>
-          )}
-          {confirmRemove ? (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {image.kind !== "main" && (
+              <Button type="button" variant="outline" className={secondaryButton} onClick={makeMain} disabled={busy !== null}>
+                <Crown className="mr-2 h-4 w-4" aria-hidden="true" />
+                {busy === "main" ? "Changing..." : "Make main photo"}
+              </Button>
+            )}
+            {!confirmRemove && (
+              <Button type="button" variant="ghost" className="h-11 text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => setConfirmRemove(true)} disabled={busy !== null}>
+                <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                Remove photo
+              </Button>
+            )}
+          </div>
+          {confirmRemove && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3">
               <span className="text-sm text-red-900">Remove this photo?</span>
               <Button type="button" size="sm" className="h-9 bg-red-700 text-white hover:bg-red-800" onClick={remove} disabled={busy !== null}>
@@ -70,14 +78,9 @@ function EditPhoto({ image, name, call, onProfile, onClose }: {
               </Button>
               <Button type="button" size="sm" variant="outline" className="h-9 bg-white" onClick={() => setConfirmRemove(false)}>Keep it</Button>
             </div>
-          ) : (
-            <Button type="button" variant="ghost" className="h-10 w-full text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => setConfirmRemove(true)} disabled={busy !== null}>
-              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
-              Remove photo
-            </Button>
           )}
         </div>
-        <DialogFooter className="gap-2 sm:gap-2">
+        <DialogFooter className="sticky bottom-0 -mx-6 -mb-6 gap-2 border-t border-stone-200 bg-white px-6 py-4 sm:gap-2">
           <Button type="button" variant="outline" className={secondaryButton} onClick={onClose}>Cancel</Button>
           <Button type="button" className={primaryButton} onClick={save} disabled={busy !== null}>{busy === "save" ? "Saving..." : "Save"}</Button>
         </DialogFooter>

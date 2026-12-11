@@ -157,3 +157,37 @@ On the expert page, the Approvals link card (admin and FMM only): Copy link (the
 ## Rolling back
 
 `supabase/migrations/down/20261213110000_fulfillment_expert_portal.down.sql`. Lost: every link, setup code, password hash and session. The expert's edits stay (they are ordinary records) and so does the audit log. `fulfillment_audit()` and `fulfillment_expert_overview` are restored to what they were. Applied on Dev inside a rolled-back transaction and its test passed.
+
+# Expert photos and the redesigned page (Phase 9)
+
+## What it is
+
+The page at `/expert` now has a header band (photo or initials, name, role, business, "Private page: only you and the Spearlance team can see this") and six tabs: Overview (progress checklist, what is waiting, what Spearlance added, what the expert has agreed to), Profile (main photo, role, bios, topics, availability), Photos (gallery), Credentials (credentials and memberships), Links & features (profile links and the read-only "Featured in" list) and Approvals (an empty state for now). The chosen tab is component state only: the address fragment holds the token and nothing is added to it, and there is no query string. The first-visit guide uses the same forms as the tabs and has a photo step. The old `headshot_url` field stays; it sits under "Or paste a link instead".
+
+## Photos
+
+| Piece | How |
+|---|---|
+| Bucket | `expert-media`: private, 10 MB, `image/jpeg`, `image/png`, `image/webp`. No policy on `storage.objects` for any client role; only the service role (Edge Functions) reads or writes it. |
+| Table | `authority_expert_images`: one main photo per expert (partial unique index), up to 20 active photos (enforced in the function), `status` pending, active or removed (soft delete), `storage_path` chosen by the server (`client/expert/uuid.ext`, shape enforced by a check), verification fields, audit, agent edit guard. Expert uploads are `self_reported`; staff or agent rows would default to `needs_review` (no staff upload exists yet). |
+| Upload | `begin_image_upload` (type, size, kind validated; a pending row; stale pending rows older than an hour are retired and their files deleted; at most 20 uploads per rolling hour per expert) returns a ONE-TIME signed upload URL for exactly that path. The browser PUTs the file to Storage with it (no Supabase key, link token or session sent). `confirm_image_upload`: the Edge Function reads the object's real size and first bytes, requires a real JPEG, PNG or WebP that matches the declared type and is at most 10 MB, and otherwise deletes the object and retires the row. Only then does the database activate the image (a new main photo demotes the old one to additional). |
+| Reads | `get_profile` lists active images with a one-hour signed read URL and its expiry; never the path or the bucket name (apart from inside the signed URL itself). Staff and agents get the same through `get_expert` (signed in `fulfillment-api`); `list_experts` carries only a count. |
+| Edit | Caption and description (300 characters), make main photo, remove (soft delete, then the stored file is deleted). Every expert edit un-verifies the image. |
+| Staff | The expert page has a Photos section with the shared verification control and history and a people-only Remove (admin, or FMM of the client; refused for agents in the API layer and again in the database; not an MCP tool). Agents read metadata and signed URLs and can neither verify nor remove. No staff upload screen (not done). |
+| In the browser | Only JPG, PNG or WebP; a clear error over 10 MB; the photo is re-encoded through a canvas (longest side 2400 px, JPEG or WebP at about 0.9), which drops EXIF including location; if that fails the upload is blocked. |
+
+The write counter: `begin` and `update`/`remove` count as writes (30 per hour); `confirm` and the path lookup count against the read bucket because an upload already spent a write at `begin`.
+
+## Threat model additions
+
+- **File validation.** The declared type and file name are never trusted: Storage allows only three content types and 10 MB, and the Edge Function checks size and magic bytes itself before activation. SVG, GIF, HEIC and anything else are refused. A file that fails is deleted. The browser-supplied width and height are only display hints (range-checked).
+- **Path control.** The path is generated in the database from the client, expert and a random UUID; the caller never chooses it. The signed upload URL is valid for that path only and works once. The path is never returned to the page or to staff or agents (only signed URLs).
+- **Signed URLs.** Read URLs last one hour and are minted per request; they grant read access to one file to whoever holds the URL until they expire. Responses stay `no-store`.
+- **EXIF and location.** Removed in the browser by re-encoding. This is client-side: a hostile client could upload a file with EXIF (it would still pass the magic-byte check). Staff review is the control for that.
+- **Soft delete.** Removing keeps the row and its history; the stored file is deleted at once. The audit log and record history keep `storage_path` of removed images (an inert path in a private bucket).
+- **Abuse limits.** 10 MB per file, 20 active photos, 20 uploads per rolling hour, the existing per-link request limits.
+- **Residual risks.** (1) An expert, or someone holding both factors, can upload an inappropriate image; it is `self_reported` and never verified, and staff review images before they are used (the Photos section shows each with its verification state). (2) A signed URL that is shared works until it expires. (3) Dimensions are not verified server-side. (4) Orphaned objects are possible if a function fails between upload and cleanup; stale pending rows are retired and their files deleted at the next upload, but there is no scheduled sweep (no cron by instruction).
+
+## Rolling back
+
+`supabase/migrations/down/20261213130000_fulfillment_expert_images.down.sql` (restores the earlier definitions of the portal profile, the overview and the record-type functions; drops the table and functions; removes the bucket only when it is empty). Roll back in reverse order: images, then the portal (`...110000`), then expert records (`...100000`), because each depends on objects of the one before. Tested on Dev inside a rolled-back transaction, alone and as a chain.

@@ -114,6 +114,19 @@ Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-
 - [~] Not done: editing AI Visibility records from the screen (read only); a separate verify control for AI records; production
 - [ ] **Review gate: Garrett reviews Phase 6 before any production step**
 
+## Phase 9: expert page redesign and photos
+
+Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-10-phase9/README.md`. Design and threat model: `VERIFIED-EXPERTS.md` (Photos).
+
+- [x] Private bucket `expert-media`, table `authority_expert_images`, portal and people functions, record type `expert_image` (migration `20261213130000`, applied to Dev)
+- [x] Upload by one-time signed URL; the Edge Function checks the stored object (real size, first bytes) before activation; wrong files are refused and deleted
+- [x] Page redesigned: sign-in and setup screens, header band, six tabs (Overview, Profile, Photos, Credentials, Links & features, Approvals), guided first visit using the same forms
+- [x] Staff expert page: Photos section with verification control, history and people-only Remove; agents read photos with signed URLs, cannot verify or remove
+- [x] Tests: 90 database checks and 9 rollback checks; 77 HTTP checks; the Phase 8 HTTP suite still 93 of 93; full frontend suite 990 passed; typecheck at the 36-error baseline
+- [x] Looked at in a browser on localhost against Dev at 1440 and 390 wide (screenshots kept outside the repository)
+- [~] Not done: staff upload of photos; image moderation beyond staff review; production
+- [ ] **Review gate: Garrett reviews Phase 9 before any production step**
+
 ## Phase 8: expert approvals link, password and profile (Step 3 of Verified Expert and Authority Building)
 
 Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-10-phase8/README.md`. Design and threat model: `VERIFIED-EXPERTS.md` (Expert approvals link).

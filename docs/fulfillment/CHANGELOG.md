@@ -2,6 +2,19 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: Phase 9 built in Dev (expert page redesign with tabs, and photo upload)
+
+Requested by Garrett on 2026-12-10 ("needs tabs, needs a main image and additional images, should look prettier"). Dev only. Production not contacted. No external provider, email, cron job or schedule.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261213130000_fulfillment_expert_images`: private Storage bucket `expert-media` (10 MB, jpeg/png/webp, no policy for any client role), table `authority_expert_images` (RLS read under the Authority module, no write grant, audit trigger, agent edit guard, updated_at, partial unique index for one active main photo), five portal functions (`expert_portal_begin_image_upload`, `_get_image_path`, `_confirm_image_upload`, `_update_image`, `_remove_image`; `service_role` only), people function `fulfillment_remove_expert_image`, record type `expert_image` (verification control and history), and supersets of `ff_portal_profile` and `fulfillment_expert_overview` that list the active images.
+- Deployed `expert-portal` (new actions `begin_image_upload`, `confirm_image_upload`, `update_image`, `remove_image`; `get_profile` carries `images` with one-hour signed read URLs), `fulfillment-api` and `fulfillment-mcp` (`get_expert` returns signed image URLs; people-only `remove_expert_image`, not an MCP tool).
+
+**Repository:** migration, rollback and tests (90 checks; rollback 9), HTTP tests (77), the redesigned page (`src/pages/ExpertPortal.tsx`, `src/components/expert-portal/*`, `src/lib/expertPortalImages.ts`, `expertPortalProgress.ts`), staff Photos section on the expert page, unit tests. The earlier portal database test was adjusted in two places (the profile now has an `images` section; a link whose expert already chose a password is allowed).
+
+**Not done:** staff upload of photos; production. Details and limits: `evidence/2026-12-10-phase9/README.md`.
+
 ## 2026-12-10: Phase 8 built in Dev (expert approvals link, password and profile: Step 3 of Verified Expert and Authority Building)
 
 Requested by Garrett on 2026-12-10. Dev only. Production not contacted. No external provider, email or SMS, no routine, schedule, cron job or webhook started.

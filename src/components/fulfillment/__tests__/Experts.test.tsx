@@ -237,6 +237,26 @@ const PERMISSIONS = [
   permission("pm3", "ghostwritten_byline", { status: "revoked", is_active: false, revoked_at: "2026-12-01T10:00:00Z", revoked_reason: "Wants approval first" }),
 ];
 
+const IMAGE_MAIN = {
+  ...provenance,
+  id: "im1",
+  entity_id: "e2",
+  image_kind: "main",
+  caption: "Alex on a roof",
+  alt_text: "Alex in a hard hat",
+  mime_type: "image/jpeg",
+  size_bytes: 52000,
+  width: 1200,
+  height: 900,
+  status: "active",
+  sort_order: 1,
+  uploaded_by_kind: "expert",
+  verification_status: "self_reported",
+  url: "https://storage.invalid/signed/im1?token=a",
+  url_expires_at: "2099-01-01T00:00:00Z",
+};
+const IMAGE_EXTRA = { ...IMAGE_MAIN, id: "im2", image_kind: "additional", caption: null, alt_text: null, verification_status: "verified", url: null };
+
 const RAW_ALEX = {
   entity: ENTITY,
   details: DETAILS,
@@ -246,7 +266,8 @@ const RAW_ALEX = {
   permissions: PERMISSIONS,
   services: [{ id: "s1", name: "Roofing" }],
   media_features: [MEDIA],
-  counts: { profiles: 1, credentials: 1, memberships: 1, media_features: 1, permissions: 3, permissions_active: 1, services: 1 },
+  images: [IMAGE_MAIN, IMAGE_EXTRA],
+  counts: { profiles: 1, credentials: 1, memberships: 1, media_features: 1, permissions: 3, permissions_active: 1, services: 1, images: 2 },
 };
 const RAW_SAM = {
   entity: SAM,
@@ -257,7 +278,7 @@ const RAW_SAM = {
   permissions: [],
   services: [],
   media_features: [],
-  counts: { profiles: 0, credentials: 0, memberships: 0, media_features: 0, permissions: 0, permissions_active: 0, services: 0 },
+  counts: { profiles: 0, credentials: 0, memberships: 0, media_features: 0, permissions: 0, permissions_active: 0, services: 0, images: 0 },
 };
 const OVERVIEW = { as_of: "2026-12-10", experts: [RAW_ALEX, RAW_SAM] };
 const [ALEX_RECORD] = parseExpertOverview(OVERVIEW).experts as ExpertRecord[];
@@ -346,6 +367,46 @@ describe("Experts view", () => {
 /* The expert's page                                                   */
 /* ------------------------------------------------------------------ */
 
+describe("Expert panel: photos", () => {
+  it("shows the photos the expert uploaded, main first, with signed previews, captions and verification", () => {
+    show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />);
+    const photos = screen.getByRole("region", { name: "Photos (2)" });
+    const items = within(photos).getAllByRole("listitem");
+    expect(within(items[0]).getByText("Main photo")).toBeInTheDocument();
+    expect(within(items[0]).getByText("Alex on a roof")).toBeInTheDocument();
+    expect(within(items[0]).getByRole("img", { name: "Alex in a hard hat" })).toHaveAttribute("src", "https://storage.invalid/signed/im1?token=a");
+    expect(within(items[1]).getByText("Additional photo")).toBeInTheDocument();
+    expect(within(items[1]).getByText("Preview not available")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/storage_path|expert-media/);
+  });
+
+  it("has no upload control: photos come from the expert", () => {
+    show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />);
+    const photos = screen.getByRole("region", { name: "Photos (2)" });
+    expect(photos.querySelector('input[type="file"]')).toBeNull();
+    expect(within(photos).queryByRole("button", { name: /upload|add photo/i })).toBeNull();
+  });
+
+  it("removes a photo after a confirmation, through remove_expert_image", async () => {
+    api.handlers.remove_expert_image = () => ok({ image_id: "im1", removed: true });
+    show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />);
+    fireEvent.click(screen.getByRole("button", { name: /Remove photo Alex on a roof/ }));
+    expect(calls("remove_expert_image")).toHaveLength(0);
+    expect(await screen.findByText("Remove this photo?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    expect(await sent("remove_expert_image")).toEqual({ client_id: CLIENT, image_id: "im1" });
+    await waitFor(() => expect(api.toastSuccess).toHaveBeenCalledWith("Photo removed."));
+  });
+
+  it("offers no Remove to a read-only viewer, and says so plainly when there are no photos", () => {
+    show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />, false);
+    expect(screen.queryByRole("button", { name: /Remove photo/ })).toBeNull();
+    const [, sam] = parseExpertOverview(OVERVIEW).experts;
+    show(<ExpertPanel expert={sam} onClose={noop} />);
+    expect(screen.getByText("This expert has not uploaded any photos.")).toBeInTheDocument();
+  });
+});
+
 describe("Expert panel", () => {
   it("shows each permission as in force, expired or revoked, with its evidence", () => {
     show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />);
@@ -400,7 +461,7 @@ describe("Expert panel", () => {
   it("opens the verification control for the details record", () => {
     show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />);
     expect(screen.getByRole("region", { name: "Profile and bio" })).toBeInTheDocument();
-    expect(screen.getByText(/Verification/, { selector: "h3, h4, summary, legend, span, p" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Profile and bio" })).getByText(/Verification/, { selector: "h3, h4, summary, legend, span, p" })).toBeInTheDocument();
   });
 });
 

@@ -70,7 +70,7 @@ describe("parseExpertOverview", () => {
 
   it("reads counts, accepting numbers sent as text and treating anything else as zero", () => {
     const [expert] = parseExpertOverview(RAW).experts;
-    expect(expert.counts).toEqual({ profiles: 1, credentials: 1, memberships: 0, mediaFeatures: 1, permissions: 3, permissionsActive: 1, services: 1 });
+    expect(expert.counts).toEqual({ profiles: 1, credentials: 1, memberships: 0, mediaFeatures: 1, permissions: 3, permissionsActive: 1, services: 1, images: 0 });
     const bare = parseExpertOverview({ experts: [{ entity: ENTITY, counts: { credentials: "many", permissions: -2 } }] }).experts[0];
     expect(bare.counts.credentials).toBe(0);
     expect(bare.counts.permissions).toBe(0);

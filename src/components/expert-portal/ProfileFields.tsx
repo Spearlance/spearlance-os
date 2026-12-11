@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Call, PortalProfile } from "@/lib/expertPortal";
-import { Field, Status, describeError, fieldClass, primaryButton } from "./ui";
+import { Field, Status, describeError, fieldClass, primaryButton, textareaClass } from "./ui";
 
 export type ProfileField = "role_title" | "short_bio" | "long_bio" | "preferred_topics" | "availability_notes" | "headshot_url";
 export const ALL_PROFILE_FIELDS: ProfileField[] = ["role_title", "short_bio", "long_bio", "preferred_topics", "availability_notes", "headshot_url"];
@@ -125,12 +125,12 @@ export function ProfileForm({ profile, call, onProfile, fields = ALL_PROFILE_FIE
       )}
       {show("short_bio") && (
         <Field id="short-bio" label="Short bio" hint={<>A few sentences that introduce you. <span aria-live="off">{shortBio.length} / {SHORT_BIO_MAX}</span></>}>
-          <Textarea id="short-bio" rows={4} value={shortBio} onChange={(e) => { setShortBio(e.target.value); touch(); }} maxLength={SHORT_BIO_MAX} aria-describedby="short-bio-hint" />
+          <Textarea id="short-bio" className={textareaClass} rows={4} value={shortBio} onChange={(e) => { setShortBio(e.target.value); touch(); }} maxLength={SHORT_BIO_MAX} aria-describedby="short-bio-hint" />
         </Field>
       )}
       {show("long_bio") && (
         <Field id="long-bio" label="Longer bio" hint="Your story, your experience and what makes you the right person to ask.">
-          <Textarea id="long-bio" rows={8} value={longBio} onChange={(e) => { setLongBio(e.target.value); touch(); }} maxLength={20000} aria-describedby="long-bio-hint" />
+          <Textarea id="long-bio" className={textareaClass} rows={8} value={longBio} onChange={(e) => { setLongBio(e.target.value); touch(); }} maxLength={20000} aria-describedby="long-bio-hint" />
         </Field>
       )}
       {show("preferred_topics") && (
@@ -140,7 +140,7 @@ export function ProfileForm({ profile, call, onProfile, fields = ALL_PROFILE_FIE
       )}
       {show("availability_notes") && (
         <Field id="availability" label="When you are available" hint="For example: weekday mornings, or not available in July.">
-          <Textarea id="availability" rows={3} value={availability} onChange={(e) => { setAvailability(e.target.value); touch(); }} maxLength={2000} aria-describedby="availability-hint" />
+          <Textarea id="availability" className={textareaClass} rows={3} value={availability} onChange={(e) => { setAvailability(e.target.value); touch(); }} maxLength={2000} aria-describedby="availability-hint" />
         </Field>
       )}
       {show("headshot_url") && (

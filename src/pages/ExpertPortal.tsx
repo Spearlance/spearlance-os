@@ -16,7 +16,7 @@ import { ProfileForm } from "@/components/expert-portal/ProfileFields";
 import { CredentialsList, LinksList, MembershipsList } from "@/components/expert-portal/Records";
 import { ApprovalsTab, FeaturedIn, Overview } from "@/components/expert-portal/Sections";
 import {
-  ExpertAvatar, Field, Panel, PasswordInput, ReviewBadge, describeError, fieldClass, primaryButton,
+  BAND, ExpertAvatar, Field, Panel, PasswordInput, ReviewBadge, describeError, fieldClass, primaryButton,
 } from "@/components/expert-portal/ui";
 
 export { describeError };
@@ -40,7 +40,7 @@ type Stage = "loading" | "gone" | "setup" | "signin" | "app";
 function Frame({ children, narrow = true }: { children: ReactNode; narrow?: boolean }) {
   return (
     <main className="min-h-screen bg-[#f3f5f1]">
-      <div className="bg-[#0d1f16] pb-24 pt-8">
+      <div className={`${BAND} pb-24 pt-8`}>
         <div className="mx-auto flex max-w-md items-center justify-center px-4">
           <img src={logoWhite} alt="Spearlance" className="h-11 w-auto" />
         </div>
@@ -168,8 +168,8 @@ const TAB_ORDER: TabKey[] = ["overview", "profile", "photos", "credentials", "li
 function Header({ profile, onSignOut }: { profile: PortalProfile; onSignOut: () => void }) {
   const main = (profile.images ?? []).find((i) => i.kind === "main");
   return (
-    <header className="bg-[#0d1f16] text-white">
-      <div className="mx-auto max-w-4xl px-4 pb-8 pt-5 sm:px-6 sm:pb-10">
+    <header className={`${BAND} text-white`}>
+      <div className="mx-auto max-w-3xl px-4 pb-8 pt-5 sm:px-6 sm:pb-10">
         <div className="flex items-center justify-between gap-3">
           <img src={logoWhite} alt="Spearlance" className="h-8 w-auto" />
           <Button type="button" variant="outline" className="h-10 border-white/30 bg-transparent px-4 text-white hover:bg-white/10 hover:text-white" onClick={onSignOut}>
@@ -227,7 +227,7 @@ function AppScreen({ profile, call, onProfile, onSignOut }: { profile: PortalPro
       ) : (
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
           <div className="sticky top-0 z-20 border-b border-stone-200 bg-[#f3f5f1]/95 backdrop-blur">
-            <div className="mx-auto max-w-4xl px-2 sm:px-6">
+            <div className="mx-auto max-w-3xl px-2 sm:px-6">
               <div ref={listRef} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <TabsList aria-label="Your page" className="h-auto w-max min-w-full justify-start gap-1 rounded-none bg-transparent p-2 sm:justify-center">
                   {TAB_ORDER.map((key) => {

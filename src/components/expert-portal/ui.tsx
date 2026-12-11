@@ -17,6 +17,9 @@ export const secondaryButton = "h-11 border-stone-300 bg-white px-5 text-stone-8
 export const selectClass =
   "flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a7d3b] focus-visible:ring-offset-2 md:text-sm";
 export const fieldClass = "h-11 focus-visible:ring-[#0a7d3b]";
+export const textareaClass = "text-base focus-visible:ring-[#0a7d3b] md:text-sm";
+/** A dark forest band with a soft green glow, used behind the header and the sign-in card. */
+export const BAND = "bg-[#0d1f16] bg-[image:radial-gradient(620px_240px_at_14%_0%,rgba(25,224,110,0.17),transparent_70%)]";
 
 export const FIELD_NAMES: Record<string, string> = {
   role_title: "role", short_bio: "short bio", long_bio: "longer bio", headshot_url: "photo link", preferred_topics: "topics",
@@ -71,7 +74,7 @@ export function ReviewBadge({ review }: { review: "confirmed" | "awaiting_review
   const confirmed = review === "confirmed";
   const Icon = confirmed ? CheckCircle2 : Clock;
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium",
+    <span className={cn("inline-flex w-fit items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium leading-tight",
       confirmed ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900")}>
       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
       {REVIEW_LABEL[review]}

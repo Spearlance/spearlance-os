@@ -150,8 +150,8 @@ SELECT pg_temp.ok((SELECT count(*) FROM public.expert_portal_links WHERE status 
   AND NOT EXISTS (SELECT 1 FROM public.expert_portal_links WHERE entity_id = '0f900000-0000-4000-8000-0000000000a1'),
   'inserting an expert creates exactly one active link; a business gets none');
 SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM public.expert_portal_links WHERE status = 'active' AND
-  (length(token) < 43 OR token !~ '^[A-Za-z0-9_-]+$' OR token_hash <> encode(sha256(convert_to(token, 'UTF8')), 'hex') OR setup_code !~ '^[A-HJ-KM-NP-Z2-9]{10}$' OR password_hash IS NOT NULL)),
-  'every active link has a 43+ character URL-safe token, its SHA-256 hash, a 10-character setup code from the unambiguous alphabet and no password yet');
+  (length(token) < 43 OR token !~ '^[A-Za-z0-9_-]+$' OR token_hash <> encode(sha256(convert_to(token, 'UTF8')), 'hex') OR setup_code !~ '^[A-HJ-KM-NP-Z2-9]{10}$' OR (password_hash IS NOT NULL AND password_set_at IS NULL))),
+  'every active link has a 43+ character URL-safe token, its SHA-256 hash, a 10-character setup code from the unambiguous alphabet and no password hash without a set date (a link whose expert already chose a password, like seeded Dev data, is allowed)');
 SELECT pg_temp.ok((SELECT count(DISTINCT token) = count(*) FROM public.expert_portal_links WHERE status = 'active'),
   'tokens are unique');
 SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM public.authority_entities x WHERE x.entity_type = 'expert'
@@ -287,8 +287,8 @@ SET LOCAL ROLE service_role;
 SELECT pg_temp.keep('prof', public.expert_portal_get_profile(pg_temp.S('tokAnn'), pg_temp.S('sesAnn')));
 RESET ROLE;
 SELECT pg_temp.ok((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(pg_temp.got('prof')->'profile') k)
-  = ARRAY['approvals', 'business_name', 'credentials', 'details', 'expert', 'media_features', 'memberships', 'onboarding_submitted', 'permissions', 'profile_links'],
-  'the profile has exactly the agreed sections');
+  = ARRAY['approvals', 'business_name', 'credentials', 'details', 'expert', 'images', 'media_features', 'memberships', 'onboarding_submitted', 'permissions', 'profile_links'],
+  'the profile has exactly the agreed sections (images were added in 20261213130000)');
 SELECT pg_temp.ok((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(pg_temp.got('prof')->'profile'->'details') k) = ARRAY['availability_notes', 'headshot_url', 'long_bio', 'preferred_topics', 'review', 'short_bio'],
   'the details carry bios, headshot, topics, availability and a plain review label: no onboarding stage, contact or verification fields');
 SELECT pg_temp.ok(pg_temp.got('prof')->'profile'->>'onboarding_submitted' = 'false' AND jsonb_array_length(pg_temp.got('prof')->'profile'->'approvals') = 0, 'onboarding is not submitted yet; approvals is an empty list');
