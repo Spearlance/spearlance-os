@@ -87,3 +87,73 @@ Not on screen: choosing the client contact for an expert (the link can be set th
 ## Rolling back
 
 `supabase/migrations/down/20261213100000_fulfillment_expert_records.down.sql`. Lost: every expert details row, permission and expert-service link, and credential evidence addresses. The audit log and verification history are kept. The one rewrite: a profile or media feature that uses one of the new type values becomes `other`, so the original lists can be restored. The down file was applied on Dev inside a rolled-back transaction and its test passed.
+
+# Expert approvals link (Step 3)
+
+Dev only. Out of scope here: pitches and the approvals logic, Featured.com, delivery of the link by email or SMS, interviews, knowledge items, reporting.
+
+## What it is
+
+Every expert has ONE continuous, private page at `https://<app>/expert#<link token>`. It is created automatically when the expert is added (and for every existing expert by the migration), it never expires, and it needs no Spearlance login. Two things open it: the link, and a password the expert chooses on first visit with a one-time setup code. Staff send the link and the setup code separately.
+
+The page is also the expert's onboarding form: after first sign-in an expert whose onboarding is not submitted sees a short "Welcome. Tell us about your expertise" flow (role, short bio, longer bio, topics and availability, headshot, credentials, memberships, profile links), every step skippable, saved as they go, ending in "Submit for review". After that the same sections are the ongoing "Your expertise" page, plus read-only "Permissions you've given" and "Featured in", and an Approvals section (an empty state for now: "Nothing is waiting for your approval").
+
+## How it works
+
+| Piece | Where |
+|---|---|
+| Link, setup code, password hash | table `expert_portal_links`. CLOSED: row-level security on, no policy, no grant to `anon`, `authenticated` or `service_role`. Not audited by trigger. |
+| Sessions, failed attempts, rate-limit hits | closed tables `expert_portal_sessions`, `expert_portal_attempts`, `expert_portal_link_hits` |
+| Public functions `expert_portal_check`, `_sign_in`, `_set_password`, `_sign_out`, `_get_profile`, `_update_profile`, `_save_credential`, `_save_membership`, `_save_profile_url`, `_submit_onboarding` | `SECURITY DEFINER`, executable by `service_role` only. They take the tokens and do ALL authorization. |
+| Edge Function `expert-portal` | public (no gateway JWT check). Uses the service role key only to call those functions; it never reads a table. |
+| People functions `fulfillment_get_expert_portal_link`, `_regenerate_`, `_revoke_`, `fulfillment_reset_expert_portal_password` | admin, or FMM with access to the client. Refused for agents in the API layer and again in the database. Not MCP tools. |
+| Public page | `src/pages/ExpertPortal.tsx`, route `/expert`, outside the layout and guards. Plain `fetch`; never imports the app's Supabase client. |
+| Staff card | "Approvals link" on the expert page (admin and FMM only, behind `fulfillment_experts`) |
+
+**Transport.** The link token is read from the address fragment (`#...`), which a browser never sends to any server, and goes to the Edge Function in `Authorization: Bearer <token>` only. The session token goes in `x-expert-session`. The password and setup code travel in the POST body. A token in a query string, in any other header, or in the body is not accepted. Responses carry `Cache-Control: no-store`.
+
+**Link token.** 32 random bytes (`extensions.gen_random_bytes`), URL-safe base64 without padding, 43 characters. Lookup is by the SHA-256 hash (`token_hash`, unique). The token itself is kept in the closed table so staff can copy the same link again; it is wiped when the link is revoked.
+
+**Password.** At least 12 and at most 200 characters, not the setup code, not containing the expert's name (the whole name, or a name word of 4 or more letters). Stored as bcrypt cost 12 (`crypt(..., gen_salt('bf', 12))`, the strongest scheme pgcrypto offers here) over the SHA-256 of the password, so bcrypt's 72-byte limit cannot silently ignore the end of a long one. Never stored, logged, audited or returned in the clear.
+
+**Setup code.** Ten characters from an alphabet without 0, O, 1, I and L. Staff can read it until the expert chooses a password; then it is set to null and can never be used again. A reset or a replaced link issues a new one.
+
+**Sessions.** Sign-in or setup returns a session token (32 random bytes, only its hash stored) valid for 12 hours. Every data action needs the link token AND a live session. The page keeps both in memory only, so a reload asks for the password again ("For your security you will be asked for your password each visit").
+
+**Lockout.** 5 failed password or setup-code attempts for a link within 15 minutes lock sign-in for that link for 15 minutes (HTTP 429 `locked`). A wrong password, a wrong setup code and "no password set yet" all give the same 401 `invalid_credentials`, and one bcrypt comparison is done whichever it is. Failed attempts and lockouts are audit events without secrets. A session already in use keeps working while sign-in is locked; staff can end it by resetting the password.
+
+**Rate limits.** Per link, 120 reads and 30 writes per rolling hour, counted in the database resolver (HTTP 429 `rate_limited`). `last_used_at` and `use_count` are kept.
+
+**A link resolves only while** the link is active, the expert entity is active and of type expert, the client's Authority module is active (state, availability and effective dates, checked inside the resolver), and the flag `fulfillment_experts` is on. Every other case is the same generic 404 as an unknown token. A valid link without a session shows nothing about the expert or the client; only "this link needs a password" (or first-time setup).
+
+**What the expert can see:** the client's business name; their own name, role, description; their own bios, headshot, topics, availability; their own credentials, memberships and profile links; their own permissions (type, status, dates only: no evidence address, no scope note); their own media features. Nothing else: no other expert, no business-entity records, no contacts, tasks or opportunities, no verification fields, no onboarding stage name, no ids of other records.
+
+**What the expert can write:** role title, bios, topics, availability, headshot address; add or edit own credentials, memberships and profile links. No deletes (a credential can be marked Expired, a membership Lapsed). Every write sets `data_source = 'expert_portal'` and `verification_status = 'self_reported'` on the touched record, clears `verified_by` (an edit to a verified record un-verifies it), leaves `created_by` empty, and is audited with actor kind `expert` (no user id). Staff see it in the record history as "The expert (through their approvals link)". Validation is done twice: zod in the Edge Function and again in the database functions (length limits as in the tables, an address must be a full http or https URL without spaces, quotes, angle brackets, backslashes or a user name and password, normalized with `normalize_page_url`; enum checks; unknown fields refused by name; an id must belong to that expert, else the generic 404).
+
+**Submit for review** moves `onboarding_stage` from `invited` to `intake_received` and nothing else; it never moves a stage backwards and never touches any other stage.
+
+## Staff
+
+On the expert page, the Approvals link card (admin and FMM only): Copy link (the link is fetched at the moment of copying, put on the clipboard and dropped; it is never rendered or logged), Show setup code (one-time, shown for a minute, only while unconsumed; labelled "One-time setup code. Send it separately from the link"), password status (Not set, or Set on a date), last sign-in, last use and use count, failed attempts, locked until, Reset password (clears the password, ends every session, new setup code; the link stays), Replace link (revokes the old link, ends its sessions, clears the password, makes a new token and setup code; confirm dialog). API operations (people only, not MCP tools): `get_expert_portal_link`, `regenerate_expert_portal_link`, `revoke_expert_portal_link`, `reset_expert_portal_password`. `list_experts`, `get_expert` and the overview an agent reads carry only `has_portal_link` and `portal_last_used_at`.
+
+## Threat model
+
+**What the link and password grant.** Whoever holds both can read and edit that one expert's own profile records for that one client, and (later) review that expert's pitches. Nothing about anyone else.
+
+**What it cannot do.** Anything outside that expert's own records; delete anything; verify anything (every write is self-reported and nothing an expert writes goes live without staff review); change onboarding stage except invited to intake_received; read permission evidence; reach any other table or function (the portal functions are the only door, executable by `service_role` only, so the anon key cannot call them through PostgREST).
+
+**One factor is not enough.** The token alone returns nothing but "needs a password" or the generic 404. The password alone is useless without the link.
+
+**Agents can never obtain the link, setup code or any secret.** The tables are closed; the people functions refuse agents (checked in the op layer and in the database); no MCP tool exists; the overview an agent reads has only a boolean and a date; the audit log (admin-only, and without secrets) and the record history carry no token, hash, setup code, password or session. This is what stops an agent approving on an expert's behalf.
+
+**Storage.** Token and setup code: in the closed table in the clear (staff must be able to re-copy them); the token is wiped on revoke and the setup code on use. Password and session tokens: only hashes (bcrypt, SHA-256). A database dump or a database administrator can read live tokens and unused setup codes; row-level security and grants stop every API role.
+
+**Revocation.** Revoke or replace ends the link at once (the old token is the generic 404, all its sessions end, the password is wiped). Reset keeps the link and ends the password and all sessions.
+
+**Logging.** The Edge Function never logs the token, a session, a password, a setup code or a request body; error responses never echo them; a failed database call logs only the function name and error code. The token is in the URL fragment and the Authorization header, so no server or proxy log line carries it. The page sets `no-referrer` and `noindex` while mounted (and `vercel.json` sets the same headers for `/expert`), keeps nothing in storage or cookies, and the app loads no analytics or session-recording script on any route (checked: `index.html` and `main.tsx` load none; PostHog, Clarity and GA appear only as client-facing features, not as scripts running in the app), so nothing captures the fragment or the form.
+
+**Residual risks.** (1) An expert can forward the link, or share the link and the password; both factors together are full access to that expert's profile. Reset or replace ends it. (2) Staff-visible plaintext token and setup code in the closed table (a database administrator can read them). (3) No expiry of the link, by product decision (sessions do expire after 12 hours). (4) Someone who sees the setup code and the link before the expert uses them can set the password first; send the setup code by a different channel from the link and reset if in doubt. (5) The lockout is per link, so someone who has the link can lock the real expert out for 15 minutes by guessing; staff see "Locked until" and the audit events. (6) A browser extension or malware on the expert's device can read the page. (7) Edits are self-reported: they are marked as such and staff review them, but until reviewed they are visible to agents as unverified data.
+
+## Rolling back
+
+`supabase/migrations/down/20261213110000_fulfillment_expert_portal.down.sql`. Lost: every link, setup code, password hash and session. The expert's edits stay (they are ordinary records) and so does the audit log. `fulfillment_audit()` and `fulfillment_expert_overview` are restored to what they were. Applied on Dev inside a rolled-back transaction and its test passed.

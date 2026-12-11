@@ -2,6 +2,21 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: Phase 8 built in Dev (expert approvals link, password and profile: Step 3 of Verified Expert and Authority Building)
+
+Requested by Garrett on 2026-12-10. Dev only. Production not contacted. No external provider, email or SMS, no routine, schedule, cron job or webhook started.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261213110000_fulfillment_expert_portal`. New closed tables (row-level security on, no policy, no grant to any API role): `expert_portal_links` (token, SHA-256 of the token, one-time setup code, bcrypt password hash, counters), `expert_portal_sessions`, `expert_portal_attempts`, `expert_portal_link_hits`. A trigger creates a link for every new expert; the migration backfilled one for each existing expert.
+- Ten public functions (`expert_portal_*`, executable by `service_role` only) and four people functions (`fulfillment_get/regenerate/revoke_expert_portal_link`, `fulfillment_reset_expert_portal_password`, admin or FMM for the client; refused for agents).
+- Changed existing objects (additive): `fulfillment_audit()` learned the actor kind `expert` (only with no signed-in user and only when a portal function says so); `fulfillment_expert_overview` also returns `has_portal_link` and `portal_last_used_at`.
+- Deployed `expert-portal` (new, no gateway JWT check, service role used only to call the portal functions), `fulfillment-api` and `fulfillment-mcp` (four people-only link operations, not tools).
+
+**Repository:** migration, rollback and tests (123 checks; rollback 7), `supabase/functions/expert-portal`, the public page `/expert`, the staff Approvals link card on the expert page, HTTP tests (93 checks), unit tests (35 new), `VERIFIED-EXPERTS.md` (Expert approvals link, threat model), `vercel.json` headers for `/expert`.
+
+**Production, ClickUp and Vercel deploys:** not touched. Details and limits: `evidence/2026-12-10-phase8/README.md`.
+
 ## 2026-12-10: Phase 7 built in Dev (expert records: Step 2 of Verified Expert and Authority Building)
 
 Requested by Garrett on 2026-12-10. Dev only. Production not contacted. No external provider, AI platform or ClickUp call, no routine, schedule, cron job or webhook started.

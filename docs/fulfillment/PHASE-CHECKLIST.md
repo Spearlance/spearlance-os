@@ -114,6 +114,20 @@ Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-
 - [~] Not done: editing AI Visibility records from the screen (read only); a separate verify control for AI records; production
 - [ ] **Review gate: Garrett reviews Phase 6 before any production step**
 
+## Phase 8: expert approvals link, password and profile (Step 3 of Verified Expert and Authority Building)
+
+Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-10-phase8/README.md`. Design and threat model: `VERIFIED-EXPERTS.md` (Expert approvals link).
+
+- [x] One continuous private approvals link per expert, created by trigger, backfilled, never expiring, closed table, token and setup code readable only by admin or the client's FMM (migration `20261213110000`, applied to Dev)
+- [x] Two factors: link token plus a password the expert chooses with a one-time setup code; bcrypt cost 12; sessions of 12 hours stored as hashes; lockout after 5 failures in 15 minutes; per-link rate limits (120 reads, 30 writes per rolling hour) in the database
+- [x] Public Edge Function `expert-portal` (headers-only transport, generic errors, no logging of secrets), portal functions executable by `service_role` only
+- [x] Public page `/expert`: sign-in and setup, welcome flow that doubles as onboarding (submit moves invited to intake_received only), profile, credentials, memberships, profile links, read-only permissions and media features, empty Approvals section; no storage, no Supabase client, no-referrer and noindex
+- [x] Writes through the link are self_reported, audited as actor kind `expert`, never verified, no deletes
+- [x] Staff Approvals link card (copy link, one-time setup code, password status, reset, replace) and four people-only API operations, not MCP tools
+- [x] Tests: 123 database checks and 7 rollback checks; every earlier database test re-run and passed; 93 HTTP checks; 35 new frontend tests; full frontend suite 954 passed; typecheck at the 36-error baseline with none in Fulfillment or expert-portal files
+- [~] Not done: a browser check of the page and card; delivery of the link (email, SMS); pitches and the approvals list (empty state only); production
+- [ ] **Review gate: Garrett reviews Phase 8 before any production step**
+
 ## Phase 7: expert records (Step 2 of Verified Expert and Authority Building)
 
 Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-10-phase7/README.md`. Design: `VERIFIED-EXPERTS.md`.
