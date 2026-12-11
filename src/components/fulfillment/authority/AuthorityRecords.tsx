@@ -37,6 +37,7 @@ import {
   type ProjectRow,
   type ReviewRow,
 } from "@/lib/fulfillment/authority";
+import { KIND_LABELS, PROVIDERS, PROVIDER_LABELS } from "@/lib/fulfillment/pitches";
 import {
   NOT_RECORDED,
   formatDate,
@@ -636,9 +637,24 @@ export function AuthorityRecords({
             value: (r) => r.opportunity_stage,
             options: optionsFrom(OPPORTUNITY_STAGES, (v) => OPPORTUNITY_STAGE_LABELS[v]),
           },
+          ...(expertForms
+            ? [{
+                key: "provider",
+                label: "Filter by provider",
+                allLabel: "All providers",
+                value: (r: OpportunityRow) => r.provider,
+                options: optionsFrom(PROVIDERS, (v) => PROVIDER_LABELS[v]),
+              }]
+            : []),
         ],
         columns: [
           { key: "title", label: "Opportunity", className: "min-w-[16rem]", cell: (r) => r.title, sort: (r) => r.title },
+          ...(expertForms
+            ? [
+                { key: "provider", label: "Provider", cell: (r: OpportunityRow) => labelFrom(PROVIDER_LABELS, r.provider), sort: (r: OpportunityRow) => r.provider },
+                { key: "outlet", label: "Outlet", cell: (r: OpportunityRow) => orMuted(r.outlet), sort: (r: OpportunityRow) => r.outlet },
+              ]
+            : []),
           { key: "type", label: "Type", cell: (r) => labelFrom(OPPORTUNITY_TYPE_LABELS, r.opportunity_type), sort: (r) => r.opportunity_type },
           {
             key: "stage",
@@ -664,18 +680,32 @@ export function AuthorityRecords({
           ["Type", labelFrom(OPPORTUNITY_TYPE_LABELS, r.opportunity_type)],
           ["Stage", labelFrom(OPPORTUNITY_STAGE_LABELS, r.opportunity_stage)],
           ["Organization", r.organization],
+          ...(expertForms
+            ? ([
+                ["Provider", labelFrom(PROVIDER_LABELS, r.provider)],
+                ["Outlet", r.outlet],
+                ["Kind", r.opportunity_kind ? labelFrom(KIND_LABELS, r.opportunity_kind) : null],
+              ] as [string, ReactNode][])
+            : []),
           ["For", owner(r.entity_id)],
           ["Deadline", r.opportunity_deadline ? formatDate(r.opportunity_deadline) : "No deadline"],
           ["Why it is worth pursuing", r.opportunity_rationale, true],
           ["Where to act", r.opportunity_target ? <ExternalAddress key="u" url={r.opportunity_target} /> : null, true],
+          ...(expertForms
+            ? ([
+                ["What is being asked (shown to the expert)", r.request_summary, true],
+                ["Learn more (shown to the expert)", r.source_link ? <ExternalAddress key="sl" url={r.source_link} /> : null, true],
+                ["Internal notes (staff and agents only)", r.internal_notes, true],
+              ] as [string, ReactNode, boolean][])
+            : []),
         ],
         after: (r) => <LinkedTasks linked={linked} sourceType="authority_opportunity" sourceId={r.id} />,
         provenance: (r) => r,
         emptyText: "No opportunities have been recorded yet.",
         recordType: "authority_opportunity",
         addLabel: "Add opportunity",
-        add: (close) => <OpportunityForm entities={data.entities} onOpenChange={close} />,
-        edit: (r, close) => <OpportunityForm opportunity={r} entities={data.entities} onOpenChange={close} />,
+        add: (close) => <OpportunityForm entities={data.entities} onOpenChange={close} pitchFields={expertForms} />,
+        edit: (r, close) => <OpportunityForm opportunity={r} entities={data.entities} onOpenChange={close} pitchFields={expertForms} />,
         intro: "Things that could be earned: a link, a listing, a feature, a membership. Each one is a proposal until it is won.",
       }),
     ];

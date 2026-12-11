@@ -26,6 +26,7 @@ import { TonePill, VerificationBadge, type Tone } from "../../shared/badges";
 import { DetailPanel, ExternalAddress, Field, Fields, None, Provenance, Section } from "../../shared/DetailPanel";
 import { AddButton, EditActions, EditButton, RecordTools } from "../../shared/edit/RecordTools";
 import { ProfileForm } from "../AuthorityForms";
+import { PitchesView } from "../pitches/PitchesView";
 import { ApprovalsLinkCard } from "./ApprovalsLinkCard";
 import { ExpertPhotos } from "./ExpertPhotos";
 import {
@@ -356,6 +357,10 @@ export function ExpertPanel({ expert, onClose }: { expert: ExpertRecord; onClose
             ))}
           </ul>
         )}
+      </Section>
+
+      <Section title="Pitches">
+        <PitchesView clientId={expert.entity.client_id} entityId={expert.entity.id} />
       </Section>
     </DetailPanel>
   );

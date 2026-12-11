@@ -11,6 +11,7 @@ import {
   type OpportunityRow,
   type ProfileRow,
 } from "@/lib/fulfillment/authority";
+import { KIND_LABELS, PROVIDER_LABELS } from "@/lib/fulfillment/pitches";
 import {
   ENTITY_STATUSES,
   ENTITY_TYPES,
@@ -218,7 +219,15 @@ const opportunityFields = {
   opportunity_rationale: optionalText(4000),
   opportunity_deadline: optionalDate,
   entity_id: z.string(),
+  provider: z.string(),
+  opportunity_kind: z.string(),
+  outlet: optionalText(200),
+  request_summary: optionalText(1000),
+  request_detail: optionalText(10000),
+  internal_notes: optionalText(10000),
+  source_link: optionalText(2000),
 };
+const PITCH_KEYS = ["provider", "opportunity_kind", "outlet", "request_summary", "request_detail", "internal_notes", "source_link"] as const;
 const editOpportunitySchema = z.object(opportunityFields);
 /** A new opportunity's "where to act" must be a web address; an existing one may hold plain words. */
 const addOpportunitySchema = z.object({ ...opportunityFields, opportunity_target: optionalUrl });
@@ -229,7 +238,7 @@ const newRecordKey = () =>
   `manual:${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`}`;
 
 /** Adds something that could be earned (a link, a listing, a feature), or corrects one and moves its stage. */
-export function OpportunityForm({ onOpenChange, opportunity, entities }: { onOpenChange: Close; opportunity?: OpportunityRow; entities: EntityRow[] }) {
+export function OpportunityForm({ onOpenChange, opportunity, entities, pitchFields = false }: { onOpenChange: Close; opportunity?: OpportunityRow; entities: EntityRow[]; pitchFields?: boolean }) {
   const [opened] = useState(opportunity);
   const [recordKey] = useState(newRecordKey);
   const [initial] = useState<OpportunityValues>(() => ({
@@ -241,7 +250,26 @@ export function OpportunityForm({ onOpenChange, opportunity, entities }: { onOpe
     opportunity_rationale: opportunity?.opportunity_rationale ?? "",
     opportunity_deadline: opportunity?.opportunity_deadline ?? "",
     entity_id: opportunity?.entity_id ?? "",
+    provider: opportunity?.provider ?? "manual",
+    opportunity_kind: opportunity?.opportunity_kind ?? "",
+    outlet: opportunity?.outlet ?? "",
+    request_summary: opportunity?.request_summary ?? "",
+    request_detail: opportunity?.request_detail ?? "",
+    internal_notes: opportunity?.internal_notes ?? "",
+    source_link: opportunity?.source_link ?? "",
   }));
+
+  const pitchSpecs: FieldSpec<OpportunityValues>[] = pitchFields
+    ? [
+        { name: "provider", label: "Provider", kind: "select", options: Object.entries(PROVIDER_LABELS).map(([value, label]) => ({ value, label })) },
+        { name: "opportunity_kind", label: "Kind", kind: "select", options: Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label })), emptyLabel: "Not a media request" },
+        { name: "outlet", label: "Outlet (publication, show or organisation)", kind: "text", max: 200 },
+        { name: "source_link", label: "Learn-more link (shown to the expert)", kind: "text", max: 2000 },
+        { name: "request_summary", label: "What is being asked (shown to the expert)", kind: "textarea", max: 1000, wide: true },
+        { name: "request_detail", label: "The full request (shown to the expert)", kind: "textarea", max: 10000, wide: true },
+        { name: "internal_notes", label: "Internal notes (staff and agents only, never shown to the expert)", kind: "textarea", max: 10000, wide: true },
+      ]
+    : [];
 
   const fields: FieldSpec<OpportunityValues>[] = [
     { name: "title", label: "Opportunity", kind: "text", max: 300, wide: true },
@@ -270,12 +298,22 @@ export function OpportunityForm({ onOpenChange, opportunity, entities }: { onOpe
     { name: "opportunity_target", label: opened ? "Where to act (usually a web address)" : "Where to act (web address)", kind: "text", max: 2000, wide: true },
     { name: "opportunity_deadline", label: "Deadline", kind: "date", description: "Leave empty for no deadline." },
     { name: "opportunity_rationale", label: "Why it is worth pursuing", kind: "textarea", max: 4000 },
+    ...pitchSpecs,
   ];
 
-  const toInput = (values: OpportunityValues) => {
+  // The screen without the pitch fields never sends them.
+  const strip = (v: OpportunityValues): OpportunityValues => {
+    if (pitchFields) return v;
+    const c: Record<string, unknown> = { ...v };
+    for (const k of PITCH_KEYS) delete c[k];
+    return c as OpportunityValues;
+  };
+
+  const toInput = (raw: OpportunityValues) => {
+    const values = strip(raw);
     if (!opened) return { record_key: recordKey, ...filledValues(values) };
-    const { opportunity_deadline, entity_id, ...changes } = changedValues(initial, values);
-    dropEmpty(changes, ["opportunity_type", "opportunity_stage"]);
+    const { opportunity_deadline, entity_id, ...changes } = changedValues(strip(initial), values);
+    dropEmpty(changes, ["opportunity_type", "opportunity_stage", "provider", "opportunity_kind"]);
     const input = {
       ...changes,
       ...dateChange(opportunity_deadline, "opportunity_deadline", "clear_deadline"),

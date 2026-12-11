@@ -10,6 +10,7 @@ import { EntityForm } from "./AuthorityForms";
 import { AuthorityMapSection } from "./AuthorityMapSection";
 import { AuthorityRecords } from "./AuthorityRecords";
 import { ExpertsView } from "./experts/ExpertsView";
+import { PitchesView } from "./pitches/PitchesView";
 
 const LINKED_SOURCES = ["authority_opportunity"];
 
@@ -80,12 +81,16 @@ function BusinessAuthorityMapContent({ clientId }: { clientId: string | undefine
       <TabsList aria-label="Authority views">
         <TabsTrigger value="map">Map and records</TabsTrigger>
         <TabsTrigger value="experts">Experts</TabsTrigger>
+        <TabsTrigger value="pitches">Pitches</TabsTrigger>
       </TabsList>
       <TabsContent value="map" className="mt-0">
         {overview}
       </TabsContent>
       <TabsContent value="experts" className="mt-0">
         <ExpertsView clientId={clientId} />
+      </TabsContent>
+      <TabsContent value="pitches" className="mt-0">
+        <PitchesView clientId={clientId} />
       </TabsContent>
     </Tabs>
   );

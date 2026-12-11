@@ -216,7 +216,7 @@ export type VerifiableType =
   | "expert_details"
   | "expert_image";
 /** History also covers two record types that have no verification status. */
-export type HistoryType = VerifiableType | "expert_permission" | "client_contact" | "business_info";
+export type HistoryType = VerifiableType | "expert_permission" | "expert_pitch" | "client_contact" | "business_info";
 
 export const NOTE_MAX = 2000;
 export const verificationSchema = z.object({
@@ -287,6 +287,7 @@ const HISTORY_TABLES: Partial<Record<HistoryType, string>> = {
   expert_details: "authority_expert_details",
   expert_image: "authority_expert_images",
   expert_permission: "expert_permissions",
+  expert_pitch: "expert_pitches",
   client_domain: "client_domains",
   tool: "marketing_tools",
   client_contact: "client_contacts",

@@ -44,7 +44,7 @@ interface Props {
   lastVerifiedAt?: string | null;
 }
 
-const NOT_VERIFIABLE: readonly HistoryType[] = ["expert_permission", "client_contact", "business_info"];
+const NOT_VERIFIABLE: readonly HistoryType[] = ["expert_permission", "expert_pitch", "client_contact", "business_info"];
 
 /** The verification control and the history of one record, for the foot of a detail panel. */
 export function RecordTools({ recordType, recordId, status, lastVerifiedAt }: Props) {
