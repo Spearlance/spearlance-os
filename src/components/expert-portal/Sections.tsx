@@ -90,6 +90,24 @@ export function Overview({ profile, goTo }: { profile: PortalProfile; goTo: (t: 
   const features = profile.media_features.slice(0, 3);
   const waiting = waitingCount(profile);
 
+  const waitingPanel = (
+    <Panel title="Waiting for you">
+      {waiting === 0 ? (
+        <Empty icon={Inbox} title="Nothing right now">
+          When we find an opportunity that fits your expertise, you will see it here.
+        </Empty>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-[0.95rem] text-stone-800">
+            <span className="text-3xl font-semibold text-stone-900">{waiting}</span>{" "}
+            {waiting === 1 ? "pitch needs" : "pitches need"} your approval.
+          </p>
+          <Button type="button" className={primaryButton} onClick={() => goTo("approvals")}>See what is waiting</Button>
+        </div>
+      )}
+    </Panel>
+  );
+
   return (
     <div className="space-y-6">
       <Panel>
@@ -111,6 +129,8 @@ export function Overview({ profile, goTo }: { profile: PortalProfile; goTo: (t: 
           )}
         </div>
       </Panel>
+
+      {waiting > 0 && waitingPanel}
 
       <Panel title="Your checklist" description="Each step opens the page where you can do it.">
         <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200">
@@ -144,21 +164,7 @@ export function Overview({ profile, goTo }: { profile: PortalProfile; goTo: (t: 
       </Panel>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <Panel title="Waiting for you">
-          {waiting === 0 ? (
-            <Empty icon={Inbox} title="Nothing right now">
-              When we find an opportunity that fits your expertise, you will see it here.
-            </Empty>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-[0.95rem] text-stone-800">
-                <span className="text-3xl font-semibold text-stone-900">{waiting}</span>{" "}
-                {waiting === 1 ? "pitch needs" : "pitches need"} your approval.
-              </p>
-              <Button type="button" className={primaryButton} onClick={() => goTo("approvals")}>See what is waiting</Button>
-            </div>
-          )}
-        </Panel>
+        {waiting === 0 && waitingPanel}
         <Panel title="What Spearlance has added for you">
           {features.length === 0 && confirmedCount === 0 ? (
             <Empty icon={Sparkles} title="Nothing added yet">

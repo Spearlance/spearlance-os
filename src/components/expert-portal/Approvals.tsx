@@ -49,21 +49,21 @@ function Heading({ pitch }: { pitch: PortalPitch }) {
   );
 }
 
-function Request({ pitch }: { pitch: PortalPitch }) {
+function Request({ pitch, compact = false }: { pitch: PortalPitch; compact?: boolean }) {
   const link = safeHref(pitch.source_link);
   return (
-    <div className="space-y-2">
+    <div className="space-y-1">
       {pitch.request_summary && <p className="max-w-prose text-[0.95rem] leading-relaxed text-stone-800">{pitch.request_summary}</p>}
-      {pitch.request_detail && (
+      {!compact && pitch.request_detail && (
         <details className="group max-w-prose">
-          <summary className="inline-flex min-h-10 cursor-pointer items-center text-sm font-medium text-[#0a6a32] underline underline-offset-2">
+          <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm font-medium text-[#0a6a32] underline underline-offset-2">
             Read the full request
           </summary>
           <p className="mt-2 whitespace-pre-line rounded-lg bg-stone-50 p-3 text-[0.95rem] leading-relaxed text-stone-800">{pitch.request_detail}</p>
         </details>
       )}
-      {link && (
-        <a href={link} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-[#0a6a32] underline underline-offset-2">
+      {!compact && link && (
+        <a href={link} target="_blank" rel="noopener noreferrer nofollow" className="flex min-h-9 w-fit items-center gap-1.5 text-sm font-medium text-[#0a6a32] underline underline-offset-2">
           Learn more
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="sr-only"> (opens in a new tab)</span>
@@ -142,7 +142,7 @@ function DecisionCard({ pitch, call, onChanged, onStale }: {
   };
 
   return (
-    <li className="space-y-5 rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_2px_rgba(13,31,22,0.05)] sm:p-6" aria-labelledby={`${id}-title`}>
+    <li className="space-y-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_2px_rgba(13,31,22,0.05)] sm:p-6" aria-labelledby={`${id}-title`}>
       <div id={`${id}-title`}><Heading pitch={pitch} /></div>
       <Request pitch={pitch} />
 
@@ -290,7 +290,7 @@ function ProgressCard({ pitch }: { pitch: PortalPitch }) {
       {preparing ? (
         <p className="rounded-xl bg-stone-50 p-4 text-[0.95rem] text-stone-800">We're preparing something for you. It will show up here for your approval when it is ready.</p>
       ) : (
-        <Request pitch={pitch} />
+        <Request pitch={pitch} compact />
       )}
       {!preparing && pitch.draft_text && (
         <details>
@@ -347,11 +347,14 @@ export function ApprovalsPanel({ profile, call, onProfile }: { profile: PortalPr
   const [pitches, setPitches] = useState<PortalPitch[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Bumped when the wording changed under the expert: the cards start again from what the server now holds.
+  const [epoch, setEpoch] = useState(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (restart = false) => {
     try {
       const out = await call<{ pitches: PortalPitch[]; waiting_count?: number }>("list_pitches");
       setPitches(out.pitches ?? []);
+      if (restart) setEpoch((e) => e + 1);
       setFailed(false);
       if (typeof out.waiting_count === "number" && out.waiting_count !== profile.waiting_count) onProfile({ ...profile, waiting_count: out.waiting_count });
     } catch {
@@ -367,7 +370,7 @@ export function ApprovalsPanel({ profile, call, onProfile }: { profile: PortalPr
     setPitches((list) => (list ?? []).map((x) => (x.id === p.id ? p : x)));
     if (waiting !== null && waiting !== profile.waiting_count) onProfile({ ...profile, waiting_count: waiting });
   };
-  const stale = (message: string) => { setNotice(message); void load(); };
+  const stale = (message: string) => { setNotice(message); void load(true); };
 
   if (pitches === null) {
     return (
@@ -413,7 +416,7 @@ export function ApprovalsPanel({ profile, call, onProfile }: { profile: PortalPr
       )}
       {waiting.length > 0 ? (
         <Group title="Needs your approval" count={waiting.length}>
-          {waiting.map((p) => <DecisionCard key={`${p.id}:${p.updated_at}`} pitch={p} call={call} onChanged={changed} onStale={stale} />)}
+          {waiting.map((p) => <DecisionCard key={`${p.id}:${epoch}`} pitch={p} call={call} onChanged={changed} onStale={stale} />)}
         </Group>
       ) : (
         <Empty icon={FileCheck2} title="Nothing needs your approval right now">We will tell you here when something does.</Empty>
