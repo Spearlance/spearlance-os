@@ -1,0 +1,69 @@
+{
+ "ran": "2026-12-11T19:13:06.171Z",
+ "eve": "1.11.0",
+ "model": "scripted (no provider)",
+ "passed": 15,
+ "total": 15,
+ "results": [
+  {
+   "check": "a request with no credential is refused",
+   "pass": true
+  },
+  {
+   "check": "a request with a wrong credential is refused",
+   "pass": true
+  },
+  {
+   "check": "a session is created",
+   "pass": true
+  },
+  {
+   "check": "the first turn completes with a reply",
+   "pass": true
+  },
+  {
+   "check": "token usage is recorded as a session event",
+   "pass": true
+  },
+  {
+   "check": "the agent reads an assigned client's context through the Dev Fulfillment MCP server",
+   "pass": true
+  },
+  {
+   "check": "the tool call is reported under the connection tool's own name",
+   "pass": true
+  },
+  {
+   "check": "another client's context is refused by the Fulfillment API",
+   "pass": true
+  },
+  {
+   "check": "nothing about the other client is returned",
+   "pass": true
+  },
+  {
+   "check": "the orchestrator starts the content subagent as a task",
+   "pass": true
+  },
+  {
+   "check": "the content subagent's result comes back into the orchestrator's session",
+   "pass": true
+  },
+  {
+   "check": "the session holds its history across turns",
+   "pass": true
+  },
+  {
+   "check": "the same session ID accepts a message after the server process was restarted",
+   "pass": true
+  },
+  {
+   "check": "the conversation history survived the restart (turn count continues)",
+   "pass": true
+  },
+  {
+   "check": "the Fulfillment connection works after the restart",
+   "pass": true
+  }
+ ]
+}

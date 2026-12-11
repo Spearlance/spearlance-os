@@ -2,6 +2,72 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-11: Agent memory and the agent itself on production
+
+Approved by Garrett on 2026-12-11 ("do what you gotta do", "make all the Dev keys work on Prod"), after being shown the steps.
+
+**Production Supabase (`chikljxwgiskyjsnjelf`):**
+- Migration `20261214110000_fulfillment_agent_memory` applied (three new tables, nothing existing altered).
+- Functions deployed from `main`: `agent-chat`, `fulfillment-api`, `fulfillment-mcp`.
+- Three agent accounts created (they cannot sign in; no password is kept): `spearlance-agent` (orchestrator), `spearlance-agent-content`, `spearlance-agent-qa`. One key each, 90 days (expires about 2027-03-11), stored only as Vercel production variables.
+- **The orchestrator is assigned every client that existed that day (48) and uses read tools only. The content and QA accounts are assigned no clients**, so nothing can write to a real client's records yet. A client added later is not assigned automatically.
+- Secrets `EVE_AGENT_URL` (now the stable address `https://spearlance-agent.vercel.app`) and `EVE_AGENT_BEARER` (new value) updated.
+
+**Vercel project `spearlance-agent`:** production variables set and a production deployment made. The agent now picks its environment from the deployment: production records are reachable only from the production deployment; previews and local runs stay on Dev (`agent/lib/environment.ts`).
+
+**Not done:** the ClickUp worker schedule and webhook are still Dev only. No client import, no module activation, no flag change.
+
+**Not tested by me:** a real conversation on production (I hold no production sign-in). The production agent refuses callers without its secret.
+
+## 2026-12-11: ClickUp webhook and worker schedule on Dev; agent memory tables on Dev
+
+Requested by Garrett on 2026-12-11: "make sure clickup is integrated (can be my account) and then agent memory table YES". No client work, and nothing on production.
+
+**ClickUp, Dev only.** Uses Garrett's personal token, as he allowed.
+- A ClickUp webhook is registered for the synthetic folder only (`1800230000017927`, seven task events), pointing at Dev's `clickup-webhook`. Its signing secret is stored as `CLICKUP_WEBHOOK_SECRET` on Dev. Tested: a status change made in ClickUp on a synthetic task arrived, passed the signature check, and the task's cached status in Dev changed to match.
+- Migration `20261214100000_fulfillment_worker_schedule`: pg_cron job `fulfillment-worker-run` calls `fulfillment-worker` every two minutes with the service role key from Vault. The worker now accepts that caller as well as admins. The first scheduled run was refused (the Vault key is not the same string as the function's own key); the check now proves the key by use. Runs since return 200.
+- Known noise: eight synthetic rows that point at a list that does not exist are retried on every run and stay pending. Harmless in Dev.
+
+**Agent memory, Dev only.** Migration `20261214110000_fulfillment_agent_memory`: tables `agent_conversations`, `agent_messages`, `agent_feedback`, and nine functions. No table is readable directly. A conversation belongs to the person who started it. An agent proposes feedback; only a person approves it; client feedback is returned only to a caller who holds that client. Database test: 60 checks pass.
+- API and MCP: eight operations (`opsAgentMemory.ts`). `decide_agent_feedback` is people-only.
+- Agent (`tools/spearlance-agent`): the file-backed stand-in is replaced. Approved feedback is recalled each turn, each finished turn is recorded, and the agent can propose feedback and search earlier conversations. Redeployed as a Vercel preview; Dev's `EVE_AGENT_URL` points at it.
+- Chat relay (`agent-chat`, Dev): a new session is recorded as the caller's conversation, and a session recorded for someone else is refused. Where the tables do not exist the relay behaves as before.
+- Agent page: a Memory panel to approve, reject or retire feedback, and the conversation list now includes conversations recorded on the server.
+
+**Tested on Dev with the hosted agent:** a code word given in one conversation was found and quoted in a second, new conversation after a redeploy. The agent proposed a preference; it stayed "proposed"; after the test admin approved it, a third conversation quoted it; it was then retired. Not tested: the Memory panel in a browser (its database calls were exercised directly), and a non-admin being refused by the relay.
+
+**Production is unchanged.** Its relay still points at the earlier agent deployment, which has no lasting memory. Left on Dev: four test conversations and two test feedback rows (one retired, one rejected), all synthetic.
+
+## 2026-12-11: Spearlance agent hosted on Vercel; Agent chat page live for admins
+
+Requested by Garrett on 2026-12-11, step by step in one session: host the agent on Vercel as a preview wired to Dev with an Anthropic API key, build a chat page in SpearlanceOS, put the same connection secrets on production and deploy.
+
+**Vercel:** new project `spearlance-agent` (team Spearlance). Preview deployment of `tools/spearlance-agent/` with Preview-only variables: the Dev MCP URL, the three Dev `slos_` keys, an access secret, `ANTHROPIC_API_KEY`, and a `/tmp` feedback file (feedback does not persist). A protection-bypass secret was generated for the project. Vercel also promoted the first build to the project's production address; it has no variables and refuses every caller. Paid model use began (Sonnet 5.5, direct Anthropic key).
+
+**Dev Supabase (`zlljsdaxsggkasvympku`) and production (`chikljxwgiskyjsnjelf`):** new edge function `agent-chat` deployed to both, with secrets `EVE_AGENT_URL`, `EVE_AGENT_BEARER` and `EVE_AGENT_VERCEL_BYPASS`. It accepts signed-in admins only and relays four session routes to the agent. No schema change, no flag change.
+
+**Repository (PR #64, merged and deployed to os.spearlance.com):** page `/agent`, sidebar link for admins, the relay function and its stream reader with 12 unit tests. It does not depend on the `fulfillment` flag.
+
+**What it is not:** the agent reads the Dev Fulfillment server and synthetic clients only, in every environment. No real client data, no Slack, no lasting memory, no per-user ownership of conversations, no rate limit on the relay. The agent's address changes on each deploy, so `EVE_AGENT_URL` must be updated on both projects afterwards. The Dev agent keys expire about 2026-12-25.
+
+**Tested:** a full conversation in a browser against Dev (tool calls, table, reload, reopen). Production relay refuses callers without a valid token; Garrett confirmed the page on production. Not tested: a signed-in non-admin being refused.
+
+Next steps are ordered in `FINISH-PLAN.md`.
+
+## 2026-12-11: Worker's own ClickUp calls proven in Dev
+
+Requested by Garrett on 2026-12-11 (ClickUp key added to `.env`; approved storing it on Dev and running the worker against the synthetic folder). Dev only.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):** secret `CLICKUP_API_TOKEN` added (Garrett's personal ClickUp token; a dedicated integration user is still to come, D9). `fulfillment-worker` run by the synthetic admin `zz-ff-admin-tmp`; 28 of 36 queued rows confirmed. `fulfillment-worker` then redeployed with the reachability fix below. One synthetic task taken through receipt, QA request and QA pass (maker: synthetic Viktor account; verifier: synthetic admin), which queued its close; the worker sent it. Eight rows stay pending (six creates aimed at the fake Phase 3 list and folder IDs, and their two closes). No other function changed. No schedule added.
+
+**Repository:** `outboxWorker.ts` tells ClickUp's 401 "Team not authorized" (`OAUTH_027`: the token cannot see the item) apart from a bad token. On task creation it then checks the client's folder: reachable means a dead wrong-board row, unreachable means the row waits with a message that the token cannot reach the client's list. Four unit tests added (44 pass in the file).
+
+**ClickUp:** four synthetic tasks created, edited and commented on, and one of them closed, in the Website list of "ZZ SYNTHETIC | Demo Construction Co (SpearlanceOS test)" in Clients Sandbox. No assignee, so no notification. No real client folder touched. No webhook registered.
+
+**Production and Vercel:** not touched.
+
+Results and limits: `evidence/2026-12-11-clickup-worker/README.md`.
+
 ## 2026-12-10: Phase 6 built in Dev (verification rules for edits, AI Visibility Tracking)
 
 Requested by Garrett on 2026-12-10 (owner decisions on editing and verification; AI Visibility wanted before the AEO pilot). Dev only. Production not contacted. No external provider or AI platform called, no routine, schedule, cron job or webhook started, nothing activated.
