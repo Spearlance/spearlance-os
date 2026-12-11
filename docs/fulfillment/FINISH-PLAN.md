@@ -11,7 +11,7 @@ Standing rule, unchanged: Dev first. Every production migration, flag change, li
 - **Fulfillment workspace:** Phases 0 to 5 are in `main` and on production, hidden (flag `fulfillment` off). Phase 6 (AI Visibility, verification rules) is in `main`; awaiting review.
 - **Verified Experts** (interviews, knowledge base, expert panel): built on Dev, on branch `feat/fulfillment-verified-experts`, not in `main`.
 - **ClickUp:** on Dev the full loop runs on its own against the synthetic folder with Garrett's token: the worker is scheduled every two minutes and the webhook is registered and proven. Nothing on production.
-- **Spearlance agent:** hosted on Vercel (preview, wired to Dev, synthetic clients). Chat page `/agent` is live for admins on production. Lasting memory (conversations and approved feedback) works on Dev; production's chat still uses the earlier agent without it. No Slack, no real client data.
+- **Spearlance agent:** hosted on Vercel (preview, wired to Dev, synthetic clients). Chat page `/agent` is live for admins on production. Since 2026-12-11 production's chat talks to a production agent with lasting memory; its orchestrator can read every client, its writer and QA accounts are assigned none. Dev and previews keep the synthetic clients. No Slack.
 
 ## Track 1: catch the repository up
 

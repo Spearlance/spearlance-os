@@ -2,6 +2,23 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-11: Agent memory and the agent itself on production
+
+Approved by Garrett on 2026-12-11 ("do what you gotta do", "make all the Dev keys work on Prod"), after being shown the steps.
+
+**Production Supabase (`chikljxwgiskyjsnjelf`):**
+- Migration `20261214110000_fulfillment_agent_memory` applied (three new tables, nothing existing altered).
+- Functions deployed from `main`: `agent-chat`, `fulfillment-api`, `fulfillment-mcp`.
+- Three agent accounts created (they cannot sign in; no password is kept): `spearlance-agent` (orchestrator), `spearlance-agent-content`, `spearlance-agent-qa`. One key each, 90 days (expires about 2027-03-11), stored only as Vercel production variables.
+- **The orchestrator is assigned every client that existed that day (48) and uses read tools only. The content and QA accounts are assigned no clients**, so nothing can write to a real client's records yet. A client added later is not assigned automatically.
+- Secrets `EVE_AGENT_URL` (now the stable address `https://spearlance-agent.vercel.app`) and `EVE_AGENT_BEARER` (new value) updated.
+
+**Vercel project `spearlance-agent`:** production variables set and a production deployment made. The agent now picks its environment from the deployment: production records are reachable only from the production deployment; previews and local runs stay on Dev (`agent/lib/environment.ts`).
+
+**Not done:** the ClickUp worker schedule and webhook are still Dev only. No client import, no module activation, no flag change.
+
+**Not tested by me:** a real conversation on production (I hold no production sign-in). The production agent refuses callers without its secret.
+
 ## 2026-12-11: ClickUp webhook and worker schedule on Dev; agent memory tables on Dev
 
 Requested by Garrett on 2026-12-11: "make sure clickup is integrated (can be my account) and then agent memory table YES". No client work, and nothing on production.
