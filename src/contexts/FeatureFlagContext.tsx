@@ -94,3 +94,10 @@ export function useFeatureFlag(key: string): boolean {
   const { isEnabled } = useFeatureFlags();
   return isEnabled(key);
 }
+
+// Like useFeatureFlag, but answers false instead of throwing when there is no provider.
+// For optional additions to a screen that must look exactly as before when a flag is off.
+export function useOptionalFeatureFlag(key: string): boolean {
+  const context = useContext(FeatureFlagContext);
+  return context ? context.isEnabled(key) : false;
+}

@@ -61,6 +61,7 @@ import { LinkedTasks } from "../shared/LinkedTasks";
 import { RecordTable, type Column, type TableFilter } from "../shared/RecordTable";
 import { optionsFrom } from "@/lib/fulfillment/records";
 import { EntityForm, OpportunityForm, ProfileForm } from "./AuthorityForms";
+import { CredentialForm, MediaFeatureEditForm, MembershipForm, MediaFeatureForm } from "./experts/ExpertForms";
 
 const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 const orMuted = (value: string | null | undefined, missing = NOT_RECORDED) => (value ? value : muted(missing));
@@ -210,7 +211,16 @@ const entries = (labels: Record<string, string>) => Object.entries(labels).map((
  * team can add and correct entities, profiles and opportunities, and set the
  * verification status of any record here.
  */
-export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; linked: LinkedTasksState }) {
+export function AuthorityRecords({
+  data,
+  linked,
+  expertForms = false,
+}: {
+  data: AuthorityMapRaw;
+  linked: LinkedTasksState;
+  /** Behind the fulfillment_experts flag: adds the add and edit forms for memberships, credentials and media features. */
+  expertForms?: boolean;
+}) {
   const [tab, setTab] = useState("entities");
 
   const tabs = useMemo(() => {
@@ -309,6 +319,15 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         provenance: (r) => r,
         emptyText: "No memberships or partnerships have been recorded yet.",
         recordType: "authority_membership",
+        ...(expertForms
+          ? {
+              addLabel: "Add membership",
+              add: (close: (open: boolean) => void) => <MembershipForm entities={data.entities} onOpenChange={close} />,
+              edit: (r: MembershipRow, close: (open: boolean) => void) => (
+                <MembershipForm membership={r} entities={data.entities} onOpenChange={close} />
+              ),
+            }
+          : {}),
       }),
       defineTab<CredentialRow>({
         value: "credentials",
@@ -335,10 +354,22 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
           ["Issued", formatDate(r.issued_date)],
           ["Expires", r.expiry_date ? formatDate(r.expiry_date) : "No expiry recorded"],
           ["Credential number", r.credential_id],
+          ...(expertForms
+            ? [["Evidence", r.evidence_url ? <ExternalAddress key="ev" url={r.evidence_url} /> : null, true] as [string, ReactNode, boolean]]
+            : []),
         ],
         provenance: (r) => r,
         emptyText: "No awards, licences or certifications have been recorded yet.",
         recordType: "authority_credential",
+        ...(expertForms
+          ? {
+              addLabel: "Add credential",
+              add: (close: (open: boolean) => void) => <CredentialForm entities={data.entities} onOpenChange={close} />,
+              edit: (r: CredentialRow, close: (open: boolean) => void) => (
+                <CredentialForm credential={r} entities={data.entities} onOpenChange={close} />
+              ),
+            }
+          : {}),
       }),
       defineTab<CitationRow>({
         value: "citations",
@@ -434,6 +465,15 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         provenance: (r) => r,
         emptyText: "No media coverage has been recorded yet.",
         recordType: "media_feature",
+        ...(expertForms
+          ? {
+              addLabel: "Add media feature",
+              add: (close: (open: boolean) => void) => <MediaFeatureForm entities={data.entities} onOpenChange={close} />,
+              edit: (r: MediaFeatureRow, close: (open: boolean) => void) => (
+                <MediaFeatureEditForm feature={r} entities={data.entities} onOpenChange={close} />
+              ),
+            }
+          : {}),
       }),
       defineTab<ProjectRow>({
         value: "projects",
@@ -639,7 +679,7 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         intro: "Things that could be earned: a link, a listing, a feature, a membership. Each one is a proposal until it is won.",
       }),
     ];
-  }, [data, linked]);
+  }, [data, linked, expertForms]);
 
   return (
     <section aria-labelledby="authority-records-title" className="space-y-3">

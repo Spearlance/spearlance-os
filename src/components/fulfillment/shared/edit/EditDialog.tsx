@@ -35,6 +35,8 @@ export interface EditDialogProps<V extends FieldValues> {
   /** A short warning above the fields. */
   caution?: ReactNode;
   submitLabel?: string;
+  /** For records that are not verified (for example a permission), where the verification note would mislead. */
+  hideVerificationNote?: boolean;
 }
 
 /** Shown in every edit dialog: what saving does to a verified record. */
@@ -155,7 +157,7 @@ export function EditDialog<V extends FieldValues>(props: EditDialogProps<V>) {
           <DialogTitle>{props.title}</DialogTitle>
           <DialogDescription>
             {props.description ?? "Saving does not mark the record as verified. Every change is recorded in its history."}{" "}
-            <span data-testid="verification-reset-note">{VERIFICATION_RESET_NOTE}</span>
+            {!props.hideVerificationNote && <span data-testid="verification-reset-note">{VERIFICATION_RESET_NOTE}</span>}
           </DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so the form always starts from the record as it is now. */}

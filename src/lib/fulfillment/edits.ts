@@ -68,7 +68,7 @@ export const PRIORITIES = ["low", "medium", "high"] as const;
 export const QUESTION_STATUSES = ["active", "archived"] as const;
 export const ENTITY_TYPES = ["business", "expert"] as const;
 export const ENTITY_STATUSES = ["active", "former", "retired"] as const;
-export const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other"] as const;
+export const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other", "author_bio", "official_bio", "podcast_profile", "expert_platform"] as const;
 export const SAMEAS = ["eligible", "not_eligible", "unknown"] as const;
 export const OPPORTUNITY_TYPES = ["backlink", "citation", "media_feature", "membership", "credential", "review", "profile", "other"] as const;
 export const AUTO_RENEWAL = ["on", "off", "unknown"] as const;
@@ -212,9 +212,10 @@ export type VerifiableType =
   | "backlink"
   | "authority_opportunity"
   | "client_domain"
-  | "tool";
+  | "tool"
+  | "expert_details";
 /** History also covers two record types that have no verification status. */
-export type HistoryType = VerifiableType | "client_contact" | "business_info";
+export type HistoryType = VerifiableType | "expert_permission" | "client_contact" | "business_info";
 
 export const NOTE_MAX = 2000;
 export const verificationSchema = z.object({
@@ -281,6 +282,8 @@ const HISTORY_TABLES: Partial<Record<HistoryType, string>> = {
   authority_entity: "authority_entities",
   authority_profile: "authority_entity_profiles",
   authority_opportunity: "authority_opportunities",
+  expert_details: "authority_expert_details",
+  expert_permission: "expert_permissions",
   client_domain: "client_domains",
   tool: "marketing_tools",
   client_contact: "client_contacts",
