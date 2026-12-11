@@ -37,6 +37,10 @@ export interface EditDialogProps<V extends FieldValues> {
   submitLabel?: string;
 }
 
+/** Shown in every edit dialog: what saving does to a verified record. */
+export const VERIFICATION_RESET_NOTE =
+  "If this record is verified and you change what it says, it goes back to needs review. Changes to internal notes and bookkeeping do not.";
+
 export const NOTHING_TO_SAVE = "Nothing has been changed yet, so there is nothing to save.";
 
 function EditForm<V extends FieldValues>({
@@ -139,8 +143,9 @@ function EditForm<V extends FieldValues>({
 /**
  * The one dialog every record form uses: fields from a list, the same limits
  * as the server, save and cancel, the server's own words on a refusal, and a
- * reload when the record changed while the form was open. Saving never
- * changes a record's verification status; that is a separate, deliberate step.
+ * reload when the record changed while the form was open. Saving never marks
+ * a record verified (that is a separate, deliberate step), but a change to what
+ * a verified record says sends it back to needs review (see VERIFICATION-RULES.md).
  */
 export function EditDialog<V extends FieldValues>(props: EditDialogProps<V>) {
   return (
@@ -149,7 +154,8 @@ export function EditDialog<V extends FieldValues>(props: EditDialogProps<V>) {
         <DialogHeader>
           <DialogTitle>{props.title}</DialogTitle>
           <DialogDescription>
-            {props.description ?? "Saving does not mark the record as verified. Every change is recorded in its history."}
+            {props.description ?? "Saving does not mark the record as verified. Every change is recorded in its history."}{" "}
+            <span data-testid="verification-reset-note">{VERIFICATION_RESET_NOTE}</span>
           </DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so the form always starts from the record as it is now. */}

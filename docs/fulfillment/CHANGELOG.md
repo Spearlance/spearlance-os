@@ -2,6 +2,25 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: Phase 6 built in Dev (verification rules for edits, AI Visibility Tracking)
+
+Requested by Garrett on 2026-12-10 (owner decisions on editing and verification; AI Visibility wanted before the AEO pilot). Dev only. Production not contacted. No external provider or AI platform called, no routine, schedule, cron job or webhook started, nothing activated.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261212100000_fulfillment_verification_rules` and `20261212110000_fulfillment_ai_visibility`.
+- Changed existing objects: `ff_agent_edit_demotes_verified()` replaced (same name and triggers; it now also resets a verified record when a person makes a substantive change, and writes each reset to `fulfillment_verifications`; an agent's rule is the same). `ff_record_type_for_table()` is new. Two existing database test fixtures were adjusted (one no longer depends on row order). No column, policy or row was removed.
+- New: nine tables (`fulfillment_verification_rules`, `ai_platforms`, `ai_prompt_sets`, `ai_tracked_questions`, `ai_visibility_runs`, `ai_query_observations`, `ai_brand_mentions`, `ai_citations`, `ai_visibility_reports`), ten typed write and read functions, two internal figure functions. Observations, mentions and citations cannot be updated.
+- Deployed `fulfillment-api` v7 and `fulfillment-mcp` v7 (six AI Visibility tools added; the other two AI operations are people-only and not offered as tools). `fulfillment-worker` unchanged. No secret added. No schedule added.
+- Seeded synthetic AI Visibility data for Demo Construction Co (96 observations, four months, four platforms, three competitors) and switched the module on for it. Six platform rows seeded, none approved for paid collection.
+
+**Rules decided:** a person's substantive edit to a verified record resets it to needs review and keeps the earlier verification history; an administrative change does not; the list is one table. FMMs with access to the client may already change business name, address and phone (with a reason); tests added. See `VERIFICATION-RULES.md`.
+
+**Repository:** two migrations with rollbacks and tests, `opsAiVisibility.ts`, the `/fulfillment/ai-visibility` screen (read only) with hook and tests, regenerated `src/integrations/supabase/types.ts`, `VERIFICATION-RULES.md`, API tests and seed under `evidence/2026-12-10-phase6/`. Existing files touched: `core.ts` (one import and one registration), `FulfillmentModule.tsx` and its test, `EditDialog.tsx`, `VerificationControl.tsx`, `RecordEdits.test.tsx`, `types.ts`.
+
+**Production, ClickUp and Vercel:** not touched.
+
+Results and limits: `evidence/2026-12-10-phase6/README.md`.
 ## 2026-12-10: PR #62 opened as a draft and cleaned up; review decisions recorded
 
 Requested by Garrett on 2026-12-10 (open the PR, then the review instructions of the same day). Dev only.

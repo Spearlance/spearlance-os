@@ -1,0 +1,308 @@
+{
+ "run": "20261210143645",
+ "environment": "Dev (zlljsdaxsggkasvympku)",
+ "passed": 75,
+ "failed": 0,
+ "checks": [
+  {
+   "check": "authorization: no valid sign-in is refused",
+   "pass": true
+  },
+  {
+   "check": "authorization: a client user cannot use the API",
+   "pass": true
+  },
+  {
+   "check": "authorization: admin can read the platform list",
+   "pass": true
+  },
+  {
+   "check": "authorization: fmmX can read the platform list",
+   "pass": true
+  },
+  {
+   "check": "authorization: agentX can read the platform list",
+   "pass": true
+  },
+  {
+   "check": "authorization: no seeded platform is approved for paid collection and none has a collection method",
+   "pass": true
+  },
+  {
+   "check": "isolation: an FMM of client X cannot read client Y",
+   "pass": true
+  },
+  {
+   "check": "isolation: an FMM of client X cannot write to client Y",
+   "pass": true
+  },
+  {
+   "check": "isolation: an agent assigned to Y cannot read X",
+   "pass": true
+  },
+  {
+   "check": "isolation: an agent assigned to Y cannot write to X",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: admin reads nothing for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: admin cannot write for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: agentX reads nothing for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: agentX cannot write for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: the demo client's seeded data is readable by an admin (read only)",
+   "pass": true
+  },
+  {
+   "check": "writes: an FMM creates a prompt set",
+   "pass": true
+  },
+  {
+   "check": "writes: an FMM adds a tracked question without any AEO module or buyer question",
+   "pass": true
+  },
+  {
+   "check": "writes: the same question again updates the same row",
+   "pass": true
+  },
+  {
+   "check": "writes: an agent adds a tracked question, and it is needs_review",
+   "pass": true
+  },
+  {
+   "check": "writes: an agent cannot store a tracked question as verified",
+   "pass": true
+  },
+  {
+   "check": "writes: an unknown field is refused",
+   "pass": true
+  },
+  {
+   "check": "writes: a run records source, units, cost and currency",
+   "pass": true
+  },
+  {
+   "check": "writes: a cost without a currency is refused",
+   "pass": true
+  },
+  {
+   "check": "writes: an agent records an observation; counts are worked out; it is needs_review",
+   "pass": true
+  },
+  {
+   "check": "writes: a competitor and the client's own site are recognised",
+   "pass": true
+  },
+  {
+   "check": "writes: the same key returns the stored observation unchanged (never overwritten)",
+   "pass": true
+  },
+  {
+   "check": "writes: an FMM records an observation on another platform and month",
+   "pass": true
+  },
+  {
+   "check": "writes: a failed response is recorded as failed",
+   "pass": true
+  },
+  {
+   "check": "writes: a fourth observation (later month) is recorded",
+   "pass": true
+  },
+  {
+   "check": "writes: an agent cannot store an observation as verified",
+   "pass": true
+  },
+  {
+   "check": "writes: an unknown platform is refused",
+   "pass": true
+  },
+  {
+   "check": "writes: a future date is refused",
+   "pass": true
+  },
+  {
+   "check": "writes: a malformed URL is refused",
+   "pass": true
+  },
+  {
+   "check": "writes: mentions on a failed response is refused",
+   "pass": true
+  },
+  {
+   "check": "writes: a tracked question of another client is refused",
+   "pass": true
+  },
+  {
+   "check": "writes: an unknown field is refused",
+   "pass": true
+  },
+  {
+   "check": "writes: a competitor that is not the client's is refused",
+   "pass": true
+  },
+  {
+   "check": "writes: refused observations left no rows",
+   "pass": true
+  },
+  {
+   "check": "reads: the overview counts match the four observations",
+   "pass": true
+  },
+  {
+   "check": "reads: citation share is computed for the client, the competitor and others",
+   "pass": true
+  },
+  {
+   "check": "reads: the run's units and cost are summed in the overview",
+   "pass": true
+  },
+  {
+   "check": "reads: the trend has one point per month for all platforms",
+   "pass": true
+  },
+  {
+   "check": "reads: each question shows its latest result per platform (newest wins)",
+   "pass": true
+  },
+  {
+   "check": "reads: citations can be filtered to the client's own pages",
+   "pass": true
+  },
+  {
+   "check": "reads: observations filter by platform",
+   "pass": true
+  },
+  {
+   "check": "reads: runs are listed with units and cost",
+   "pass": true
+  },
+  {
+   "check": "reads: an unknown bucket is refused",
+   "pass": true
+  },
+  {
+   "check": "reports: an agent computes a monthly report as a draft",
+   "pass": true
+  },
+  {
+   "check": "reports: a month that is not the first day is refused",
+   "pass": true
+  },
+  {
+   "check": "reports: a month with no observations is refused",
+   "pass": true
+  },
+  {
+   "check": "reports: an agent cannot review a report",
+   "pass": true
+  },
+  {
+   "check": "reports: a draft cannot go straight to final",
+   "pass": true
+  },
+  {
+   "check": "reports: an FMM reviews it",
+   "pass": true
+  },
+  {
+   "check": "reports: an admin finalizes it",
+   "pass": true
+  },
+  {
+   "check": "reports: a final report cannot be recomputed",
+   "pass": true
+  },
+  {
+   "check": "reports: the reports list shows it",
+   "pass": true
+  },
+  {
+   "check": "platforms: an FMM cannot change the platform list",
+   "pass": true
+  },
+  {
+   "check": "platforms: an agent cannot change the platform list",
+   "pass": true
+  },
+  {
+   "check": "platforms: an admin adds a platform; it starts unapproved for paid collection",
+   "pass": true
+  },
+  {
+   "check": "database: an FMM reads only their own client's observations through the data API",
+   "pass": true
+  },
+  {
+   "check": "database: a client user reads none",
+   "pass": true
+  },
+  {
+   "check": "database: an agent of another client reads none",
+   "pass": true
+  },
+  {
+   "check": "database: an observation cannot be changed through the data API, even by an admin",
+   "pass": true
+  },
+  {
+   "check": "database: citations cannot be deleted through the data API",
+   "pass": true
+  },
+  {
+   "check": "database: anonymous access is refused",
+   "pass": true
+  },
+  {
+   "check": "database: the internal figure functions are not callable",
+   "pass": true
+  },
+  {
+   "check": "database: the internal figure function cannot be called directly by a signed-in user",
+   "pass": true
+  },
+  {
+   "check": "mcp: the six AI Visibility tools are offered",
+   "pass": true
+  },
+  {
+   "check": "mcp: review and platform changes are not offered as tools",
+   "pass": true
+  },
+  {
+   "check": "mcp: the read tool is marked read-only and the write tools are not destructive",
+   "pass": true
+  },
+  {
+   "check": "mcp: an agent reads the overview through MCP",
+   "pass": true
+  },
+  {
+   "check": "mcp: an agent records an observation through MCP; it is needs_review",
+   "pass": true
+  },
+  {
+   "check": "mcp: MCP refuses another client's data",
+   "pass": true
+  },
+  {
+   "check": "mcp: calling a people-only operation as a tool is refused",
+   "pass": true
+  },
+  {
+   "check": "cleanup: no synthetic client or person left",
+   "pass": true
+  }
+ ]
+}

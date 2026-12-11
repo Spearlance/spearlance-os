@@ -564,7 +564,7 @@ SELECT pg_temp.ok(jsonb_array_length(pg_temp.got('h_k1')->'entries') >= 4
   AND EXISTS (SELECT 1 FROM jsonb_array_elements(pg_temp.got('h_k1')->'entries') e WHERE e->>'actor_kind' = 'fmm' AND e->'changed_fields' ? 'keyword')
   AND EXISTS (SELECT 1 FROM jsonb_array_elements(pg_temp.got('h_k1')->'entries') e WHERE e->>'actor_kind' = 'agent' AND e->>'actor_label' = 'Edits test agent A')
   AND EXISTS (SELECT 1 FROM jsonb_array_elements(pg_temp.got('h_k1')->'entries') e WHERE e->>'table_name' = 'keyword_target_pages')
-  AND pg_temp.got('h_k1')->'verifications'->0->>'note' = 'ZZ agreed with client',
+  AND EXISTS (SELECT 1 FROM jsonb_array_elements(pg_temp.got('h_k1')->'verifications') v WHERE v->>'note' = 'ZZ agreed with client'),
   'the client''s agent can read a keyword''s history: who changed what, its links and the verification note');
 SELECT pg_temp.ok(pg_temp.code($q$SELECT public.fulfillment_record_history('0f500000-0000-4000-8000-00000000000a', 'payroll', '0f500000-0000-4000-8000-0000000000a1')$q$) = 'INVALID_INPUT'
   AND pg_temp.code(format($q$SELECT public.fulfillment_record_history('0f500000-0000-4000-8000-00000000000a', 'client_contact', %L)$q$, pg_temp.got('ct1')->'contact'->>'id')) = 'FORBIDDEN'

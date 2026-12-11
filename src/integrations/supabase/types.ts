@@ -590,6 +590,194 @@ export type Database = {
           },
         ]
       }
+      ai_brand_mentions: {
+        Row: {
+          client_id: string
+          client_mention: boolean
+          competitor_id: string | null
+          context_excerpt: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          is_recommendation: boolean
+          last_verified_at: string | null
+          mention_position: number | null
+          mentioned_name: string
+          mentioned_normalized: string | null
+          observation_id: string
+          provider_result_id: string | null
+          record_key: string
+          sentiment: string | null
+          source_url: string | null
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_mention?: boolean
+          competitor_id?: string | null
+          context_excerpt?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          is_recommendation?: boolean
+          last_verified_at?: string | null
+          mention_position?: number | null
+          mentioned_name: string
+          mentioned_normalized?: never
+          observation_id: string
+          provider_result_id?: string | null
+          record_key: string
+          sentiment?: string | null
+          source_url?: string | null
+          verification_status?: string
+        }
+        Update: {
+          client_id?: string
+          client_mention?: boolean
+          competitor_id?: string | null
+          context_excerpt?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          is_recommendation?: boolean
+          last_verified_at?: string | null
+          mention_position?: number | null
+          mentioned_name?: string
+          mentioned_normalized?: never
+          observation_id?: string
+          provider_result_id?: string | null
+          record_key?: string
+          sentiment?: string | null
+          source_url?: string | null
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_brand_mentions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_brand_mentions_competitor_fk"
+            columns: ["client_id", "competitor_id"]
+            isOneToOne: false
+            referencedRelation: "competitors"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_brand_mentions_obs_fk"
+            columns: ["client_id", "observation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_query_observations"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      ai_citations: {
+        Row: {
+          citation_position: number | null
+          cited_domain: string
+          cited_title: string | null
+          cited_url: string
+          client_citation: boolean
+          client_id: string
+          competitor_id: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          observation_id: string
+          page_id: string | null
+          provider_result_id: string | null
+          record_key: string
+          source_url: string | null
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          citation_position?: number | null
+          cited_domain: string
+          cited_title?: string | null
+          cited_url: string
+          client_citation?: boolean
+          client_id: string
+          competitor_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          observation_id: string
+          page_id?: string | null
+          provider_result_id?: string | null
+          record_key: string
+          source_url?: string | null
+          verification_status?: string
+        }
+        Update: {
+          citation_position?: number | null
+          cited_domain?: string
+          cited_title?: string | null
+          cited_url?: string
+          client_citation?: boolean
+          client_id?: string
+          competitor_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          observation_id?: string
+          page_id?: string | null
+          provider_result_id?: string | null
+          record_key?: string
+          source_url?: string | null
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_citations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_citations_competitor_fk"
+            columns: ["client_id", "competitor_id"]
+            isOneToOne: false
+            referencedRelation: "competitors"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_citations_obs_fk"
+            columns: ["client_id", "observation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_query_observations"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_citations_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       ai_generated_reports: {
         Row: {
           client_id: string
@@ -647,6 +835,541 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_platforms: {
+        Row: {
+          approved_for_paid_collection: boolean
+          collection_method: string
+          created_at: string
+          id: string
+          is_active: boolean
+          model_key: string
+          model_label: string
+          model_version: string | null
+          notes: string | null
+          platform_key: string
+          platform_label: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_for_paid_collection?: boolean
+          collection_method?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          model_key?: string
+          model_label?: string
+          model_version?: string | null
+          notes?: string | null
+          platform_key: string
+          platform_label: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          approved_for_paid_collection?: boolean
+          collection_method?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          model_key?: string
+          model_label?: string
+          model_version?: string | null
+          notes?: string | null
+          platform_key?: string
+          platform_label?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_prompt_sets: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          description: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          locale: string
+          name: string
+          prompt_set_version: string
+          record_key: string
+          source_url: string | null
+          status: string
+          target_market: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          description?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          name: string
+          prompt_set_version?: string
+          record_key: string
+          source_url?: string | null
+          status?: string
+          target_market?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          description?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          name?: string
+          prompt_set_version?: string
+          record_key?: string
+          source_url?: string | null
+          status?: string
+          target_market?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_prompt_sets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_query_observations: {
+        Row: {
+          ai_model: string
+          ai_named_brands: string | null
+          ai_platform: string
+          ai_prompt: string
+          ai_response: string | null
+          brand_position: number | null
+          cited_in_answer: boolean
+          client_citation_count: number
+          client_id: string
+          client_mention: boolean
+          client_recommended: boolean
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          locale: string
+          observed_at: string
+          platform_id: string | null
+          prominence: string | null
+          provider_result_id: string | null
+          record_key: string
+          response_status: string
+          retrieved_url: string | null
+          run_id: string | null
+          sentiment: string | null
+          snapshot_date: string
+          source_url: string | null
+          target_market: string | null
+          total_citation_count: number
+          tracked_question_id: string | null
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_model?: string
+          ai_named_brands?: string | null
+          ai_platform: string
+          ai_prompt: string
+          ai_response?: string | null
+          brand_position?: number | null
+          cited_in_answer?: boolean
+          client_citation_count?: number
+          client_id: string
+          client_mention?: boolean
+          client_recommended?: boolean
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          observed_at: string
+          platform_id?: string | null
+          prominence?: string | null
+          provider_result_id?: string | null
+          record_key: string
+          response_status?: string
+          retrieved_url?: string | null
+          run_id?: string | null
+          sentiment?: string | null
+          snapshot_date: string
+          source_url?: string | null
+          target_market?: string | null
+          total_citation_count?: number
+          tracked_question_id?: string | null
+          verification_status?: string
+        }
+        Update: {
+          ai_model?: string
+          ai_named_brands?: string | null
+          ai_platform?: string
+          ai_prompt?: string
+          ai_response?: string | null
+          brand_position?: number | null
+          cited_in_answer?: boolean
+          client_citation_count?: number
+          client_id?: string
+          client_mention?: boolean
+          client_recommended?: boolean
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          observed_at?: string
+          platform_id?: string | null
+          prominence?: string | null
+          provider_result_id?: string | null
+          record_key?: string
+          response_status?: string
+          retrieved_url?: string | null
+          run_id?: string | null
+          sentiment?: string | null
+          snapshot_date?: string
+          source_url?: string | null
+          target_market?: string | null
+          total_citation_count?: number
+          tracked_question_id?: string | null
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_query_observations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_query_observations_platform_id_fkey"
+            columns: ["platform_id"]
+            isOneToOne: false
+            referencedRelation: "ai_platforms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_query_observations_question_fk"
+            columns: ["client_id", "tracked_question_id"]
+            isOneToOne: false
+            referencedRelation: "ai_tracked_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_query_observations_run_fk"
+            columns: ["client_id", "run_id"]
+            isOneToOne: false
+            referencedRelation: "ai_visibility_runs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      ai_tracked_questions: {
+        Row: {
+          buyer_question_id: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          locale: string
+          prompt_normalized: string | null
+          prompt_set_id: string | null
+          prompt_text: string
+          record_key: string
+          source_url: string | null
+          status: string
+          target_market: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_question_id?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          prompt_normalized?: never
+          prompt_set_id?: string | null
+          prompt_text: string
+          record_key: string
+          source_url?: string | null
+          status?: string
+          target_market?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          buyer_question_id?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          prompt_normalized?: never
+          prompt_set_id?: string | null
+          prompt_text?: string
+          record_key?: string
+          source_url?: string | null
+          status?: string
+          target_market?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_tracked_questions_buyer_fk"
+            columns: ["client_id", "buyer_question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_question_current"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_tracked_questions_buyer_fk"
+            columns: ["client_id", "buyer_question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_tracked_questions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_tracked_questions_set_fk"
+            columns: ["client_id", "prompt_set_id"]
+            isOneToOne: false
+            referencedRelation: "ai_prompt_sets"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      ai_visibility_reports: {
+        Row: {
+          ai_model_version: string | null
+          ai_platform: string
+          average_position: number | null
+          brand_mentions: number
+          citation_share: number | null
+          client_id: string
+          competitor_shares: NonNullable<Json>
+          computed_at: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          explicit_recommendations: number
+          failed_responses: number
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          measurement_scope: string | null
+          mention_rate: number | null
+          prompt_set_version: string | null
+          prompts_tested: number
+          record_key: string
+          report_status: string
+          report_url: string | null
+          reporting_month: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          source_url: string | null
+          total_citations: number
+          updated_at: string
+          valid_responses: number
+          verification_status: string
+          website_citations: number
+        }
+        ComputedFields: never
+        Insert: {
+          ai_model_version?: string | null
+          ai_platform?: string
+          average_position?: number | null
+          brand_mentions?: number
+          citation_share?: number | null
+          client_id: string
+          competitor_shares?: NonNullable<Json>
+          computed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          explicit_recommendations?: number
+          failed_responses?: number
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          measurement_scope?: string | null
+          mention_rate?: number | null
+          prompt_set_version?: string | null
+          prompts_tested?: number
+          record_key: string
+          report_status?: string
+          report_url?: string | null
+          reporting_month: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_url?: string | null
+          total_citations?: number
+          updated_at?: string
+          valid_responses?: number
+          verification_status?: string
+          website_citations?: number
+        }
+        Update: {
+          ai_model_version?: string | null
+          ai_platform?: string
+          average_position?: number | null
+          brand_mentions?: number
+          citation_share?: number | null
+          client_id?: string
+          competitor_shares?: NonNullable<Json>
+          computed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          explicit_recommendations?: number
+          failed_responses?: number
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          measurement_scope?: string | null
+          mention_rate?: number | null
+          prompt_set_version?: string | null
+          prompts_tested?: number
+          record_key?: string
+          report_status?: string
+          report_url?: string | null
+          reporting_month?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_url?: string | null
+          total_citations?: number
+          updated_at?: string
+          valid_responses?: number
+          verification_status?: string
+          website_citations?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_visibility_reports_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_visibility_runs: {
+        Row: {
+          client_id: string
+          cost_amount: number | null
+          cost_currency: string | null
+          created_at: string
+          created_by: string | null
+          finished_at: string | null
+          id: string
+          notes: string | null
+          run_key: string
+          run_status: string
+          service_key: string
+          source: string
+          started_at: string | null
+          unit_count: number
+          unit_type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          cost_amount?: number | null
+          cost_currency?: string | null
+          created_at?: string
+          created_by?: string | null
+          finished_at?: string | null
+          id?: string
+          notes?: string | null
+          run_key: string
+          run_status?: string
+          service_key?: string
+          source: string
+          started_at?: string | null
+          unit_count: number
+          unit_type?: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          cost_amount?: number | null
+          cost_currency?: string | null
+          created_at?: string
+          created_by?: string | null
+          finished_at?: string | null
+          id?: string
+          notes?: string | null
+          run_key?: string
+          run_status?: string
+          service_key?: string
+          source?: string
+          started_at?: string | null
+          unit_count?: number
+          unit_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_visibility_runs_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
             referencedColumns: ["id"]
           },
         ]
@@ -6806,6 +7529,28 @@ export type Database = {
             referencedColumns: ["key"]
           },
         ]
+      }
+      fulfillment_verification_rules: {
+        Row: {
+          change_class: string
+          column_name: string
+          reason: string
+          table_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          change_class?: string
+          column_name: string
+          reason: string
+          table_name: string
+        }
+        Update: {
+          change_class?: string
+          column_name?: string
+          reason?: string
+          table_name?: string
+        }
+        Relationships: []
       }
       fulfillment_verifications: {
         Row: {
@@ -13168,6 +13913,26 @@ export type Database = {
         Args: { p_location: string }
         Returns: undefined
       }
+      ff_ai_entity_shares: {
+        Args: {
+          _client_id: string
+          _from: string
+          _platform: string
+          _to: string
+        }
+        Returns: Json
+      }
+      ff_ai_figures: {
+        Args: {
+          _client_id: string
+          _from: string
+          _platform: string
+          _to: string
+        }
+        Returns: Json
+      }
+      ff_ai_host: { Args: { _url: string }; Returns: string }
+      ff_ai_norm: { Args: { _t: string }; Returns: string }
       ff_check_expected: {
         Args: { _actual: string; _expected: string }
         Returns: undefined
@@ -13209,6 +13974,10 @@ export type Database = {
         Returns: undefined
       }
       ff_patch_text: { Args: { _new: string; _old: string }; Returns: string }
+      ff_record_type_for_table: {
+        Args: { _table_name: string }
+        Returns: string
+      }
       ff_record_type_info: {
         Args: { _record_type: string }
         Returns: {
@@ -13356,6 +14125,29 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      fulfillment_ai_tracked_question_status: {
+        Args: { _client_id: string }
+        Returns: Json
+      }
+      fulfillment_ai_visibility_overview: {
+        Args: {
+          _client_id: string
+          _from: string
+          _platform?: string
+          _to: string
+        }
+        Returns: Json
+      }
+      fulfillment_ai_visibility_trend: {
+        Args: {
+          _bucket?: string
+          _client_id: string
+          _from: string
+          _platform?: string
+          _to: string
+        }
+        Returns: Json
+      }
       fulfillment_assign_task: {
         Args: { _assignee_ids: string[]; _task_ref_id: string }
         Returns: Json
@@ -13402,6 +14194,17 @@ export type Database = {
       fulfillment_client_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
+      }
+      fulfillment_compute_ai_visibility_report: {
+        Args: {
+          _ai_platform?: string
+          _client_id: string
+          _measurement_scope?: string
+          _prompt_set_version?: string
+          _report_url?: string
+          _reporting_month: string
+        }
+        Returns: Json
       }
       fulfillment_create_task: {
         Args: {
@@ -13545,6 +14348,51 @@ export type Database = {
           _snapshot_date: string
           _source_url?: string
           _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_ai_observation: {
+        Args: {
+          _ai_model?: string
+          _ai_named_brands?: string
+          _ai_platform: string
+          _ai_response?: string
+          _brand_position?: number
+          _citations?: Json
+          _client_id: string
+          _client_mention?: boolean
+          _client_recommended?: boolean
+          _data_source?: string
+          _mentions?: Json
+          _observed_at?: string
+          _prominence?: string
+          _provider_result_id?: string
+          _record_key: string
+          _response_status?: string
+          _retrieved_url?: string
+          _run_id?: string
+          _sentiment?: string
+          _snapshot_date: string
+          _source_url?: string
+          _tracked_question_id: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_ai_run: {
+        Args: {
+          _client_id: string
+          _cost_amount?: number
+          _cost_currency?: string
+          _finished_at?: string
+          _notes?: string
+          _run_key: string
+          _run_status?: string
+          _service_key?: string
+          _source: string
+          _started_at?: string
+          _unit_count: number
+          _unit_type?: string
         }
         Returns: Json
       }
@@ -13861,6 +14709,10 @@ export type Database = {
         }
         Returns: Json
       }
+      fulfillment_set_ai_report_status: {
+        Args: { _client_id: string; _report_id: string; _report_status: string }
+        Returns: Json
+      }
       fulfillment_set_answer_coverage: {
         Args: {
           _answer_page_id?: string
@@ -14081,6 +14933,53 @@ export type Database = {
           _landing_page_ids?: string[]
           _source_url?: string
           _start_date?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_ai_platform: {
+        Args: {
+          _approved_for_paid_collection?: boolean
+          _collection_method?: string
+          _is_active?: boolean
+          _model_key?: string
+          _model_label?: string
+          _model_version?: string
+          _notes?: string
+          _platform_key: string
+          _platform_label: string
+          _sort_order?: number
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_ai_prompt_set: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _description?: string
+          _locale?: string
+          _name: string
+          _prompt_set_version?: string
+          _record_key: string
+          _source_url?: string
+          _status?: string
+          _target_market?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_ai_tracked_question: {
+        Args: {
+          _buyer_question_id?: string
+          _client_id: string
+          _data_source?: string
+          _locale?: string
+          _prompt_set_id?: string
+          _prompt_text: string
+          _record_key?: string
+          _source_url?: string
+          _status?: string
+          _target_market?: string
           _verification_status?: string
         }
         Returns: Json

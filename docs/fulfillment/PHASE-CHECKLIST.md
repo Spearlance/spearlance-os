@@ -97,3 +97,19 @@ Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-
 - [ ] Parallel read-only comparison, then bounded approved write pilot
 - [ ] Per-client task cutover with fallback flag and rollback runbook
 - [ ] Explicit approval for wider rollout
+
+## Phase 6: verification rules for edits, AI Visibility Tracking
+
+Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-10-phase6/README.md`.
+
+- [x] Owner decisions on editing built: a substantive edit by a person resets a verified record to needs review and keeps the verification history; an administrative change does not; one table holds the rules (`VERIFICATION-RULES.md`); agent rule unchanged. Edit dialogs say what saving does
+- [x] Business name, address and phone: admins and FMMs with access to the client could already change them with a reason; tests added for FMM with access, FMM without, client user, web designer, agent and audit
+- [~] Open: the "Needs the owner's call" fields in `VERIFICATION-RULES.md` (treated as substantive until decided)
+- [x] AI Visibility Tracking: platforms and models, prompt sets, tracked questions, runs (cost hook), observations, brand mentions, citations, monthly reports; standalone (the link to buyer questions is optional); computed overview, trend, citation share and reports (migration `20261212110000`, applied to Dev)
+- [x] API and MCP: one read operation and five agent write tools; review of a report and the platform list are people-only
+- [x] Screen `/fulfillment/ai-visibility` (read only): summary, trend, share against competitors, tracked questions with a drill-in, monthly reports; loading, empty, error and module-not-active states
+- [x] Synthetic seed for Demo Construction Co; module switched on in Dev
+- [x] Tests: 35 verification-rule and 68 AI Visibility database checks, 75 API and MCP checks, 18 screen tests; earlier database tests re-run and passed; full frontend suite 853 passed; typecheck at the 36-error baseline with none in Fulfillment files
+- [!] Nothing is collected: no provider chosen, no platform approved for paid collection, no collector, no schedule. Needs a decision and separate approval
+- [~] Not done: editing AI Visibility records from the screen (read only); a separate verify control for AI records; production
+- [ ] **Review gate: Garrett reviews Phase 6 before any production step**

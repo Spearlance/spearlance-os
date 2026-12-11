@@ -387,8 +387,8 @@ SELECT pg_temp.ok((SELECT count(*) FROM public.website_health_reports) = 0 AND (
 RESET ROLE;
 SELECT pg_temp.ok(pg_temp.code($q$UPDATE public.website_health_reports SET overall_status = 'pass'$q$) = 'P0001',
   'the report history cannot be rewritten, even by the database owner');
-SELECT pg_temp.ok((SELECT count(*) FROM public.fulfillment_audit_log WHERE table_name = 'monitored_sites' AND actor_kind = 'agent') >= 2
-  AND (SELECT count(*) FROM public.fulfillment_audit_log WHERE table_name = 'monitored_sites' AND actor_kind = 'fmm' AND action = 'UPDATE') = 1,
+SELECT pg_temp.ok((SELECT count(*) FROM public.fulfillment_audit_log WHERE table_name = 'monitored_sites' AND client_id::text LIKE '0f600000-%' AND actor_kind = 'agent') >= 2
+  AND (SELECT count(*) FROM public.fulfillment_audit_log WHERE table_name = 'monitored_sites' AND client_id::text LIKE '0f600000-%' AND actor_kind = 'fmm' AND action = 'UPDATE') = 1,
   'every change to a monitored site is in the audit log with who made it');
 SET LOCAL ROLE authenticated;
 
@@ -510,7 +510,7 @@ SELECT pg_temp.keep('n1d', public.fulfillment_report_routine_run('zz-m5-seo-watc
 SELECT pg_temp.ok((pg_temp.got('n1d')->>'duplicate')::boolean AND NOT (pg_temp.got('n1d')->>'updated')::boolean
   AND pg_temp.got('n1d')->'routine'->>'last_run_status' = 'partial' AND (pg_temp.got('n1d')->'run'->>'revision')::int = 1
   AND pg_temp.got('n1d')->'run'->>'finished_at' = pg_temp.got('n1')->'run'->>'finished_at'
-  AND (SELECT count(*) FROM public.automation_routine_runs) = 1,
+  AND (SELECT count(*) FROM public.automation_routine_runs WHERE created_at >= now()) = 1,
   'the same run id again with nothing different changes nothing, even when it leaves values out');
 SELECT pg_temp.keep('n1u', public.fulfillment_report_routine_run('zz-m5-seo-watch', _status => 'partial', _note => '42 seen, 27 reported, 15 not mapped.',
   _run_id => 'zz-run-2026-12-10', _collection_ok => true, _items_processed => 27, _items_failed => 0, _items_skipped => 15));
@@ -522,13 +522,13 @@ SELECT pg_temp.ok(NOT (pg_temp.got('n1u')->>'duplicate')::boolean AND (pg_temp.g
   AND pg_temp.got('n1u')->'routine'->>'routine_run_status' = 'ok' AND pg_temp.got('n1u')->'routine'->>'last_run_status' = 'partial'
   AND pg_temp.got('n1u')->'routine'->>'last_run_note' = '42 seen, 27 reported, 15 not mapped.'
   AND pg_temp.got('n1u')->'routine'->>'routine_last_successful_run' IS NULL
-  AND (SELECT count(*) FROM public.automation_routine_runs) = 1,
+  AND (SELECT count(*) FROM public.automation_routine_runs WHERE created_at >= now()) = 1,
   'the same run with changed counts updates the same row and keeps what was not sent again; a partial run whose collection worked reads ok, and skipped items are counted apart from failures');
 SELECT pg_temp.keep('n1s', public.fulfillment_report_routine_run('zz-m5-seo-watch', true, 'All 42 delivered after retries.', _run_id => 'zz-run-2026-12-10', _items_processed => 42, _items_skipped => 0));
 SELECT pg_temp.ok((pg_temp.got('n1s')->>'updated')::boolean AND pg_temp.got('n1s')->'run'->>'status' = 'succeeded' AND (pg_temp.got('n1s')->'run'->>'revision')::int = 3
   AND pg_temp.got('n1s')->'routine'->>'routine_run_status' = 'ok' AND pg_temp.got('n1s')->'routine'->>'last_run_status' = 'succeeded'
   AND pg_temp.got('n1s')->'routine'->>'routine_last_successful_run' = pg_temp.got('n1s')->'run'->>'finished_at'
-  AND (SELECT count(*) FROM public.automation_routine_runs) = 1,
+  AND (SELECT count(*) FROM public.automation_routine_runs WHERE created_at >= now()) = 1,
   'partial then succeeded: the same run is upgraded and becomes the last successful run');
 SELECT pg_temp.ok(pg_temp.code($q$SELECT public.fulfillment_report_routine_run('zz-m5-seo-watch', _status => 'failed', _note => 'changed my mind', _run_id => 'zz-run-2026-12-10')$q$) = 'CONFLICT'
   AND pg_temp.code($q$SELECT public.fulfillment_report_routine_run('zz-m5-seo-watch', _status => 'partial', _run_id => 'zz-run-2026-12-10')$q$) = 'CONFLICT'
@@ -538,7 +538,7 @@ SELECT pg_temp.keep('n1w', public.fulfillment_report_routine_run('zz-m5-seo-watc
   _run_id => 'zz-run-2026-12-10', _finished_at => now() - interval '165 minutes', _collection_ok => false));
 SELECT pg_temp.ok((pg_temp.got('n1w')->>'updated')::boolean AND pg_temp.got('n1w')->'run'->>'status' = 'failed' AND (pg_temp.got('n1w')->'run'->>'revision')::int = 4
   AND pg_temp.got('n1w')->'routine'->>'routine_run_status' = 'failed' AND pg_temp.got('n1w')->'routine'->>'routine_last_successful_run' IS NULL
-  AND (SELECT count(*) FROM public.automation_routine_runs) = 1,
+  AND (SELECT count(*) FROM public.automation_routine_runs WHERE created_at >= now()) = 1,
   'a later report of the same run can make it worse, and it then stops being the last successful run');
 SELECT pg_temp.act_as('0f600000-0000-4000-8000-000000000001');
 SELECT pg_temp.ok(pg_temp.code($q$UPDATE public.automation_routine_runs SET status = 'succeeded'$q$) IN ('P0001', '42501')
@@ -579,7 +579,7 @@ SELECT pg_temp.ok(jsonb_array_length(pg_temp.got('y1')->'runs') = 3 AND pg_temp.
   AND (pg_temp.got('y1')->'totals'->>'cost_30_days')::numeric = 255 AND pg_temp.got('y1')->>'last_successful_run_at' IS NOT NULL
   AND NOT (pg_temp.got('y1')->'runs'->0 ? 'reported_by'),
   'the run history is read newest first with 30-day totals');
-SELECT pg_temp.ok((SELECT count(*) FROM public.automation_routine_runs) = 7 AND (SELECT count(*) FROM public.automation_routine_clients) = 1,
+SELECT pg_temp.ok((SELECT count(*) FROM public.automation_routine_runs WHERE created_at >= now()) = 7 AND (SELECT count(*) FROM public.automation_routine_clients WHERE client_id::text LIKE '0f600000-%') = 1,
   'a fulfillment caller reads the run history and the client links of clients it can work on');
 SELECT pg_temp.act_as('0f600000-0000-4000-8000-000000000007');
 SELECT pg_temp.ok((SELECT count(*) FROM public.automation_routine_clients) = 0, 'agent B does not see that the routine covers client A');
