@@ -68,6 +68,7 @@ import {
   Activity,
   Download,
   Layers,
+  Bot,
 } from "lucide-react";
 import { ReportBugDialog } from "@/components/support/ReportBugDialog";
 import { Button } from "@/components/ui/button";
@@ -461,6 +462,18 @@ export function AppSidebar() {
                   )}
                 </SidebarMenuItem>
               </Collapsible>
+
+              {/* Agent chat (proof of concept): admins only */}
+              {!isLoading && userRole === "admin" && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild>
+                    <NavLink to="/agent" className={getNavClass}>
+                      <Bot className="h-4 w-4" />
+                      {!collapsed && <span>Agent</span>}
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
 
               {/* Fulfillment: staff only (admin, fmm), behind the rollout flag */}
               {showFulfillment && (

@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
@@ -25,6 +25,7 @@ interface MainLayoutProps {
 
 function MainLayoutContent({ children }: MainLayoutProps) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
@@ -148,8 +149,8 @@ function MainLayoutContent({ children }: MainLayoutProps) {
         </div>
       </div>
 
-      {/* AI Chatbot Widget */}
-      <ChatbotWidget />
+      {/* AI Chatbot Widget. Hidden on the Agent page, which is a chat already. */}
+      {pathname !== "/agent" && <ChatbotWidget />}
 
       <PricingModal
         open={pricingModalOpen}
