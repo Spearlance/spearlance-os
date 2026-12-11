@@ -27,6 +27,7 @@ import { DetailPanel, ExternalAddress, Field, Fields, None, Provenance, Section 
 import { AddButton, EditActions, EditButton, RecordTools } from "../../shared/edit/RecordTools";
 import { ProfileForm } from "../AuthorityForms";
 import { ApprovalsLinkCard } from "./ApprovalsLinkCard";
+import { ExpertPhotos } from "./ExpertPhotos";
 import {
   CredentialForm,
   ExpertDetailsForm,
@@ -172,6 +173,8 @@ export function ExpertPanel({ expert, onClose }: { expert: ExpertRecord; onClose
       </Section>
 
       <ApprovalsLinkCard entityId={entity.id} expertName={entity.name} />
+
+      <ExpertPhotos images={expert.images} expertName={entity.name} />
 
       <Section title={`Profiles (${expert.profiles.length})`}>
         <SectionHead>

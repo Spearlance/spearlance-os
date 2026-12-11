@@ -2121,6 +2121,97 @@ export type Database = {
           },
         ]
       }
+      authority_expert_images: {
+        Row: {
+          alt_text: string | null
+          caption: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          entity_id: string
+          height: number | null
+          id: string
+          image_kind: string
+          last_verified_at: string | null
+          mime_type: string
+          record_key: string | null
+          size_bytes: number
+          sort_order: number
+          status: string
+          storage_path: string
+          updated_at: string
+          uploaded_by_kind: string
+          verification_status: string
+          verified_by: string | null
+          width: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          alt_text?: string | null
+          caption?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id: string
+          height?: number | null
+          id?: string
+          image_kind?: string
+          last_verified_at?: string | null
+          mime_type: string
+          record_key?: string | null
+          size_bytes: number
+          sort_order?: number
+          status?: string
+          storage_path: string
+          updated_at?: string
+          uploaded_by_kind?: string
+          verification_status?: string
+          verified_by?: string | null
+          width?: number | null
+        }
+        Update: {
+          alt_text?: string | null
+          caption?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id?: string
+          height?: number | null
+          id?: string
+          image_kind?: string
+          last_verified_at?: string | null
+          mime_type?: string
+          record_key?: string | null
+          size_bytes?: number
+          sort_order?: number
+          status?: string
+          storage_path?: string
+          updated_at?: string
+          uploaded_by_kind?: string
+          verification_status?: string
+          verified_by?: string | null
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_expert_images_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_expert_images_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       authority_expert_services: {
         Row: {
           client_id: string
@@ -14298,9 +14389,39 @@ export type Database = {
         Args: { p_location: string }
         Returns: undefined
       }
+      expert_portal_begin_image_upload: {
+        Args: {
+          _image_kind: string
+          _mime_type: string
+          _session: string
+          _size_bytes: number
+          _token: string
+        }
+        Returns: Json
+      }
       expert_portal_check: { Args: { _token: string }; Returns: Json }
+      expert_portal_confirm_image_upload: {
+        Args: {
+          _actual_mime: string
+          _actual_size: number
+          _height: number
+          _image_id: string
+          _session: string
+          _token: string
+          _width: number
+        }
+        Returns: Json
+      }
+      expert_portal_get_image_path: {
+        Args: { _image_id: string; _session: string; _token: string }
+        Returns: Json
+      }
       expert_portal_get_profile: {
         Args: { _session: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_remove_image: {
+        Args: { _image_id: string; _session: string; _token: string }
         Returns: Json
       }
       expert_portal_save_credential: {
@@ -14329,6 +14450,17 @@ export type Database = {
       }
       expert_portal_submit_onboarding: {
         Args: { _session: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_update_image: {
+        Args: {
+          _alt_text: string
+          _caption: string
+          _image_id: string
+          _make_main: boolean
+          _session: string
+          _token: string
+        }
         Returns: Json
       }
       expert_portal_update_profile: {
@@ -15032,6 +15164,10 @@ export type Database = {
       }
       fulfillment_regenerate_expert_portal_link: {
         Args: { _client_id: string; _entity_id: string }
+        Returns: Json
+      }
+      fulfillment_remove_expert_image: {
+        Args: { _client_id: string; _image_id: string }
         Returns: Json
       }
       fulfillment_report_routine_run: {

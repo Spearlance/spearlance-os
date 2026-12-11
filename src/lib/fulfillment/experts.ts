@@ -30,6 +30,11 @@ export interface ExpertServiceRef {
   name: string;
 }
 export type ExpertMediaFeature = MediaFeatureRow & { service_ids: string[] };
+/** A photo the expert uploaded. The stored file's path is never part of it; `url` is a signed address that lasts an hour. */
+export type ExpertImage = Omit<Tables<"authority_expert_images">, "storage_path"> & {
+  url: string | null;
+  url_expires_at: string | null;
+};
 
 export interface ExpertCounts {
   profiles: number;
@@ -39,6 +44,7 @@ export interface ExpertCounts {
   permissions: number;
   permissionsActive: number;
   services: number;
+  images: number;
 }
 
 export interface ExpertRecord {
@@ -50,6 +56,7 @@ export interface ExpertRecord {
   permissions: ExpertPermissionRow[];
   services: ExpertServiceRef[];
   mediaFeatures: ExpertMediaFeature[];
+  images: ExpertImage[];
   counts: ExpertCounts;
 }
 
@@ -175,6 +182,7 @@ function parseExpert(raw: unknown): ExpertRecord | null {
     permissions,
     services: records<ExpertServiceRef>(raw.services).filter((s) => typeof s.id === "string"),
     mediaFeatures: records<ExpertMediaFeature>(raw.media_features).map((m) => ({ ...m, service_ids: stringList(m.service_ids) })),
+    images: records<ExpertImage>(raw.images),
     counts: {
       profiles: count(counts.profiles),
       credentials: count(counts.credentials),
@@ -183,6 +191,7 @@ function parseExpert(raw: unknown): ExpertRecord | null {
       permissions: count(counts.permissions),
       permissionsActive: count(counts.permissions_active),
       services: count(counts.services),
+      images: count(counts.images),
     },
   };
 }

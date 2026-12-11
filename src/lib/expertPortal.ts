@@ -55,6 +55,18 @@ export interface PortalMediaFeature {
   coverage_type: string;
   published_date: string | null;
 }
+export interface PortalImage {
+  id: string;
+  kind: "main" | "additional";
+  caption: string | null;
+  alt_text: string | null;
+  width: number | null;
+  height: number | null;
+  review: "confirmed" | "awaiting_review";
+  /** A signed, one-hour address for showing the photo. It is not the stored file's path. */
+  url: string | null;
+  url_expires_at: string | null;
+}
 export interface PortalProfile {
   business_name: string | null;
   expert: { name: string; role_title: string | null; description: string | null; review: "confirmed" | "awaiting_review" };
@@ -72,6 +84,7 @@ export interface PortalProfile {
   profile_links: PortalProfileLink[];
   permissions: PortalPermission[];
   media_features: PortalMediaFeature[];
+  images: PortalImage[];
   approvals: unknown[];
 }
 
@@ -79,6 +92,9 @@ export interface PortalSession {
   session: string;
   expires_at: string;
 }
+
+/** One call to the page's backend, as the page passes it to its parts. */
+export type Call = <T = Record<string, unknown>>(action: string, fields?: Record<string, unknown>) => Promise<T>;
 
 const ENDPOINT = () => `${import.meta.env.VITE_SUPABASE_URL ?? ""}/functions/v1/expert-portal`;
 
