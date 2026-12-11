@@ -264,7 +264,11 @@ function ChatView({ initialSessionId, onSessionCreated, onActivity }: ChatViewPr
   const last = chat.items[chat.items.length - 1];
   const streamingText = last?.kind === "assistant" && !last.done;
   const empty = chat.items.length === 0 && !chat.loadingHistory;
-  const footnote = "Proof of concept. The agent works on Dev data: synthetic clients only. Check anything important.";
+  // Production reads real client records; every other environment reads the synthetic Dev clients.
+  const onProduction = (import.meta.env.VITE_SUPABASE_URL ?? "").includes("chikljxwgiskyjsnjelf") || (import.meta.env.VITE_SUPABASE_URL ?? "").includes("app.os.spearlance.com");
+  const footnote = onProduction
+    ? "The agent reads live client records and can be wrong. Check anything important."
+    : "Test environment: the agent works on synthetic clients only. Check anything important.";
 
   if (empty) {
     return (
