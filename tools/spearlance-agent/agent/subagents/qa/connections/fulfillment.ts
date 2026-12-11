@@ -6,5 +6,5 @@ export default fulfillmentConnection({
   keyEnv: "SLOS_VERIFIER_KEY",
   allow: [...READ_TOOLS, "record_qa_result"],
   description:
-    "SpearlanceOS Fulfillment (Dev): read client context and records to check work against, and record a QA result.",
+    "SpearlanceOS Fulfillment: read client context and records to check work against, and record a QA result.",
 });

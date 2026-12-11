@@ -1,8 +1,8 @@
-# Spearlance agent (proof of concept)
+# Spearlance agent
 
-An [eve](https://github.com/vercel/eve) agent wired to the **Dev** Fulfillment MCP server. Synthetic clients only. Not scheduled, not connected to Slack.
+An [eve](https://github.com/vercel/eve) agent wired to the SpearlanceOS Fulfillment MCP server. Not scheduled, not connected to Slack.
 
-Hosted since 2026-12-11 as a Vercel **preview** deployment (project `spearlance-agent`), reached from the SpearlanceOS Agent page through the `agent-chat` edge function. To redeploy: `npx vercel deploy --yes --target=preview` from this folder, then set `EVE_AGENT_URL` to the new address on both Supabase projects. Memory lives in SpearlanceOS (tables `agent_conversations`, `agent_messages`, `agent_feedback`), reached through the Fulfillment API with the agent keys: see `agent/lib/feedback-memory.ts`. Do not use `eve link` or `eve deploy`: they overwrite `.env.local`, and `eve deploy` targets production. `chat.ps1` opens the terminal chat against the hosted preview.
+Hosted since 2026-12-11 on Vercel project `spearlance-agent`: a **preview** deployment wired to Dev, and a **production** deployment (`https://spearlance-agent.vercel.app`, `npx vercel deploy --prod --yes`) wired to production. Which one a build talks to is decided in `agent/lib/environment.ts`. Both are reached from the SpearlanceOS Agent page through the `agent-chat` edge function. To redeploy: `npx vercel deploy --yes --target=preview` from this folder, then set `EVE_AGENT_URL` to the new address on both Supabase projects. Memory lives in SpearlanceOS (tables `agent_conversations`, `agent_messages`, `agent_feedback`), reached through the Fulfillment API with the agent keys: see `agent/lib/feedback-memory.ts`. Do not use `eve link` or `eve deploy`: they overwrite `.env.local`, and `eve deploy` targets production. `chat.ps1` opens the terminal chat against the hosted preview.
 
 Background, findings and results: `docs/fulfillment/SPEARLANCE-AGENT-EVE.md`.
 
@@ -43,4 +43,4 @@ Not done yet and not free: it needs an approved credential. Unset `POC_MODEL`, t
 
 ## Rules
 
-Dev only. No production URL, no service-role key, no live client data, no publishing. Skills here are copies: the Drive Skills folder governs.
+Local runs and previews are Dev only. Production (approved by Garrett 2026-12-11) is read access for the orchestrator; no service-role key, no publishing. Skills here are copies: the Drive Skills folder governs.

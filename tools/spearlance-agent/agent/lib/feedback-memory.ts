@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { defineMemoryProvider } from "eve/memory";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { fulfillmentTarget } from "./environment";
 
 // Memory backed by SpearlanceOS (docs/fulfillment/SPEARLANCE-AGENT-EVE.md, section 6).
 // The record lives in Supabase tables agent_conversations, agent_messages and
@@ -12,14 +13,9 @@ import { z } from "zod";
 //   capture  the finished conversation, appended to the record after each turn
 //   tools    propose (store feedback as 'proposed'; a person approves it in SpearlanceOS)
 
-const DEV_PROJECT_REF = "zlljsdaxsggkasvympku";
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-function apiUrl(): string {
-  const mcp = process.env.SLOS_MCP_URL ?? `https://${DEV_PROJECT_REF}.supabase.co/functions/v1/fulfillment-mcp`;
-  if (!mcp.includes(DEV_PROJECT_REF)) throw new Error("Memory refused: this agent is Dev only.");
-  return mcp.replace(/fulfillment-mcp\/?$/, "fulfillment-api");
-}
+const apiUrl = () => fulfillmentTarget().apiUrl;
 
 const HARNESS_NOTES = ["Your connections have more tools than are loaded here."];
 

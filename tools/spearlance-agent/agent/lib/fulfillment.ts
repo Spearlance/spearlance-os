@@ -1,8 +1,5 @@
 import { defineMcpClientConnection } from "eve/connections";
-
-// Dev project only. The proof of concept must never reach production, so the
-// URL is checked against the Dev project ref before any request is made.
-const DEV_PROJECT_REF = "zlljsdaxsggkasvympku";
+import { fulfillmentTarget } from "./environment";
 
 export const READ_TOOLS = [
   "list_clients",
@@ -28,12 +25,8 @@ export function fulfillmentConnection(options: {
   allow: string[];
   description: string;
 }) {
-  const url =
-    process.env.SLOS_MCP_URL ??
-    `https://${DEV_PROJECT_REF}.supabase.co/functions/v1/fulfillment-mcp`;
-  if (!url.includes(DEV_PROJECT_REF)) {
-    throw new Error("Fulfillment connection refused: this agent is Dev only.");
-  }
+  // Dev unless this is the production deployment (see environment.ts).
+  const url = fulfillmentTarget().mcpUrl;
   return defineMcpClientConnection({
     url,
     description: options.description,
