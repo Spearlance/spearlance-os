@@ -67,6 +67,8 @@ import {
   Mail,
   Activity,
   Download,
+  Layers,
+  Bot,
 } from "lucide-react";
 import { ReportBugDialog } from "@/components/support/ReportBugDialog";
 import { Button } from "@/components/ui/button";
@@ -77,6 +79,8 @@ import { useAccountType } from "@/hooks/useAccountType";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { WebsiteUpsellDialog } from "@/components/billing/WebsiteUpsellDialog";
 import { PricingModal } from "@/components/billing/PricingModal";
+import { useFulfillmentModules } from "@/hooks/useFulfillmentModules";
+import { FULFILLMENT_FLAG, canUseFulfillment, modulePath } from "@/lib/fulfillment/modules";
 
 const menuItems = [
   { title: "Home", url: "/", icon: Home },
@@ -143,6 +147,9 @@ export function AppSidebar() {
   const [isBugReportOpen, setIsBugReportOpen] = useState(false);
   const { isComplete } = useLaunchPadStatus();
   const { isSelfService } = useAccountType();
+  const [fulfillmentOpen, setFulfillmentOpen] = useState(false);
+  const showFulfillment = !isLoading && isEnabled(FULFILLMENT_FLAG) && canUseFulfillment(userRole);
+  const { activeModules: fulfillmentModules } = useFulfillmentModules(selectedClient?.id, showFulfillment);
 
   useEffect(() => {
     const fetchUserRole = async () => {
@@ -455,6 +462,64 @@ export function AppSidebar() {
                   )}
                 </SidebarMenuItem>
               </Collapsible>
+
+              {/* Agent chat (proof of concept): admins only */}
+              {!isLoading && userRole === "admin" && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild>
+                    <NavLink to="/agent" className={getNavClass}>
+                      <Bot className="h-4 w-4" />
+                      {!collapsed && <span>Agent</span>}
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+
+              {/* Fulfillment: staff only (admin, fmm), behind the rollout flag */}
+              {showFulfillment && (
+                <Collapsible open={fulfillmentOpen} onOpenChange={setFulfillmentOpen}>
+                  <SidebarMenuItem>
+                    <CollapsibleTrigger asChild>
+                      <SidebarMenuButton>
+                        <Layers className="h-4 w-4" />
+                        {!collapsed && (
+                          <>
+                            <span>Fulfillment</span>
+                            <ChevronDown
+                              className={`ml-auto h-4 w-4 transition-transform ${
+                                fulfillmentOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          </>
+                        )}
+                      </SidebarMenuButton>
+                    </CollapsibleTrigger>
+                    {!collapsed && (
+                      <CollapsibleContent>
+                        <SidebarMenuSub>
+                          <SidebarMenuSubItem>
+                            <SidebarMenuSubButton asChild>
+                              <NavLink to="/fulfillment" end className={getNavClass}>
+                                <Layers className="h-4 w-4" />
+                                <span>Overview</span>
+                              </NavLink>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                          {fulfillmentModules.map((m) => (
+                            <SidebarMenuSubItem key={m.key}>
+                              <SidebarMenuSubButton asChild>
+                                <NavLink to={modulePath(m.key)} className={getNavClass}>
+                                  <span>{m.shortLabel}</span>
+                                </NavLink>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                          ))}
+                        </SidebarMenuSub>
+                      </CollapsibleContent>
+                    )}
+                  </SidebarMenuItem>
+                </Collapsible>
+              )}
 
               {/* Communication section - hidden for web_designer */}
               {!isLoading && userRole !== 'web_designer' && (

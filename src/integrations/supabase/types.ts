@@ -24,6 +24,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           enrollment_required_by?: string | null
@@ -55,6 +56,7 @@ export type Database = {
           target_client_id: string | null
           target_user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           admin_user_id?: string | null
@@ -87,6 +89,7 @@ export type Database = {
           updated_at: string | null
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           admin_user_id: string
           created_at?: string | null
@@ -107,6 +110,674 @@ export type Database = {
         }
         Relationships: []
       }
+      ads_accounts: {
+        Row: {
+          access_state: string
+          account_name: string
+          client_id: string
+          created_at: string
+          created_by: string | null
+          currency_code: string
+          customer_id: string
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          manager_customer_id: string | null
+          notes: string | null
+          record_key: string | null
+          source_url: string | null
+          time_zone: string | null
+          tool_id: string | null
+          updated_at: string
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_state?: string
+          account_name: string
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          customer_id: string
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          manager_customer_id?: string | null
+          notes?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          time_zone?: string | null
+          tool_id?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Update: {
+          access_state?: string
+          account_name?: string
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          customer_id?: string
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          manager_customer_id?: string | null
+          notes?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          time_zone?: string | null
+          tool_id?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ads_accounts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ads_accounts_tool_fk"
+            columns: ["client_id", "tool_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_tools"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      ads_campaign_pages: {
+        Row: {
+          campaign_id: string
+          client_id: string
+          created_at: string
+          page_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          client_id: string
+          created_at?: string
+          page_id: string
+        }
+        Update: {
+          campaign_id?: string
+          client_id?: string
+          created_at?: string
+          page_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ads_campaign_pages_campaign_fk"
+            columns: ["client_id", "campaign_id"]
+            isOneToOne: false
+            referencedRelation: "ads_campaigns"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ads_campaign_pages_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ads_campaign_pages_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      ads_campaigns: {
+        Row: {
+          account_id: string
+          budget_currency: string
+          campaign_bid_strategy: string | null
+          campaign_daily_budget: number | null
+          campaign_name: string
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          end_date: string | null
+          first_discovered_on: string | null
+          google_ads_campaign_id: string
+          google_ads_campaign_status: string
+          google_ads_campaign_type: string
+          id: string
+          last_verified_at: string | null
+          record_key: string | null
+          source_url: string | null
+          start_date: string | null
+          updated_at: string
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          budget_currency?: string
+          campaign_bid_strategy?: string | null
+          campaign_daily_budget?: number | null
+          campaign_name: string
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          end_date?: string | null
+          first_discovered_on?: string | null
+          google_ads_campaign_id: string
+          google_ads_campaign_status?: string
+          google_ads_campaign_type?: string
+          id?: string
+          last_verified_at?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          start_date?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Update: {
+          account_id?: string
+          budget_currency?: string
+          campaign_bid_strategy?: string | null
+          campaign_daily_budget?: number | null
+          campaign_name?: string
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          end_date?: string | null
+          first_discovered_on?: string | null
+          google_ads_campaign_id?: string
+          google_ads_campaign_status?: string
+          google_ads_campaign_type?: string
+          id?: string
+          last_verified_at?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          start_date?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ads_campaigns_account_fk"
+            columns: ["client_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "ads_accounts"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ads_campaigns_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ads_change_proposal_campaigns: {
+        Row: {
+          campaign_id: string
+          client_id: string
+          created_at: string
+          proposal_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          client_id: string
+          created_at?: string
+          proposal_id: string
+        }
+        Update: {
+          campaign_id?: string
+          client_id?: string
+          created_at?: string
+          proposal_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ads_change_proposal_campaigns_campaign_fk"
+            columns: ["client_id", "campaign_id"]
+            isOneToOne: false
+            referencedRelation: "ads_campaigns"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ads_change_proposal_campaigns_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ads_change_proposal_campaigns_proposal_fk"
+            columns: ["client_id", "proposal_id"]
+            isOneToOne: false
+            referencedRelation: "ads_change_proposals"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      ads_change_proposals: {
+        Row: {
+          account_id: string
+          ads_change_after: NonNullable<Json>
+          ads_change_before: NonNullable<Json>
+          ads_change_type: string
+          applied_recorded_at: string | null
+          applied_recorded_by: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          client_id: string
+          completion_date: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          evidence_notes: string | null
+          evidence_url: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          proposed_by: string | null
+          proposed_by_kind: string
+          rationale: string
+          record_key: string
+          requires_spend_approval: boolean
+          source_url: string | null
+          spend_confirmed: boolean
+          state: string
+          title: string
+          updated_at: string
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          ads_change_after: NonNullable<Json>
+          ads_change_before?: NonNullable<Json>
+          ads_change_type: string
+          applied_recorded_at?: string | null
+          applied_recorded_by?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          client_id: string
+          completion_date?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          evidence_notes?: string | null
+          evidence_url?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          proposed_by?: string | null
+          proposed_by_kind: string
+          rationale: string
+          record_key: string
+          requires_spend_approval?: boolean
+          source_url?: string | null
+          spend_confirmed?: boolean
+          state?: string
+          title: string
+          updated_at?: string
+          verification_status?: string
+        }
+        Update: {
+          account_id?: string
+          ads_change_after?: NonNullable<Json>
+          ads_change_before?: NonNullable<Json>
+          ads_change_type?: string
+          applied_recorded_at?: string | null
+          applied_recorded_by?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          client_id?: string
+          completion_date?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          evidence_notes?: string | null
+          evidence_url?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          proposed_by?: string | null
+          proposed_by_kind?: string
+          rationale?: string
+          record_key?: string
+          requires_spend_approval?: boolean
+          source_url?: string | null
+          spend_confirmed?: boolean
+          state?: string
+          title?: string
+          updated_at?: string
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ads_change_proposals_account_fk"
+            columns: ["client_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "ads_accounts"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ads_change_proposals_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ads_metric_snapshots: {
+        Row: {
+          account_id: string
+          ads_clicks: number
+          ads_conversion_value: number | null
+          ads_conversions: number | null
+          ads_impressions: number
+          ads_reporting_currency: string
+          ads_spend: number
+          campaign_id: string
+          client_id: string
+          collector: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          record_key: string | null
+          report_url: string | null
+          reports: number
+          snapshot_date: string
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          ads_clicks: number
+          ads_conversion_value?: number | null
+          ads_conversions?: number | null
+          ads_impressions: number
+          ads_reporting_currency?: string
+          ads_spend: number
+          campaign_id: string
+          client_id: string
+          collector: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          record_key?: string | null
+          report_url?: string | null
+          reports?: number
+          snapshot_date: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Update: {
+          account_id?: string
+          ads_clicks?: number
+          ads_conversion_value?: number | null
+          ads_conversions?: number | null
+          ads_impressions?: number
+          ads_reporting_currency?: string
+          ads_spend?: number
+          campaign_id?: string
+          client_id?: string
+          collector?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          record_key?: string | null
+          report_url?: string | null
+          reports?: number
+          snapshot_date?: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ads_metric_snapshots_account_fk"
+            columns: ["client_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "ads_accounts"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ads_metric_snapshots_campaign_fk"
+            columns: ["client_id", "campaign_id"]
+            isOneToOne: false
+            referencedRelation: "ads_campaigns"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ads_metric_snapshots_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_brand_mentions: {
+        Row: {
+          client_id: string
+          client_mention: boolean
+          competitor_id: string | null
+          context_excerpt: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          is_recommendation: boolean
+          last_verified_at: string | null
+          mention_position: number | null
+          mentioned_name: string
+          mentioned_normalized: string | null
+          observation_id: string
+          provider_result_id: string | null
+          record_key: string
+          sentiment: string | null
+          source_url: string | null
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_mention?: boolean
+          competitor_id?: string | null
+          context_excerpt?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          is_recommendation?: boolean
+          last_verified_at?: string | null
+          mention_position?: number | null
+          mentioned_name: string
+          mentioned_normalized?: never
+          observation_id: string
+          provider_result_id?: string | null
+          record_key: string
+          sentiment?: string | null
+          source_url?: string | null
+          verification_status?: string
+        }
+        Update: {
+          client_id?: string
+          client_mention?: boolean
+          competitor_id?: string | null
+          context_excerpt?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          is_recommendation?: boolean
+          last_verified_at?: string | null
+          mention_position?: number | null
+          mentioned_name?: string
+          mentioned_normalized?: never
+          observation_id?: string
+          provider_result_id?: string | null
+          record_key?: string
+          sentiment?: string | null
+          source_url?: string | null
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_brand_mentions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_brand_mentions_competitor_fk"
+            columns: ["client_id", "competitor_id"]
+            isOneToOne: false
+            referencedRelation: "competitors"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_brand_mentions_obs_fk"
+            columns: ["client_id", "observation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_query_observations"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      ai_citations: {
+        Row: {
+          citation_position: number | null
+          cited_domain: string
+          cited_title: string | null
+          cited_url: string
+          client_citation: boolean
+          client_id: string
+          competitor_id: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          observation_id: string
+          page_id: string | null
+          provider_result_id: string | null
+          record_key: string
+          source_url: string | null
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          citation_position?: number | null
+          cited_domain: string
+          cited_title?: string | null
+          cited_url: string
+          client_citation?: boolean
+          client_id: string
+          competitor_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          observation_id: string
+          page_id?: string | null
+          provider_result_id?: string | null
+          record_key: string
+          source_url?: string | null
+          verification_status?: string
+        }
+        Update: {
+          citation_position?: number | null
+          cited_domain?: string
+          cited_title?: string | null
+          cited_url?: string
+          client_citation?: boolean
+          client_id?: string
+          competitor_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          observation_id?: string
+          page_id?: string | null
+          provider_result_id?: string | null
+          record_key?: string
+          source_url?: string | null
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_citations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_citations_competitor_fk"
+            columns: ["client_id", "competitor_id"]
+            isOneToOne: false
+            referencedRelation: "competitors"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_citations_obs_fk"
+            columns: ["client_id", "observation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_query_observations"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_citations_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       ai_generated_reports: {
         Row: {
           client_id: string
@@ -122,6 +793,7 @@ export type Database = {
           report_type: string
           selected_channels: string[] | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -167,6 +839,541 @@ export type Database = {
           },
         ]
       }
+      ai_platforms: {
+        Row: {
+          approved_for_paid_collection: boolean
+          collection_method: string
+          created_at: string
+          id: string
+          is_active: boolean
+          model_key: string
+          model_label: string
+          model_version: string | null
+          notes: string | null
+          platform_key: string
+          platform_label: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_for_paid_collection?: boolean
+          collection_method?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          model_key?: string
+          model_label?: string
+          model_version?: string | null
+          notes?: string | null
+          platform_key: string
+          platform_label: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          approved_for_paid_collection?: boolean
+          collection_method?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          model_key?: string
+          model_label?: string
+          model_version?: string | null
+          notes?: string | null
+          platform_key?: string
+          platform_label?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_prompt_sets: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          description: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          locale: string
+          name: string
+          prompt_set_version: string
+          record_key: string
+          source_url: string | null
+          status: string
+          target_market: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          description?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          name: string
+          prompt_set_version?: string
+          record_key: string
+          source_url?: string | null
+          status?: string
+          target_market?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          description?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          name?: string
+          prompt_set_version?: string
+          record_key?: string
+          source_url?: string | null
+          status?: string
+          target_market?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_prompt_sets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_query_observations: {
+        Row: {
+          ai_model: string
+          ai_named_brands: string | null
+          ai_platform: string
+          ai_prompt: string
+          ai_response: string | null
+          brand_position: number | null
+          cited_in_answer: boolean
+          client_citation_count: number
+          client_id: string
+          client_mention: boolean
+          client_recommended: boolean
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          locale: string
+          observed_at: string
+          platform_id: string | null
+          prominence: string | null
+          provider_result_id: string | null
+          record_key: string
+          response_status: string
+          retrieved_url: string | null
+          run_id: string | null
+          sentiment: string | null
+          snapshot_date: string
+          source_url: string | null
+          target_market: string | null
+          total_citation_count: number
+          tracked_question_id: string | null
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_model?: string
+          ai_named_brands?: string | null
+          ai_platform: string
+          ai_prompt: string
+          ai_response?: string | null
+          brand_position?: number | null
+          cited_in_answer?: boolean
+          client_citation_count?: number
+          client_id: string
+          client_mention?: boolean
+          client_recommended?: boolean
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          observed_at: string
+          platform_id?: string | null
+          prominence?: string | null
+          provider_result_id?: string | null
+          record_key: string
+          response_status?: string
+          retrieved_url?: string | null
+          run_id?: string | null
+          sentiment?: string | null
+          snapshot_date: string
+          source_url?: string | null
+          target_market?: string | null
+          total_citation_count?: number
+          tracked_question_id?: string | null
+          verification_status?: string
+        }
+        Update: {
+          ai_model?: string
+          ai_named_brands?: string | null
+          ai_platform?: string
+          ai_prompt?: string
+          ai_response?: string | null
+          brand_position?: number | null
+          cited_in_answer?: boolean
+          client_citation_count?: number
+          client_id?: string
+          client_mention?: boolean
+          client_recommended?: boolean
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          observed_at?: string
+          platform_id?: string | null
+          prominence?: string | null
+          provider_result_id?: string | null
+          record_key?: string
+          response_status?: string
+          retrieved_url?: string | null
+          run_id?: string | null
+          sentiment?: string | null
+          snapshot_date?: string
+          source_url?: string | null
+          target_market?: string | null
+          total_citation_count?: number
+          tracked_question_id?: string | null
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_query_observations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_query_observations_platform_id_fkey"
+            columns: ["platform_id"]
+            isOneToOne: false
+            referencedRelation: "ai_platforms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_query_observations_question_fk"
+            columns: ["client_id", "tracked_question_id"]
+            isOneToOne: false
+            referencedRelation: "ai_tracked_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_query_observations_run_fk"
+            columns: ["client_id", "run_id"]
+            isOneToOne: false
+            referencedRelation: "ai_visibility_runs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      ai_tracked_questions: {
+        Row: {
+          buyer_question_id: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          locale: string
+          prompt_normalized: string | null
+          prompt_set_id: string | null
+          prompt_text: string
+          record_key: string
+          source_url: string | null
+          status: string
+          target_market: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_question_id?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          prompt_normalized?: never
+          prompt_set_id?: string | null
+          prompt_text: string
+          record_key: string
+          source_url?: string | null
+          status?: string
+          target_market?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          buyer_question_id?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          locale?: string
+          prompt_normalized?: never
+          prompt_set_id?: string | null
+          prompt_text?: string
+          record_key?: string
+          source_url?: string | null
+          status?: string
+          target_market?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_tracked_questions_buyer_fk"
+            columns: ["client_id", "buyer_question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_question_current"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_tracked_questions_buyer_fk"
+            columns: ["client_id", "buyer_question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_tracked_questions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_tracked_questions_set_fk"
+            columns: ["client_id", "prompt_set_id"]
+            isOneToOne: false
+            referencedRelation: "ai_prompt_sets"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      ai_visibility_reports: {
+        Row: {
+          ai_model_version: string | null
+          ai_platform: string
+          average_position: number | null
+          brand_mentions: number
+          citation_share: number | null
+          client_id: string
+          competitor_shares: NonNullable<Json>
+          computed_at: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          explicit_recommendations: number
+          failed_responses: number
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          measurement_scope: string | null
+          mention_rate: number | null
+          prompt_set_version: string | null
+          prompts_tested: number
+          record_key: string
+          report_status: string
+          report_url: string | null
+          reporting_month: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          source_url: string | null
+          total_citations: number
+          updated_at: string
+          valid_responses: number
+          verification_status: string
+          website_citations: number
+        }
+        ComputedFields: never
+        Insert: {
+          ai_model_version?: string | null
+          ai_platform?: string
+          average_position?: number | null
+          brand_mentions?: number
+          citation_share?: number | null
+          client_id: string
+          competitor_shares?: NonNullable<Json>
+          computed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          explicit_recommendations?: number
+          failed_responses?: number
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          measurement_scope?: string | null
+          mention_rate?: number | null
+          prompt_set_version?: string | null
+          prompts_tested?: number
+          record_key: string
+          report_status?: string
+          report_url?: string | null
+          reporting_month: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_url?: string | null
+          total_citations?: number
+          updated_at?: string
+          valid_responses?: number
+          verification_status?: string
+          website_citations?: number
+        }
+        Update: {
+          ai_model_version?: string | null
+          ai_platform?: string
+          average_position?: number | null
+          brand_mentions?: number
+          citation_share?: number | null
+          client_id?: string
+          competitor_shares?: NonNullable<Json>
+          computed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          explicit_recommendations?: number
+          failed_responses?: number
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          measurement_scope?: string | null
+          mention_rate?: number | null
+          prompt_set_version?: string | null
+          prompts_tested?: number
+          record_key?: string
+          report_status?: string
+          report_url?: string | null
+          reporting_month?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_url?: string | null
+          total_citations?: number
+          updated_at?: string
+          valid_responses?: number
+          verification_status?: string
+          website_citations?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_visibility_reports_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_visibility_runs: {
+        Row: {
+          client_id: string
+          cost_amount: number | null
+          cost_currency: string | null
+          created_at: string
+          created_by: string | null
+          finished_at: string | null
+          id: string
+          notes: string | null
+          run_key: string
+          run_status: string
+          service_key: string
+          source: string
+          started_at: string | null
+          unit_count: number
+          unit_type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          cost_amount?: number | null
+          cost_currency?: string | null
+          created_at?: string
+          created_by?: string | null
+          finished_at?: string | null
+          id?: string
+          notes?: string | null
+          run_key: string
+          run_status?: string
+          service_key?: string
+          source: string
+          started_at?: string | null
+          unit_count: number
+          unit_type?: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          cost_amount?: number | null
+          cost_currency?: string | null
+          created_at?: string
+          created_by?: string | null
+          finished_at?: string | null
+          id?: string
+          notes?: string | null
+          run_key?: string
+          run_status?: string
+          service_key?: string
+          source?: string
+          started_at?: string | null
+          unit_count?: number
+          unit_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_visibility_runs_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       analytics_workspace_keys: {
         Row: {
           active: boolean | null
@@ -177,6 +1384,7 @@ export type Database = {
           site_name: string | null
           workspace_key: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean | null
           client_id: string
@@ -219,6 +1427,7 @@ export type Database = {
           resolved_by: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           created_at?: string
@@ -255,6 +1464,70 @@ export type Database = {
           },
         ]
       }
+      approval_records: {
+        Row: {
+          action_scope: string
+          client_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          expires_at: string
+          id: string
+          payload_hash: string
+          reason: string | null
+          requested_by: string | null
+          state: string
+          target: string
+          task_ref_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action_scope: string
+          client_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          expires_at: string
+          id?: string
+          payload_hash: string
+          reason?: string | null
+          requested_by?: string | null
+          state?: string
+          target: string
+          task_ref_id: string
+        }
+        Update: {
+          action_scope?: string
+          client_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          expires_at?: string
+          id?: string
+          payload_hash?: string
+          reason?: string | null
+          requested_by?: string | null
+          state?: string
+          target?: string
+          task_ref_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_records_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_records_task_fk"
+            columns: ["client_id", "task_ref_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_task_refs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       asset_folders: {
         Row: {
           client_id: string
@@ -267,6 +1540,7 @@ export type Database = {
           thumbnail_asset_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           color?: string | null
@@ -331,6 +1605,7 @@ export type Database = {
           upload_blob: string | null
           version_number: number
         }
+        ComputedFields: never
         Insert: {
           asset_id: string
           created_at?: string | null
@@ -387,6 +1662,7 @@ export type Database = {
           type: Database["public"]["Enums"]["asset_type"] | null
           upload_blob: string | null
         }
+        ComputedFields: never
         Insert: {
           ai_description?: string | null
           ai_embedding?: string | null
@@ -454,6 +1730,1185 @@ export type Database = {
           },
         ]
       }
+      authority_baselines: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          measurement_scope: string
+          metric_name: string
+          metric_value: number
+          platform: string
+          record_key: string | null
+          report_url: string | null
+          reporting_month: string
+          source_url: string | null
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          measurement_scope?: string
+          metric_name: string
+          metric_value: number
+          platform?: string
+          record_key?: string | null
+          report_url?: string | null
+          reporting_month: string
+          source_url?: string | null
+          verification_status?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          measurement_scope?: string
+          metric_name?: string
+          metric_value?: number
+          platform?: string
+          record_key?: string | null
+          report_url?: string | null
+          reporting_month?: string
+          source_url?: string | null
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_baselines_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      authority_credentials: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          credential_id: string | null
+          credential_name: string
+          credential_status: string
+          credential_type: string
+          data_source: string | null
+          entity_id: string
+          expiry_date: string | null
+          first_discovered_on: string | null
+          id: string
+          issued_date: string | null
+          issuer: string
+          last_verified_at: string | null
+          record_key: string | null
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          credential_id?: string | null
+          credential_name: string
+          credential_status?: string
+          credential_type?: string
+          data_source?: string | null
+          entity_id: string
+          expiry_date?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          issued_date?: string | null
+          issuer: string
+          last_verified_at?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          credential_id?: string | null
+          credential_name?: string
+          credential_status?: string
+          credential_type?: string
+          data_source?: string | null
+          entity_id?: string
+          expiry_date?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          issued_date?: string | null
+          issuer?: string
+          last_verified_at?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_credentials_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_credentials_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_entities: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          description: string | null
+          entity_type: string
+          first_discovered_on: string | null
+          id: string
+          is_primary: boolean
+          last_verified_at: string | null
+          name: string
+          record_key: string | null
+          role_title: string | null
+          source_url: string | null
+          status: string
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          description?: string | null
+          entity_type: string
+          first_discovered_on?: string | null
+          id?: string
+          is_primary?: boolean
+          last_verified_at?: string | null
+          name: string
+          record_key?: string | null
+          role_title?: string | null
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          description?: string | null
+          entity_type?: string
+          first_discovered_on?: string | null
+          id?: string
+          is_primary?: boolean
+          last_verified_at?: string | null
+          name?: string
+          record_key?: string | null
+          role_title?: string | null
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_entities_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      authority_entity_profiles: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          entity_id: string
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          platform_name: string
+          profile_type: string
+          profile_url: string
+          record_key: string | null
+          sameas_eligibility: string
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id: string
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          platform_name: string
+          profile_type?: string
+          profile_url: string
+          record_key?: string | null
+          sameas_eligibility?: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id?: string
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          platform_name?: string
+          profile_type?: string
+          profile_url?: string
+          record_key?: string | null
+          sameas_eligibility?: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_entity_profiles_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_entity_profiles_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_memberships: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          entity_id: string
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          membership_status: string
+          organization: string
+          record_key: string | null
+          relationship_type: string
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id: string
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          membership_status?: string
+          organization: string
+          record_key?: string | null
+          relationship_type?: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id?: string
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          membership_status?: string
+          organization?: string
+          record_key?: string | null
+          relationship_type?: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_memberships_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_memberships_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_opportunities: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          entity_id: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          opportunity_deadline: string | null
+          opportunity_rationale: string | null
+          opportunity_stage: string
+          opportunity_target: string | null
+          opportunity_type: string
+          organization: string | null
+          provider_result_id: string | null
+          record_key: string
+          source_url: string | null
+          title: string
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          opportunity_deadline?: string | null
+          opportunity_rationale?: string | null
+          opportunity_stage?: string
+          opportunity_target?: string | null
+          opportunity_type: string
+          organization?: string | null
+          provider_result_id?: string | null
+          record_key: string
+          source_url?: string | null
+          title: string
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          opportunity_deadline?: string | null
+          opportunity_rationale?: string | null
+          opportunity_stage?: string
+          opportunity_target?: string | null
+          opportunity_type?: string
+          organization?: string | null
+          provider_result_id?: string | null
+          record_key?: string
+          source_url?: string | null
+          title?: string
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_opportunities_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_opportunities_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_opportunity_services: {
+        Row: {
+          client_id: string
+          created_at: string
+          opportunity_id: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          opportunity_id: string
+          service_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          opportunity_id?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_opportunity_services_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_opportunity_services_opp_fk"
+            columns: ["client_id", "opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_opportunities"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "authority_opportunity_services_service_fk"
+            columns: ["client_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_project_service_areas: {
+        Row: {
+          client_id: string
+          created_at: string
+          project_id: string
+          service_area_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          project_id: string
+          service_area_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          project_id?: string
+          service_area_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_project_service_areas_area_fk"
+            columns: ["client_id", "service_area_id"]
+            isOneToOne: false
+            referencedRelation: "service_areas"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "authority_project_service_areas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_project_service_areas_project_fk"
+            columns: ["client_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "authority_projects"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_project_services: {
+        Row: {
+          client_id: string
+          created_at: string
+          project_id: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          project_id: string
+          service_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          project_id?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_project_services_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_project_services_project_fk"
+            columns: ["client_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "authority_projects"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "authority_project_services_service_fk"
+            columns: ["client_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_projects: {
+        Row: {
+          case_study_page_id: string | null
+          client_id: string
+          completion_date: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          project_code: string
+          project_location: string | null
+          project_summary: string | null
+          publication_permission: string
+          record_key: string | null
+          source_url: string | null
+          title: string
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          case_study_page_id?: string | null
+          client_id: string
+          completion_date?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          project_code: string
+          project_location?: string | null
+          project_summary?: string | null
+          publication_permission?: string
+          record_key?: string | null
+          source_url?: string | null
+          title: string
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          case_study_page_id?: string | null
+          client_id?: string
+          completion_date?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          project_code?: string
+          project_location?: string | null
+          project_summary?: string | null
+          publication_permission?: string
+          record_key?: string | null
+          source_url?: string | null
+          title?: string
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_projects_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_projects_page_fk"
+            columns: ["client_id", "case_study_page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_review_service_areas: {
+        Row: {
+          client_id: string
+          created_at: string
+          review_id: string
+          service_area_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          review_id: string
+          service_area_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          review_id?: string
+          service_area_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_review_service_areas_area_fk"
+            columns: ["client_id", "service_area_id"]
+            isOneToOne: false
+            referencedRelation: "service_areas"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "authority_review_service_areas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_review_service_areas_review_fk"
+            columns: ["client_id", "review_id"]
+            isOneToOne: false
+            referencedRelation: "authority_reviews"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_review_services: {
+        Row: {
+          client_id: string
+          created_at: string
+          review_id: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          review_id: string
+          service_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          review_id?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_review_services_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_review_services_review_fk"
+            columns: ["client_id", "review_id"]
+            isOneToOne: false
+            referencedRelation: "authority_reviews"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "authority_review_services_service_fk"
+            columns: ["client_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_reviews: {
+        Row: {
+          client_id: string
+          client_location_id: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          maps_listing_id: string | null
+          platform: string
+          platform_review_id: string
+          published_date: string | null
+          rating: number | null
+          record_key: string | null
+          response_status: string
+          review_response_text: string | null
+          review_text: string | null
+          review_url: string | null
+          reviewer: string | null
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_location_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          maps_listing_id?: string | null
+          platform: string
+          platform_review_id: string
+          published_date?: string | null
+          rating?: number | null
+          record_key?: string | null
+          response_status?: string
+          review_response_text?: string | null
+          review_text?: string | null
+          review_url?: string | null
+          reviewer?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          client_location_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          maps_listing_id?: string | null
+          platform?: string
+          platform_review_id?: string
+          published_date?: string | null
+          rating?: number | null
+          record_key?: string | null
+          response_status?: string
+          review_response_text?: string | null
+          review_text?: string | null
+          review_url?: string | null
+          reviewer?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_reviews_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_reviews_listing_fk"
+            columns: ["client_id", "maps_listing_id"]
+            isOneToOne: false
+            referencedRelation: "maps_listings"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "authority_reviews_location_fk"
+            columns: ["client_id", "client_location_id"]
+            isOneToOne: false
+            referencedRelation: "client_locations"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      automation_routine_clients: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          routine_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          routine_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          routine_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_routine_clients_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automation_routine_clients_routine_id_fkey"
+            columns: ["routine_id"]
+            isOneToOne: false
+            referencedRelation: "automation_routines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      automation_routine_runs: {
+        Row: {
+          collection_ok: boolean | null
+          cost: number | null
+          cost_unit: string | null
+          created_at: string
+          evidence_url: string | null
+          finished_at: string
+          id: string
+          items_failed: number | null
+          items_processed: number | null
+          items_skipped: number | null
+          reported_by: string | null
+          reported_by_kind: string | null
+          revision: number
+          routine_id: string
+          run_id: string | null
+          started_at: string | null
+          status: string
+          summary: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          collection_ok?: boolean | null
+          cost?: number | null
+          cost_unit?: string | null
+          created_at?: string
+          evidence_url?: string | null
+          finished_at?: string
+          id?: string
+          items_failed?: number | null
+          items_processed?: number | null
+          items_skipped?: number | null
+          reported_by?: string | null
+          reported_by_kind?: string | null
+          revision?: number
+          routine_id: string
+          run_id?: string | null
+          started_at?: string | null
+          status: string
+          summary?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          collection_ok?: boolean | null
+          cost?: number | null
+          cost_unit?: string | null
+          created_at?: string
+          evidence_url?: string | null
+          finished_at?: string
+          id?: string
+          items_failed?: number | null
+          items_processed?: number | null
+          items_skipped?: number | null
+          reported_by?: string | null
+          reported_by_kind?: string | null
+          revision?: number
+          routine_id?: string
+          run_id?: string | null
+          started_at?: string | null
+          status?: string
+          summary?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_routine_runs_routine_id_fkey"
+            columns: ["routine_id"]
+            isOneToOne: false
+            referencedRelation: "automation_routines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      automation_routine_tools: {
+        Row: {
+          client_id: string
+          created_at: string
+          routine_id: string
+          tool_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          routine_id: string
+          tool_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          routine_id?: string
+          tool_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_routine_tools_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automation_routine_tools_routine_id_fkey"
+            columns: ["routine_id"]
+            isOneToOne: false
+            referencedRelation: "automation_routines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automation_routine_tools_tool_fk"
+            columns: ["client_id", "tool_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_tools"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      automation_routines: {
+        Row: {
+          activation_approved_at: string | null
+          activation_approved_by: string | null
+          applies_to: string
+          auth_requirements: string | null
+          client_id: string | null
+          code_location: string | null
+          cost_unit: string
+          created_at: string
+          created_by: string | null
+          data_sources: string[]
+          dependencies: string[]
+          description: string | null
+          destination_tables: string[]
+          estimated_cost_note: string | null
+          estimated_monthly_cost: number | null
+          execution_platform: string
+          failure_behavior: string | null
+          id: string
+          last_run_note: string | null
+          last_run_status: string | null
+          last_verified_at: string | null
+          module_key: string | null
+          name: string
+          notes: string | null
+          purpose: string | null
+          reads_from: string | null
+          record_key: string | null
+          registry_status: string
+          routine_key: string
+          routine_last_run_at: string | null
+          routine_last_successful_run: string | null
+          routine_run_status: string
+          routine_schedule: string | null
+          routine_trigger_owner: string
+          schedule_cron: string | null
+          schedule_timezone: string | null
+          source_of_record: string | null
+          state: string
+          status_verified_at: string | null
+          status_verified_by: string | null
+          trigger_type: string | null
+          updated_at: string
+          uses_llm: boolean | null
+          verification_status: string
+          writes_to: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activation_approved_at?: string | null
+          activation_approved_by?: string | null
+          applies_to?: string
+          auth_requirements?: string | null
+          client_id?: string | null
+          code_location?: string | null
+          cost_unit?: string
+          created_at?: string
+          created_by?: string | null
+          data_sources?: string[]
+          dependencies?: string[]
+          description?: string | null
+          destination_tables?: string[]
+          estimated_cost_note?: string | null
+          estimated_monthly_cost?: number | null
+          execution_platform?: string
+          failure_behavior?: string | null
+          id?: string
+          last_run_note?: string | null
+          last_run_status?: string | null
+          last_verified_at?: string | null
+          module_key?: string | null
+          name: string
+          notes?: string | null
+          purpose?: string | null
+          reads_from?: string | null
+          record_key?: string | null
+          registry_status: string
+          routine_key: string
+          routine_last_run_at?: string | null
+          routine_last_successful_run?: string | null
+          routine_run_status?: string
+          routine_schedule?: string | null
+          routine_trigger_owner?: string
+          schedule_cron?: string | null
+          schedule_timezone?: string | null
+          source_of_record?: string | null
+          state?: string
+          status_verified_at?: string | null
+          status_verified_by?: string | null
+          trigger_type?: string | null
+          updated_at?: string
+          uses_llm?: boolean | null
+          verification_status?: string
+          writes_to?: string | null
+        }
+        Update: {
+          activation_approved_at?: string | null
+          activation_approved_by?: string | null
+          applies_to?: string
+          auth_requirements?: string | null
+          client_id?: string | null
+          code_location?: string | null
+          cost_unit?: string
+          created_at?: string
+          created_by?: string | null
+          data_sources?: string[]
+          dependencies?: string[]
+          description?: string | null
+          destination_tables?: string[]
+          estimated_cost_note?: string | null
+          estimated_monthly_cost?: number | null
+          execution_platform?: string
+          failure_behavior?: string | null
+          id?: string
+          last_run_note?: string | null
+          last_run_status?: string | null
+          last_verified_at?: string | null
+          module_key?: string | null
+          name?: string
+          notes?: string | null
+          purpose?: string | null
+          reads_from?: string | null
+          record_key?: string | null
+          registry_status?: string
+          routine_key?: string
+          routine_last_run_at?: string | null
+          routine_last_successful_run?: string | null
+          routine_run_status?: string
+          routine_schedule?: string | null
+          routine_trigger_owner?: string
+          schedule_cron?: string | null
+          schedule_timezone?: string | null
+          source_of_record?: string | null
+          state?: string
+          status_verified_at?: string | null
+          status_verified_by?: string | null
+          trigger_type?: string | null
+          updated_at?: string
+          uses_llm?: boolean | null
+          verification_status?: string
+          writes_to?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_routines_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automation_routines_module_key_fkey"
+            columns: ["module_key"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_modules"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       avatar_evidence: {
         Row: {
           avatar_id: string
@@ -464,6 +2919,7 @@ export type Database = {
           source_url: string | null
           uploaded_file: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_id: string
           created_at?: string | null
@@ -517,6 +2973,7 @@ export type Database = {
           tone_voice: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           ad_hooks?: string[] | null
           ai_summary?: string | null
@@ -575,6 +3032,161 @@ export type Database = {
           },
         ]
       }
+      backlink_observations: {
+        Row: {
+          backlink_id: string
+          client_id: string
+          created_at: string
+          data_source: string
+          id: string
+          link_status: string
+          provider_domain_rank: number | null
+          provider_link_rank: number | null
+          provider_spam_score: number | null
+          snapshot_date: string
+          source_http_status: number | null
+          target_http_status: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          backlink_id: string
+          client_id: string
+          created_at?: string
+          data_source?: string
+          id?: string
+          link_status?: string
+          provider_domain_rank?: number | null
+          provider_link_rank?: number | null
+          provider_spam_score?: number | null
+          snapshot_date: string
+          source_http_status?: number | null
+          target_http_status?: number | null
+        }
+        Update: {
+          backlink_id?: string
+          client_id?: string
+          created_at?: string
+          data_source?: string
+          id?: string
+          link_status?: string
+          provider_domain_rank?: number | null
+          provider_link_rank?: number | null
+          provider_spam_score?: number | null
+          snapshot_date?: string
+          source_http_status?: number | null
+          target_http_status?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "backlink_observations_backlink_fk"
+            columns: ["client_id", "backlink_id"]
+            isOneToOne: false
+            referencedRelation: "backlinks"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "backlink_observations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      backlinks: {
+        Row: {
+          anchor_text: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          destination_url: string
+          first_discovered_on: string | null
+          first_seen_on: string | null
+          id: string
+          last_seen_on: string | null
+          last_verified_at: string | null
+          link_quality: string
+          link_type: string
+          linking_url: string
+          provider_result_id: string | null
+          record_key: string | null
+          referring_domain: string
+          review_flag: string | null
+          source_url: string | null
+          target_page_id: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          anchor_text?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          destination_url: string
+          first_discovered_on?: string | null
+          first_seen_on?: string | null
+          id?: string
+          last_seen_on?: string | null
+          last_verified_at?: string | null
+          link_quality?: string
+          link_type?: string
+          linking_url: string
+          provider_result_id?: string | null
+          record_key?: string | null
+          referring_domain: string
+          review_flag?: string | null
+          source_url?: string | null
+          target_page_id?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          anchor_text?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          destination_url?: string
+          first_discovered_on?: string | null
+          first_seen_on?: string | null
+          id?: string
+          last_seen_on?: string | null
+          last_verified_at?: string | null
+          link_quality?: string
+          link_type?: string
+          linking_url?: string
+          provider_result_id?: string | null
+          record_key?: string | null
+          referring_domain?: string
+          review_flag?: string | null
+          source_url?: string | null
+          target_page_id?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "backlinks_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "backlinks_page_fk"
+            columns: ["client_id", "target_page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       billing_plans: {
         Row: {
           created_at: string | null
@@ -585,6 +3197,7 @@ export type Database = {
           name: string
           price_monthly: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           features?: string[] | null
@@ -614,6 +3227,7 @@ export type Database = {
           topics_to_avoid: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -656,6 +3270,7 @@ export type Database = {
           trigger_type: string
           triggered_at: string
         }
+        ComputedFields: never
         Insert: {
           articles_flagged?: number
           articles_generated?: number
@@ -699,7 +3314,7 @@ export type Database = {
       blog_content_strategy: {
         Row: {
           client_id: string
-          content_mix: Json
+          content_mix: NonNullable<Json>
           created_at: string | null
           id: string
           is_global: boolean | null
@@ -709,9 +3324,10 @@ export type Database = {
           updated_at: string | null
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
-          content_mix?: Json
+          content_mix?: NonNullable<Json>
           created_at?: string | null
           id?: string
           is_global?: boolean | null
@@ -723,7 +3339,7 @@ export type Database = {
         }
         Update: {
           client_id?: string
-          content_mix?: Json
+          content_mix?: NonNullable<Json>
           created_at?: string | null
           id?: string
           is_global?: boolean | null
@@ -756,6 +3372,7 @@ export type Database = {
           revision_number: number
           title: string | null
         }
+        ComputedFields: never
         Insert: {
           blog_post_id: string
           content?: string | null
@@ -835,6 +3452,7 @@ export type Database = {
           topic_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           ai_model?: string | null
           auto_run_id?: string | null
@@ -966,6 +3584,7 @@ export type Database = {
           total_topics: number | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           completed_at?: string | null
@@ -1016,6 +3635,7 @@ export type Database = {
           summary: string | null
           topic_title: string
         }
+        ComputedFields: never
         Insert: {
           ai_generated?: boolean | null
           avatar_id?: string | null
@@ -1101,6 +3721,7 @@ export type Database = {
           typography_notes: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           accent_color?: string | null
           aesthetic?: string | null
@@ -1177,6 +3798,7 @@ export type Database = {
           title: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           actual_behavior?: string | null
           admin_notes?: string | null
@@ -1255,21 +3877,577 @@ export type Database = {
           },
         ]
       }
+      business_citations: {
+        Row: {
+          client_id: string
+          client_location_id: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          directory_platform: string
+          entity_id: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          listed_address: string | null
+          listed_business_name: string | null
+          listed_phone: string | null
+          listed_website: string | null
+          listing_id: string | null
+          listing_status: string
+          listing_url: string | null
+          nap_status: string
+          record_key: string
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_location_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          directory_platform: string
+          entity_id?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          listed_address?: string | null
+          listed_business_name?: string | null
+          listed_phone?: string | null
+          listed_website?: string | null
+          listing_id?: string | null
+          listing_status?: string
+          listing_url?: string | null
+          nap_status?: string
+          record_key: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          client_location_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          directory_platform?: string
+          entity_id?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          listed_address?: string | null
+          listed_business_name?: string | null
+          listed_phone?: string | null
+          listed_website?: string | null
+          listing_id?: string | null
+          listing_status?: string
+          listing_url?: string | null
+          nap_status?: string
+          record_key?: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_citations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_citations_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "business_citations_location_fk"
+            columns: ["client_id", "client_location_id"]
+            isOneToOne: false
+            referencedRelation: "client_locations"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      buyer_journey_stages: {
+        Row: {
+          description: string | null
+          key: string
+          label: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          description?: string | null
+          key: string
+          label: string
+          sort_order: number
+        }
+        Update: {
+          description?: string | null
+          key?: string
+          label?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      buyer_question_evaluations: {
+        Row: {
+          answer_page_id: string | null
+          answer_score: number | null
+          client_id: string
+          coverage: string
+          created_at: string
+          current_answer: string | null
+          evaluated_at: string
+          evaluated_by: string | null
+          evaluator_kind: string | null
+          id: string
+          method: string | null
+          method_version: string | null
+          question_id: string
+          rationale: string | null
+          recommended_answer: string | null
+          verification_status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          answer_page_id?: string | null
+          answer_score?: number | null
+          client_id: string
+          coverage: string
+          created_at?: string
+          current_answer?: string | null
+          evaluated_at?: string
+          evaluated_by?: string | null
+          evaluator_kind?: string | null
+          id?: string
+          method?: string | null
+          method_version?: string | null
+          question_id: string
+          rationale?: string | null
+          recommended_answer?: string | null
+          verification_status?: string | null
+        }
+        Update: {
+          answer_page_id?: string | null
+          answer_score?: number | null
+          client_id?: string
+          coverage?: string
+          created_at?: string
+          current_answer?: string | null
+          evaluated_at?: string
+          evaluated_by?: string | null
+          evaluator_kind?: string | null
+          id?: string
+          method?: string | null
+          method_version?: string | null
+          question_id?: string
+          rationale?: string | null
+          recommended_answer?: string | null
+          verification_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_question_evaluations_answer_page_fk"
+            columns: ["client_id", "answer_page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_evaluations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_question_evaluations_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_question_current"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_evaluations_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      buyer_question_evidence: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          evidence_ref: NonNullable<Json>
+          evidence_type: string
+          id: string
+          observed_on: string | null
+          original_wording: string | null
+          provider_result_id: string | null
+          question_id: string
+          source_description: string | null
+          source_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          evidence_ref?: NonNullable<Json>
+          evidence_type: string
+          id?: string
+          observed_on?: string | null
+          original_wording?: string | null
+          provider_result_id?: string | null
+          question_id: string
+          source_description?: string | null
+          source_url?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          evidence_ref?: NonNullable<Json>
+          evidence_type?: string
+          id?: string
+          observed_on?: string | null
+          original_wording?: string | null
+          provider_result_id?: string | null
+          question_id?: string
+          source_description?: string | null
+          source_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_question_evidence_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_question_evidence_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_question_current"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_evidence_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      buyer_question_pages: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          page_id: string
+          question_id: string
+          relation_state: string
+          relation_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id: string
+          question_id: string
+          relation_state?: string
+          relation_type?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id?: string
+          question_id?: string
+          relation_state?: string
+          relation_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_question_pages_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_question_pages_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_pages_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_question_current"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_pages_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      buyer_question_service_areas: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          question_id: string
+          relation_state: string
+          service_area_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          question_id: string
+          relation_state?: string
+          service_area_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          question_id?: string
+          relation_state?: string
+          service_area_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_question_service_areas_area_fk"
+            columns: ["client_id", "service_area_id"]
+            isOneToOne: false
+            referencedRelation: "service_areas"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_service_areas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_question_service_areas_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_question_current"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_service_areas_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      buyer_question_services: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          question_id: string
+          relation_state: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          question_id: string
+          relation_state?: string
+          service_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          question_id?: string
+          relation_state?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_question_services_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_question_services_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_question_current"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_services_question_fk"
+            columns: ["client_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "buyer_questions"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "buyer_question_services_service_fk"
+            columns: ["client_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      buyer_questions: {
+        Row: {
+          client_id: string
+          client_stage_text: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          intent: string | null
+          last_verified_at: string | null
+          locale: string
+          normalized_question: string | null
+          priority: string | null
+          question_text: string
+          record_key: string | null
+          source_lineage: NonNullable<Json>
+          source_url: string | null
+          stage_key: string | null
+          status: string
+          topic: string | null
+          updated_at: string
+          verification_status: string | null
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_stage_text?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          intent?: string | null
+          last_verified_at?: string | null
+          locale?: string
+          normalized_question?: never
+          priority?: string | null
+          question_text: string
+          record_key?: string | null
+          source_lineage?: NonNullable<Json>
+          source_url?: string | null
+          stage_key?: string | null
+          status?: string
+          topic?: string | null
+          updated_at?: string
+          verification_status?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          client_stage_text?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          intent?: string | null
+          last_verified_at?: string | null
+          locale?: string
+          normalized_question?: never
+          priority?: string | null
+          question_text?: string
+          record_key?: string | null
+          source_lineage?: NonNullable<Json>
+          source_url?: string | null
+          stage_key?: string | null
+          status?: string
+          topic?: string | null
+          updated_at?: string
+          verification_status?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_questions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_questions_stage_key_fkey"
+            columns: ["stage_key"]
+            isOneToOne: false
+            referencedRelation: "buyer_journey_stages"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       cal_webhook_logs: {
         Row: {
           created_at: string | null
           error_message: string | null
           event_type: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           processed: boolean | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           error_message?: string | null
           event_type: string
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           processed?: boolean | null
         }
         Update: {
@@ -1277,7 +4455,7 @@ export type Database = {
           error_message?: string | null
           event_type?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processed?: boolean | null
         }
         Relationships: []
@@ -1289,17 +4467,18 @@ export type Database = {
           created_at: string | null
           created_by: string | null
           id: string
-          kpi_data: Json
+          kpi_data: NonNullable<Json>
           updated_at: string | null
           week_start_date: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id?: string | null
           channel_id: string
           created_at?: string | null
           created_by?: string | null
           id?: string
-          kpi_data?: Json
+          kpi_data?: NonNullable<Json>
           updated_at?: string | null
           week_start_date: string
         }
@@ -1309,7 +4488,7 @@ export type Database = {
           created_at?: string | null
           created_by?: string | null
           id?: string
-          kpi_data?: Json
+          kpi_data?: NonNullable<Json>
           updated_at?: string | null
           week_start_date?: string
         }
@@ -1348,6 +4527,7 @@ export type Database = {
           result_count: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -1389,6 +4569,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           auto_delete_at?: string
@@ -1434,6 +4615,7 @@ export type Database = {
           id: string
           role: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           conversation_id: string
@@ -1467,6 +4649,7 @@ export type Database = {
           user_id: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1496,6 +4679,7 @@ export type Database = {
           project_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           api_token: string
           client_id: string
@@ -1543,6 +4727,7 @@ export type Database = {
           synced_at: string | null
           total_sessions: number | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           dead_click_count?: number | null
@@ -1598,6 +4783,7 @@ export type Database = {
           synced_at: string | null
           users: number | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           engagement_time_seconds?: number | null
@@ -1643,6 +4829,7 @@ export type Database = {
           synced_at: string | null
           users: number | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           id?: string
@@ -1694,6 +4881,7 @@ export type Database = {
           week_end_date: string
           week_start_date: string
         }
+        ComputedFields: never
         Insert: {
           ai_insights?: string | null
           avg_engagement_time_seconds?: number | null
@@ -1744,6 +4932,68 @@ export type Database = {
           },
         ]
       }
+      clickup_members: {
+        Row: {
+          clickup_user_id: string
+          created_at: string
+          display_name: string
+          is_active: boolean
+          updated_at: string
+          updated_by: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          clickup_user_id: string
+          created_at?: string
+          display_name: string
+          is_active?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          clickup_user_id?: string
+          created_at?: string
+          display_name?: string
+          is_active?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      clickup_webhook_events: {
+        Row: {
+          event: string | null
+          event_key: string
+          outcome: string | null
+          processed_at: string | null
+          received_at: string
+          task_id: string | null
+          webhook_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          event?: string | null
+          event_key: string
+          outcome?: string | null
+          processed_at?: string | null
+          received_at?: string
+          task_id?: string | null
+          webhook_id: string
+        }
+        Update: {
+          event?: string | null
+          event_key?: string
+          outcome?: string | null
+          processed_at?: string | null
+          received_at?: string
+          task_id?: string | null
+          webhook_id?: string
+        }
+        Relationships: []
+      }
       client_activity_metrics: {
         Row: {
           assets_uploaded: number | null
@@ -1766,6 +5016,7 @@ export type Database = {
           team_members_count: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           assets_uploaded?: number | null
           avatar_evidence_added?: number | null
@@ -1832,6 +5083,7 @@ export type Database = {
           updated_at: string | null
           words_to_avoid: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -1882,6 +5134,7 @@ export type Database = {
           sales_process: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           annual_revenue_goal?: number | null
           aov?: number | null
@@ -1918,6 +5171,370 @@ export type Database = {
           },
         ]
       }
+      client_clickup_lists: {
+        Row: {
+          client_id: string
+          created_at: string
+          list_id: string
+          list_name: string | null
+          module_key: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          list_id: string
+          list_name?: string | null
+          module_key: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          list_id?: string
+          list_name?: string | null
+          module_key?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_clickup_lists_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_clickup_lists_module_key_fkey"
+            columns: ["module_key"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_modules"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
+      client_clickup_mappings: {
+        Row: {
+          board_url: string | null
+          board_view_id: string | null
+          client_id: string
+          created_at: string
+          folder_id: string | null
+          id: string
+          mapping_state: string
+          mapping_version: number
+          primary_list_id: string | null
+          space_id: string | null
+          updated_at: string
+          updated_by: string | null
+          verified_at: string | null
+          verified_by: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          board_url?: string | null
+          board_view_id?: string | null
+          client_id: string
+          created_at?: string
+          folder_id?: string | null
+          id?: string
+          mapping_state?: string
+          mapping_version?: number
+          primary_list_id?: string | null
+          space_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+          workspace_id?: string | null
+        }
+        Update: {
+          board_url?: string | null
+          board_view_id?: string | null
+          client_id?: string
+          created_at?: string
+          folder_id?: string | null
+          id?: string
+          mapping_state?: string
+          mapping_version?: number
+          primary_list_id?: string | null
+          space_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_clickup_mappings_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_contacts: {
+        Row: {
+          approval_authority: string
+          client_contact_email: string | null
+          client_contact_role: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          full_name: string
+          id: string
+          is_primary: boolean
+          last_verified_at: string | null
+          notes: string | null
+          phone: string | null
+          record_key: string | null
+          status: string
+          updated_at: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approval_authority?: string
+          client_contact_email?: string | null
+          client_contact_role?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          full_name: string
+          id?: string
+          is_primary?: boolean
+          last_verified_at?: string | null
+          notes?: string | null
+          phone?: string | null
+          record_key?: string | null
+          status?: string
+          updated_at?: string
+          verified_by?: string | null
+        }
+        Update: {
+          approval_authority?: string
+          client_contact_email?: string | null
+          client_contact_role?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          full_name?: string
+          id?: string
+          is_primary?: boolean
+          last_verified_at?: string | null
+          notes?: string | null
+          phone?: string | null
+          record_key?: string | null
+          status?: string
+          updated_at?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_contacts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_domain_accounts: {
+        Row: {
+          account_role: string
+          client_id: string
+          created_at: string
+          domain_id: string
+          tool_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_role?: string
+          client_id: string
+          created_at?: string
+          domain_id: string
+          tool_id: string
+        }
+        Update: {
+          account_role?: string
+          client_id?: string
+          created_at?: string
+          domain_id?: string
+          tool_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_domain_accounts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_domain_accounts_domain_fk"
+            columns: ["client_id", "domain_id"]
+            isOneToOne: false
+            referencedRelation: "client_domains"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "client_domain_accounts_tool_fk"
+            columns: ["client_id", "tool_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_tools"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      client_domains: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          dns_provider: string | null
+          domain: string
+          domain_auto_renewal: string
+          domain_nameservers: string[] | null
+          domain_registrar: string | null
+          expiry_date: string | null
+          first_discovered_on: string | null
+          hosting_provider: string | null
+          id: string
+          is_primary: boolean
+          last_verified_at: string | null
+          record_key: string | null
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          dns_provider?: string | null
+          domain: string
+          domain_auto_renewal?: string
+          domain_nameservers?: string[] | null
+          domain_registrar?: string | null
+          expiry_date?: string | null
+          first_discovered_on?: string | null
+          hosting_provider?: string | null
+          id?: string
+          is_primary?: boolean
+          last_verified_at?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          dns_provider?: string | null
+          domain?: string
+          domain_auto_renewal?: string
+          domain_nameservers?: string[] | null
+          domain_registrar?: string | null
+          expiry_date?: string | null
+          first_discovered_on?: string | null
+          hosting_provider?: string | null
+          id?: string
+          is_primary?: boolean
+          last_verified_at?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_domains_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_fulfillment_modules: {
+        Row: {
+          approved_account_scopes: NonNullable<Json>
+          approved_cadence: string | null
+          client_id: string
+          created_at: string
+          effective_from: string | null
+          effective_to: string | null
+          id: string
+          module_key: string
+          notes: string | null
+          readiness: NonNullable<Json>
+          state: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approved_account_scopes?: NonNullable<Json>
+          approved_cadence?: string | null
+          client_id: string
+          created_at?: string
+          effective_from?: string | null
+          effective_to?: string | null
+          id?: string
+          module_key: string
+          notes?: string | null
+          readiness?: NonNullable<Json>
+          state?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          approved_account_scopes?: NonNullable<Json>
+          approved_cadence?: string | null
+          client_id?: string
+          created_at?: string
+          effective_from?: string | null
+          effective_to?: string | null
+          id?: string
+          module_key?: string
+          notes?: string | null
+          readiness?: NonNullable<Json>
+          state?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_fulfillment_modules_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_fulfillment_modules_module_key_fkey"
+            columns: ["module_key"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_modules"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       client_knowledge_embeddings: {
         Row: {
           client_id: string
@@ -1930,6 +5547,7 @@ export type Database = {
           source_table: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           content_text: string
@@ -1974,7 +5592,7 @@ export type Database = {
           email: string | null
           gbp_location_id: string | null
           google_place_id: string | null
-          hours: Json
+          hours: NonNullable<Json>
           hours_note: string | null
           id: string
           is_primary: boolean
@@ -1986,6 +5604,7 @@ export type Database = {
           state: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address_line1?: string | null
           address_line2?: string | null
@@ -1997,14 +5616,14 @@ export type Database = {
           email?: string | null
           gbp_location_id?: string | null
           google_place_id?: string | null
-          hours?: Json
+          hours?: NonNullable<Json>
           hours_note?: string | null
           id?: string
           is_primary?: boolean
           label?: string
           notes?: string | null
           phone?: string | null
-          phone_digits?: string | null
+          phone_digits?: never
           postal_code?: string | null
           state?: string | null
           updated_at?: string
@@ -2020,14 +5639,14 @@ export type Database = {
           email?: string | null
           gbp_location_id?: string | null
           google_place_id?: string | null
-          hours?: Json
+          hours?: NonNullable<Json>
           hours_note?: string | null
           id?: string
           is_primary?: boolean
           label?: string
           notes?: string | null
           phone?: string | null
-          phone_digits?: string | null
+          phone_digits?: never
           postal_code?: string | null
           state?: string | null
           updated_at?: string
@@ -2050,6 +5669,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -2085,6 +5705,7 @@ export type Database = {
           label: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -2139,6 +5760,7 @@ export type Database = {
           service_slug: string
           state: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean | null
           city: string
@@ -2198,6 +5820,7 @@ export type Database = {
           updated_at: string | null
           week_start_date: string
         }
+        ComputedFields: never
         Insert: {
           business_outcomes?: Json | null
           client_id: string
@@ -2259,6 +5882,7 @@ export type Database = {
           status: string | null
           token: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -2308,6 +5932,7 @@ export type Database = {
           source: string
           token: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           client_id: string
@@ -2390,6 +6015,7 @@ export type Database = {
           website_unlocked: boolean | null
           website_url: string | null
         }
+        ComputedFields: never
         Insert: {
           access_locked?: boolean | null
           account_type?: string | null
@@ -2533,14 +6159,15 @@ export type Database = {
           id: string
           internal_notes: string | null
           last_message_at: string | null
-          message_thread: Json
-          participants: Json
+          message_thread: NonNullable<Json>
+          participants: NonNullable<Json>
           search_vector: unknown
           source: string
           subject_line: string
           tags: string[] | null
           type: Database["public"]["Enums"]["communication_type"]
         }
+        ComputedFields: never
         Insert: {
           attachments?: Json | null
           call_duration_minutes?: number | null
@@ -2553,9 +6180,9 @@ export type Database = {
           id?: string
           internal_notes?: string | null
           last_message_at?: string | null
-          message_thread?: Json
-          participants?: Json
-          search_vector?: unknown
+          message_thread?: NonNullable<Json>
+          participants?: NonNullable<Json>
+          search_vector?: never
           source?: string
           subject_line: string
           tags?: string[] | null
@@ -2573,9 +6200,9 @@ export type Database = {
           id?: string
           internal_notes?: string | null
           last_message_at?: string | null
-          message_thread?: Json
-          participants?: Json
-          search_vector?: unknown
+          message_thread?: NonNullable<Json>
+          participants?: NonNullable<Json>
+          search_vector?: never
           source?: string
           subject_line?: string
           tags?: string[] | null
@@ -2598,51 +6225,240 @@ export type Database = {
           },
         ]
       }
+      competitor_keyword_gaps: {
+        Row: {
+          client_id: string
+          competitor_domain: string
+          competitor_id: string | null
+          cpc: number | null
+          cpc_currency: string
+          created_at: string
+          data_source: string | null
+          device: string
+          first_discovered_on: string | null
+          id: string
+          keyword: string
+          keyword_difficulty: number | null
+          keyword_intent_text: string | null
+          keyword_normalized: string | null
+          last_verified_at: string | null
+          locale: string
+          organic_position: number | null
+          provider_result_id: string | null
+          record_key: string | null
+          relevance: string | null
+          search_engine: string
+          search_volume: number | null
+          snapshot_date: string
+          source_url: string | null
+          target_market: string
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          competitor_domain: string
+          competitor_id?: string | null
+          cpc?: number | null
+          cpc_currency?: string
+          created_at?: string
+          data_source?: string | null
+          device?: string
+          first_discovered_on?: string | null
+          id?: string
+          keyword: string
+          keyword_difficulty?: number | null
+          keyword_intent_text?: string | null
+          keyword_normalized?: never
+          last_verified_at?: string | null
+          locale?: string
+          organic_position?: number | null
+          provider_result_id?: string | null
+          record_key?: string | null
+          relevance?: string | null
+          search_engine?: string
+          search_volume?: number | null
+          snapshot_date: string
+          source_url?: string | null
+          target_market?: string
+          verification_status?: string
+        }
+        Update: {
+          client_id?: string
+          competitor_domain?: string
+          competitor_id?: string | null
+          cpc?: number | null
+          cpc_currency?: string
+          created_at?: string
+          data_source?: string | null
+          device?: string
+          first_discovered_on?: string | null
+          id?: string
+          keyword?: string
+          keyword_difficulty?: number | null
+          keyword_intent_text?: string | null
+          keyword_normalized?: never
+          last_verified_at?: string | null
+          locale?: string
+          organic_position?: number | null
+          provider_result_id?: string | null
+          record_key?: string | null
+          relevance?: string | null
+          search_engine?: string
+          search_volume?: number | null
+          snapshot_date?: string
+          source_url?: string | null
+          target_market?: string
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "competitor_keyword_gaps_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competitor_keyword_gaps_competitor_fk"
+            columns: ["client_id", "competitor_id"]
+            isOneToOne: false
+            referencedRelation: "competitors"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      competitor_observations: {
+        Row: {
+          average_position: number | null
+          client_id: string
+          competitor_id: string
+          created_at: string
+          data_source: string
+          estimated_organic_keywords: number | null
+          estimated_organic_traffic: number | null
+          id: string
+          provider_result_id: string | null
+          shared_keywords: number | null
+          snapshot_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          average_position?: number | null
+          client_id: string
+          competitor_id: string
+          created_at?: string
+          data_source?: string
+          estimated_organic_keywords?: number | null
+          estimated_organic_traffic?: number | null
+          id?: string
+          provider_result_id?: string | null
+          shared_keywords?: number | null
+          snapshot_date: string
+        }
+        Update: {
+          average_position?: number | null
+          client_id?: string
+          competitor_id?: string
+          created_at?: string
+          data_source?: string
+          estimated_organic_keywords?: number | null
+          estimated_organic_traffic?: number | null
+          id?: string
+          provider_result_id?: string | null
+          shared_keywords?: number | null
+          snapshot_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "competitor_observations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competitor_observations_competitor_fk"
+            columns: ["client_id", "competitor_id"]
+            isOneToOne: false
+            referencedRelation: "competitors"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       competitors: {
         Row: {
           client_id: string
+          competitor_type: string | null
           created_at: string | null
           created_by: string | null
+          data_source: string | null
           description: string | null
+          domain: string | null
+          first_discovered_on: string | null
           id: string
+          last_verified_at: string | null
           name: string
           notes: string | null
           pricing_strategy: string | null
+          provider_result_id: string | null
+          record_key: string | null
+          source_url: string | null
           strengths: string | null
           target_market: string | null
           updated_at: string | null
+          verification_status: string | null
           weaknesses: string | null
           website_url: string | null
           why_we_are_better: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
+          competitor_type?: string | null
           created_at?: string | null
           created_by?: string | null
+          data_source?: string | null
           description?: string | null
+          domain?: string | null
+          first_discovered_on?: string | null
           id?: string
+          last_verified_at?: string | null
           name: string
           notes?: string | null
           pricing_strategy?: string | null
+          provider_result_id?: string | null
+          record_key?: string | null
+          source_url?: string | null
           strengths?: string | null
           target_market?: string | null
           updated_at?: string | null
+          verification_status?: string | null
           weaknesses?: string | null
           website_url?: string | null
           why_we_are_better?: string | null
         }
         Update: {
           client_id?: string
+          competitor_type?: string | null
           created_at?: string | null
           created_by?: string | null
+          data_source?: string | null
           description?: string | null
+          domain?: string | null
+          first_discovered_on?: string | null
           id?: string
+          last_verified_at?: string | null
           name?: string
           notes?: string | null
           pricing_strategy?: string | null
+          provider_result_id?: string | null
+          record_key?: string | null
+          source_url?: string | null
           strengths?: string | null
           target_market?: string | null
           updated_at?: string | null
+          verification_status?: string | null
           weaknesses?: string | null
           website_url?: string | null
           why_we_are_better?: string | null
@@ -2682,6 +6498,7 @@ export type Database = {
           phone_number: string | null
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -2739,6 +6556,7 @@ export type Database = {
           ttfb_ms: number | null
           url: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           cls?: number | null
@@ -2783,8 +6601,9 @@ export type Database = {
           generated_at: string
           id: string
           plan_date: string
-          priority_actions: Json
+          priority_actions: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           avatar_story?: string | null
           client_id: string
@@ -2794,7 +6613,7 @@ export type Database = {
           generated_at?: string
           id?: string
           plan_date?: string
-          priority_actions?: Json
+          priority_actions?: NonNullable<Json>
         }
         Update: {
           avatar_story?: string | null
@@ -2805,7 +6624,7 @@ export type Database = {
           generated_at?: string
           id?: string
           plan_date?: string
-          priority_actions?: Json
+          priority_actions?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -2828,6 +6647,7 @@ export type Database = {
           location_code: number | null
           tracked_keywords: string[] | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -2872,6 +6692,7 @@ export type Database = {
           updated_at: string | null
           visibility: string | null
         }
+        ComputedFields: never
         Insert: {
           author_account?: string | null
           author_user_id?: string | null
@@ -2933,6 +6754,7 @@ export type Database = {
           title: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           conversation_number?: number | null
@@ -2998,6 +6820,7 @@ export type Database = {
           updated_at: string | null
           variables: Json | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by?: string | null
@@ -3034,6 +6857,73 @@ export type Database = {
           },
         ]
       }
+      execution_receipts: {
+        Row: {
+          actor_id: string | null
+          actor_kind: string
+          changes: NonNullable<Json>
+          client_id: string
+          cost: NonNullable<Json>
+          created_at: string
+          evidence: NonNullable<Json>
+          external_ids: NonNullable<Json>
+          id: string
+          idempotency_key: string
+          result: string
+          run_id: string
+          summary: string
+          task_ref_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          actor_kind: string
+          changes?: NonNullable<Json>
+          client_id: string
+          cost?: NonNullable<Json>
+          created_at?: string
+          evidence?: NonNullable<Json>
+          external_ids?: NonNullable<Json>
+          id?: string
+          idempotency_key: string
+          result: string
+          run_id: string
+          summary: string
+          task_ref_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          actor_kind?: string
+          changes?: NonNullable<Json>
+          client_id?: string
+          cost?: NonNullable<Json>
+          created_at?: string
+          evidence?: NonNullable<Json>
+          external_ids?: NonNullable<Json>
+          id?: string
+          idempotency_key?: string
+          result?: string
+          run_id?: string
+          summary?: string
+          task_ref_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "execution_receipts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "execution_receipts_task_fk"
+            columns: ["client_id", "task_ref_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_task_refs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       feature_flags: {
         Row: {
           category: string
@@ -3045,6 +6935,7 @@ export type Database = {
           name: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string | null
@@ -3074,16 +6965,17 @@ export type Database = {
           created_at: string | null
           error_message: string | null
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           processed: boolean | null
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           communication_log_id?: string | null
           created_at?: string | null
           error_message?: string | null
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           processed?: boolean | null
         }
         Update: {
@@ -3092,7 +6984,7 @@ export type Database = {
           created_at?: string | null
           error_message?: string | null
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processed?: boolean | null
         }
         Relationships: [
@@ -3112,6 +7004,602 @@ export type Database = {
           },
         ]
       }
+      fulfillment_agent_clients: {
+        Row: {
+          agent_user_id: string
+          client_id: string
+          created_at: string
+          created_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agent_user_id: string
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+        }
+        Update: {
+          agent_user_id?: string
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_agent_clients_agent_user_id_fkey"
+            columns: ["agent_user_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_agents"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "fulfillment_agent_clients_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fulfillment_agent_keys: {
+        Row: {
+          agent_user_id: string
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          key_hash: string
+          key_prefix: string
+          label: string
+          last_used_at: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agent_user_id: string
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          key_hash: string
+          key_prefix: string
+          label: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+        }
+        Update: {
+          agent_user_id?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          key_hash?: string
+          key_prefix?: string
+          label?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_agent_keys_agent_user_id_fkey"
+            columns: ["agent_user_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_agents"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      fulfillment_agents: {
+        Row: {
+          agent_key: string
+          created_at: string
+          created_by: string | null
+          label: string
+          revoked_at: string | null
+          revoked_by: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent_key: string
+          created_at?: string
+          created_by?: string | null
+          label: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          agent_key?: string
+          created_at?: string
+          created_by?: string | null
+          label?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      fulfillment_audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_kind: string | null
+          after: Json | null
+          before: Json | null
+          client_id: string | null
+          created_at: string
+          id: string
+          record_id: string | null
+          table_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_kind?: string | null
+          after?: Json | null
+          before?: Json | null
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          record_id?: string | null
+          table_name: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_kind?: string | null
+          after?: Json | null
+          before?: Json | null
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          record_id?: string | null
+          table_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_audit_log_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fulfillment_modules: {
+        Row: {
+          created_at: string
+          is_available: boolean
+          key: string
+          label: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          is_available?: boolean
+          key: string
+          label: string
+          sort_order: number
+        }
+        Update: {
+          created_at?: string
+          is_available?: boolean
+          key?: string
+          label?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      fulfillment_outbox: {
+        Row: {
+          attempts: number
+          client_id: string
+          created_at: string
+          id: string
+          idempotency_key: string
+          kind: string
+          last_error: string | null
+          locked_at: string | null
+          max_attempts: number
+          next_attempt_at: string
+          payload: NonNullable<Json>
+          state: string
+          task_ref_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          client_id: string
+          created_at?: string
+          id?: string
+          idempotency_key: string
+          kind: string
+          last_error?: string | null
+          locked_at?: string | null
+          max_attempts?: number
+          next_attempt_at?: string
+          payload?: NonNullable<Json>
+          state?: string
+          task_ref_id: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          client_id?: string
+          created_at?: string
+          id?: string
+          idempotency_key?: string
+          kind?: string
+          last_error?: string | null
+          locked_at?: string | null
+          max_attempts?: number
+          next_attempt_at?: string
+          payload?: NonNullable<Json>
+          state?: string
+          task_ref_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_outbox_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fulfillment_outbox_task_fk"
+            columns: ["client_id", "task_ref_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_task_refs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      fulfillment_qa_requests: {
+        Row: {
+          checks: NonNullable<Json>
+          client_id: string
+          created_at: string
+          decided_at: string | null
+          id: string
+          maker_id: string | null
+          receipt_id: string
+          requested_by: string | null
+          result_notes: string | null
+          state: string
+          task_ref_id: string
+          verifier_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          checks?: NonNullable<Json>
+          client_id: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          maker_id?: string | null
+          receipt_id: string
+          requested_by?: string | null
+          result_notes?: string | null
+          state?: string
+          task_ref_id: string
+          verifier_id?: string | null
+        }
+        Update: {
+          checks?: NonNullable<Json>
+          client_id?: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          maker_id?: string | null
+          receipt_id?: string
+          requested_by?: string | null
+          result_notes?: string | null
+          state?: string
+          task_ref_id?: string
+          verifier_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_qa_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fulfillment_qa_requests_receipt_fk"
+            columns: ["client_id", "receipt_id"]
+            isOneToOne: false
+            referencedRelation: "execution_receipts"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "fulfillment_qa_requests_task_fk"
+            columns: ["client_id", "task_ref_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_task_refs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      fulfillment_rate_windows: {
+        Row: {
+          request_count: number
+          subject_id: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          request_count?: number
+          subject_id: string
+          window_start: string
+        }
+        Update: {
+          request_count?: number
+          subject_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      fulfillment_task_comments: {
+        Row: {
+          author_id: string | null
+          author_kind: string
+          author_label: string | null
+          body: string
+          clickup_comment_id: string | null
+          client_id: string
+          commented_at: string
+          created_at: string
+          id: string
+          idempotency_key: string | null
+          origin: string
+          sync_state: string
+          task_ref_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          author_kind: string
+          author_label?: string | null
+          body: string
+          clickup_comment_id?: string | null
+          client_id: string
+          commented_at?: string
+          created_at?: string
+          id?: string
+          idempotency_key?: string | null
+          origin?: string
+          sync_state?: string
+          task_ref_id: string
+        }
+        Update: {
+          author_id?: string | null
+          author_kind?: string
+          author_label?: string | null
+          body?: string
+          clickup_comment_id?: string | null
+          client_id?: string
+          commented_at?: string
+          created_at?: string
+          id?: string
+          idempotency_key?: string | null
+          origin?: string
+          sync_state?: string
+          task_ref_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_task_comments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fulfillment_task_comments_task_fk"
+            columns: ["client_id", "task_ref_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_task_refs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      fulfillment_task_refs: {
+        Row: {
+          acceptance_criteria: string
+          action_scope: string | null
+          assignee_ids: string[]
+          cached_at: string | null
+          cached_status: string | null
+          cached_status_type: string | null
+          clickup_folder_id: string | null
+          clickup_list_id: string
+          clickup_synced_at: string | null
+          clickup_task_id: string | null
+          clickup_task_url: string | null
+          client_id: string
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          dedupe_key: string
+          description: string | null
+          due_date: string | null
+          id: string
+          mapping_version: number
+          module_key: string
+          revision: number
+          risk_level: string
+          source_id: string | null
+          source_type: string
+          sync_state: string
+          title: string
+          updated_at: string
+          work_state: string
+          ff_complete_task: undefined | null
+        }
+        ComputedFields: "ff_complete_task"
+        Insert: {
+          acceptance_criteria: string
+          action_scope?: string | null
+          assignee_ids?: string[]
+          cached_at?: string | null
+          cached_status?: string | null
+          cached_status_type?: string | null
+          clickup_folder_id?: string | null
+          clickup_list_id: string
+          clickup_synced_at?: string | null
+          clickup_task_id?: string | null
+          clickup_task_url?: string | null
+          client_id: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          dedupe_key: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          mapping_version: number
+          module_key: string
+          revision?: number
+          risk_level?: string
+          source_id?: string | null
+          source_type?: string
+          sync_state?: string
+          title: string
+          updated_at?: string
+          work_state?: string
+        }
+        Update: {
+          acceptance_criteria?: string
+          action_scope?: string | null
+          assignee_ids?: string[]
+          cached_at?: string | null
+          cached_status?: string | null
+          cached_status_type?: string | null
+          clickup_folder_id?: string | null
+          clickup_list_id?: string
+          clickup_synced_at?: string | null
+          clickup_task_id?: string | null
+          clickup_task_url?: string | null
+          client_id?: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          dedupe_key?: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          mapping_version?: number
+          module_key?: string
+          revision?: number
+          risk_level?: string
+          source_id?: string | null
+          source_type?: string
+          sync_state?: string
+          title?: string
+          updated_at?: string
+          work_state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_task_refs_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fulfillment_task_refs_module_key_fkey"
+            columns: ["module_key"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_modules"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
+      fulfillment_verification_rules: {
+        Row: {
+          change_class: string
+          column_name: string
+          reason: string
+          table_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          change_class?: string
+          column_name: string
+          reason: string
+          table_name: string
+        }
+        Update: {
+          change_class?: string
+          column_name?: string
+          reason?: string
+          table_name?: string
+        }
+        Relationships: []
+      }
+      fulfillment_verifications: {
+        Row: {
+          actor_id: string | null
+          actor_kind: string
+          client_id: string
+          created_at: string
+          id: string
+          note: string | null
+          record_id: string
+          record_type: string
+          source_url: string | null
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          actor_kind: string
+          client_id: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          record_id: string
+          record_type: string
+          source_url?: string | null
+          verification_status: string
+        }
+        Update: {
+          actor_id?: string | null
+          actor_kind?: string
+          client_id?: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          record_id?: string
+          record_type?: string
+          source_url?: string | null
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fulfillment_verifications_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ga4_configs: {
         Row: {
           api_secret: string
@@ -3123,6 +7611,7 @@ export type Database = {
           measurement_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           api_secret: string
           client_id: string
@@ -3153,6 +7642,576 @@ export type Database = {
           },
         ]
       }
+      gbp_metric_reports: {
+        Row: {
+          average_rating: number | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          gbp_calls: number | null
+          gbp_direction_requests: number | null
+          gbp_profile_id: string
+          gbp_profile_views: number | null
+          gbp_searches: number | null
+          gbp_website_clicks: number | null
+          id: string
+          last_verified_at: string | null
+          record_key: string | null
+          report_url: string | null
+          reporting_month: string
+          review_count: number | null
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          average_rating?: number | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          gbp_calls?: number | null
+          gbp_direction_requests?: number | null
+          gbp_profile_id: string
+          gbp_profile_views?: number | null
+          gbp_searches?: number | null
+          gbp_website_clicks?: number | null
+          id?: string
+          last_verified_at?: string | null
+          record_key?: string | null
+          report_url?: string | null
+          reporting_month: string
+          review_count?: number | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Update: {
+          average_rating?: number | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          gbp_calls?: number | null
+          gbp_direction_requests?: number | null
+          gbp_profile_id?: string
+          gbp_profile_views?: number | null
+          gbp_searches?: number | null
+          gbp_website_clicks?: number | null
+          id?: string
+          last_verified_at?: string | null
+          record_key?: string | null
+          report_url?: string | null
+          reporting_month?: string
+          review_count?: number | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gbp_metric_reports_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbp_metric_reports_profile_fk"
+            columns: ["client_id", "gbp_profile_id"]
+            isOneToOne: false
+            referencedRelation: "gbp_profiles"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      gbp_posts: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          cta_type: string | null
+          cta_url: string | null
+          data_source: string | null
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          evidence_notes: string | null
+          first_discovered_on: string | null
+          gbp_post_content: string
+          gbp_post_id: string | null
+          gbp_profile_id: string
+          id: string
+          landing_page_id: string | null
+          last_verified_at: string | null
+          post_type: string
+          published_date: string | null
+          published_recorded_at: string | null
+          published_recorded_by: string | null
+          published_url: string | null
+          record_key: string
+          source_url: string | null
+          state: string
+          submitted_at: string | null
+          submitted_by: string | null
+          updated_at: string
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          cta_type?: string | null
+          cta_url?: string | null
+          data_source?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          evidence_notes?: string | null
+          first_discovered_on?: string | null
+          gbp_post_content: string
+          gbp_post_id?: string | null
+          gbp_profile_id: string
+          id?: string
+          landing_page_id?: string | null
+          last_verified_at?: string | null
+          post_type?: string
+          published_date?: string | null
+          published_recorded_at?: string | null
+          published_recorded_by?: string | null
+          published_url?: string | null
+          record_key: string
+          source_url?: string | null
+          state?: string
+          submitted_at?: string | null
+          submitted_by?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          cta_type?: string | null
+          cta_url?: string | null
+          data_source?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          evidence_notes?: string | null
+          first_discovered_on?: string | null
+          gbp_post_content?: string
+          gbp_post_id?: string | null
+          gbp_profile_id?: string
+          id?: string
+          landing_page_id?: string | null
+          last_verified_at?: string | null
+          post_type?: string
+          published_date?: string | null
+          published_recorded_at?: string | null
+          published_recorded_by?: string | null
+          published_url?: string | null
+          record_key?: string
+          source_url?: string | null
+          state?: string
+          submitted_at?: string | null
+          submitted_by?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gbp_posts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbp_posts_page_fk"
+            columns: ["client_id", "landing_page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "gbp_posts_profile_fk"
+            columns: ["client_id", "gbp_profile_id"]
+            isOneToOne: false
+            referencedRelation: "gbp_profiles"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      gbp_profile_pages: {
+        Row: {
+          client_id: string
+          created_at: string
+          gbp_profile_id: string
+          page_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          gbp_profile_id: string
+          page_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          gbp_profile_id?: string
+          page_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gbp_profile_pages_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbp_profile_pages_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "gbp_profile_pages_profile_fk"
+            columns: ["client_id", "gbp_profile_id"]
+            isOneToOne: false
+            referencedRelation: "gbp_profiles"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      gbp_profile_service_areas: {
+        Row: {
+          client_id: string
+          created_at: string
+          gbp_profile_id: string
+          service_area_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          gbp_profile_id: string
+          service_area_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          gbp_profile_id?: string
+          service_area_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gbp_profile_service_areas_area_fk"
+            columns: ["client_id", "service_area_id"]
+            isOneToOne: false
+            referencedRelation: "service_areas"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "gbp_profile_service_areas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbp_profile_service_areas_profile_fk"
+            columns: ["client_id", "gbp_profile_id"]
+            isOneToOne: false
+            referencedRelation: "gbp_profiles"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      gbp_profiles: {
+        Row: {
+          address_line1: string | null
+          address_line2: string | null
+          business_name: string
+          city: string | null
+          client_id: string
+          client_location_id: string | null
+          country: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          gbp_additional_categories: string[]
+          gbp_management_status: string
+          gbp_primary_category: string | null
+          google_place_id: string | null
+          hours_observed: NonNullable<Json>
+          id: string
+          last_verified_at: string | null
+          location_resource_id: string | null
+          management_account_id: string | null
+          maps_listing_id: string | null
+          phone: string | null
+          postal_code: string | null
+          profile_url: string | null
+          record_key: string
+          region: string | null
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+          website_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address_line1?: string | null
+          address_line2?: string | null
+          business_name: string
+          city?: string | null
+          client_id: string
+          client_location_id?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          gbp_additional_categories?: string[]
+          gbp_management_status?: string
+          gbp_primary_category?: string | null
+          google_place_id?: string | null
+          hours_observed?: NonNullable<Json>
+          id?: string
+          last_verified_at?: string | null
+          location_resource_id?: string | null
+          management_account_id?: string | null
+          maps_listing_id?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          profile_url?: string | null
+          record_key: string
+          region?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          website_url?: string | null
+        }
+        Update: {
+          address_line1?: string | null
+          address_line2?: string | null
+          business_name?: string
+          city?: string | null
+          client_id?: string
+          client_location_id?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          gbp_additional_categories?: string[]
+          gbp_management_status?: string
+          gbp_primary_category?: string | null
+          google_place_id?: string | null
+          hours_observed?: NonNullable<Json>
+          id?: string
+          last_verified_at?: string | null
+          location_resource_id?: string | null
+          management_account_id?: string | null
+          maps_listing_id?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          profile_url?: string | null
+          record_key?: string
+          region?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          website_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gbp_profiles_account_fk"
+            columns: ["client_id", "management_account_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_tools"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "gbp_profiles_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbp_profiles_listing_fk"
+            columns: ["client_id", "maps_listing_id"]
+            isOneToOne: false
+            referencedRelation: "maps_listings"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "gbp_profiles_location_fk"
+            columns: ["client_id", "client_location_id"]
+            isOneToOne: false
+            referencedRelation: "client_locations"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      keyword_target_pages: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          id: string
+          keyword_id: string
+          last_verified_at: string | null
+          page_id: string
+          relation_state: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          id?: string
+          keyword_id: string
+          last_verified_at?: string | null
+          page_id: string
+          relation_state?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          id?: string
+          keyword_id?: string
+          last_verified_at?: string | null
+          page_id?: string
+          relation_state?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "keyword_target_pages_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "keyword_target_pages_keyword_fk"
+            columns: ["client_id", "keyword_id"]
+            isOneToOne: false
+            referencedRelation: "keywords"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "keyword_target_pages_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      keywords: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          device: string
+          first_discovered_on: string | null
+          id: string
+          keyword: string
+          keyword_intent: string
+          keyword_normalized: string | null
+          last_verified_at: string | null
+          locale: string
+          provider_result_id: string | null
+          record_key: string | null
+          search_engine: string
+          source_url: string | null
+          status: string
+          target_market: string
+          target_url_raw: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          device?: string
+          first_discovered_on?: string | null
+          id?: string
+          keyword: string
+          keyword_intent?: string
+          keyword_normalized?: never
+          last_verified_at?: string | null
+          locale?: string
+          provider_result_id?: string | null
+          record_key?: string | null
+          search_engine?: string
+          source_url?: string | null
+          status?: string
+          target_market?: string
+          target_url_raw?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          device?: string
+          first_discovered_on?: string | null
+          id?: string
+          keyword?: string
+          keyword_intent?: string
+          keyword_normalized?: never
+          last_verified_at?: string | null
+          locale?: string
+          provider_result_id?: string | null
+          record_key?: string | null
+          search_engine?: string
+          source_url?: string | null
+          status?: string
+          target_market?: string
+          target_url_raw?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "keywords_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       late_connection_invites: {
         Row: {
           created_at: string | null
@@ -3166,6 +8225,7 @@ export type Database = {
           late_profile_id: string
           platform: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           expires_at: string
@@ -3220,6 +8280,7 @@ export type Database = {
           team_invite_url: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -3270,6 +8331,7 @@ export type Database = {
           updated_at: string | null
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           display_name?: string | null
@@ -3316,7 +8378,7 @@ export type Database = {
           avatar_image_url: string | null
           brand_colors: Json | null
           client_id: string
-          completed_at: Json
+          completed_at: NonNullable<Json>
           created_at: string | null
           discovery_completeness: number | null
           id: string
@@ -3329,12 +8391,13 @@ export type Database = {
           stage: Database["public"]["Enums"]["launchpad_stage"] | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_completeness?: number | null
           avatar_image_url?: string | null
           brand_colors?: Json | null
           client_id: string
-          completed_at?: Json
+          completed_at?: NonNullable<Json>
           created_at?: string | null
           discovery_completeness?: number | null
           id?: string
@@ -3352,7 +8415,7 @@ export type Database = {
           avatar_image_url?: string | null
           brand_colors?: Json | null
           client_id?: string
-          completed_at?: Json
+          completed_at?: NonNullable<Json>
           created_at?: string | null
           discovery_completeness?: number | null
           id?: string
@@ -3406,6 +8469,7 @@ export type Database = {
           updated_at: string
           urgency: string | null
         }
+        ComputedFields: never
         Insert: {
           additional_notes?: string | null
           ai_score?: number | null
@@ -3493,6 +8557,7 @@ export type Database = {
           ttfb_ms: number | null
           url: string
         }
+        ComputedFields: never
         Insert: {
           audit_data?: Json | null
           client_id: string
@@ -3535,6 +8600,177 @@ export type Database = {
           },
         ]
       }
+      local_rank_grid_points: {
+        Row: {
+          client_id: string
+          col_index: number
+          created_at: string
+          id: string
+          lat: number
+          lng: number
+          maps_position: number | null
+          row_index: number
+          run_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          col_index: number
+          created_at?: string
+          id?: string
+          lat: number
+          lng: number
+          maps_position?: number | null
+          row_index: number
+          run_id: string
+        }
+        Update: {
+          client_id?: string
+          col_index?: number
+          created_at?: string
+          id?: string
+          lat?: number
+          lng?: number
+          maps_position?: number | null
+          row_index?: number
+          run_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "local_rank_grid_points_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "local_rank_grid_points_run_fk"
+            columns: ["client_id", "run_id"]
+            isOneToOne: false
+            referencedRelation: "local_rank_runs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      local_rank_runs: {
+        Row: {
+          average_position: number | null
+          best_position: number | null
+          center_lat: number
+          center_lng: number
+          client_id: string
+          collector: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          gbp_profile_id: string | null
+          geo_grid_run_id: string | null
+          grid_cols: number
+          grid_key: string
+          grid_rows: number
+          grid_spacing_m: number | null
+          id: string
+          keyword: string
+          keyword_id: string | null
+          keyword_normalized: string | null
+          last_verified_at: string | null
+          points_found: number
+          points_recorded: number
+          record_key: string | null
+          report_url: string | null
+          snapshot_date: string
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          average_position?: number | null
+          best_position?: number | null
+          center_lat: number
+          center_lng: number
+          client_id: string
+          collector: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          gbp_profile_id?: string | null
+          geo_grid_run_id?: string | null
+          grid_cols: number
+          grid_key: string
+          grid_rows: number
+          grid_spacing_m?: number | null
+          id?: string
+          keyword: string
+          keyword_id?: string | null
+          keyword_normalized?: never
+          last_verified_at?: string | null
+          points_found?: number
+          points_recorded?: number
+          record_key?: string | null
+          report_url?: string | null
+          snapshot_date: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Update: {
+          average_position?: number | null
+          best_position?: number | null
+          center_lat?: number
+          center_lng?: number
+          client_id?: string
+          collector?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          gbp_profile_id?: string | null
+          geo_grid_run_id?: string | null
+          grid_cols?: number
+          grid_key?: string
+          grid_rows?: number
+          grid_spacing_m?: number | null
+          id?: string
+          keyword?: string
+          keyword_id?: string | null
+          keyword_normalized?: never
+          last_verified_at?: string | null
+          points_found?: number
+          points_recorded?: number
+          record_key?: string | null
+          report_url?: string | null
+          snapshot_date?: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "local_rank_runs_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "local_rank_runs_keyword_fk"
+            columns: ["client_id", "keyword_id"]
+            isOneToOne: false
+            referencedRelation: "keywords"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "local_rank_runs_profile_fk"
+            columns: ["client_id", "gbp_profile_id"]
+            isOneToOne: false
+            referencedRelation: "gbp_profiles"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       magic_link_requests: {
         Row: {
           email: string
@@ -3544,6 +8780,7 @@ export type Database = {
           requested_at: string | null
           used: boolean | null
         }
+        ComputedFields: never
         Insert: {
           email: string
           expires_at?: string | null
@@ -3562,6 +8799,152 @@ export type Database = {
         }
         Relationships: []
       }
+      maps_listing_observations: {
+        Row: {
+          client_id: string
+          created_at: string
+          data_source: string
+          id: string
+          listing_id: string
+          maps_position: number | null
+          maps_query: string
+          rating: number | null
+          review_count: number | null
+          search_center: string
+          snapshot_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          data_source?: string
+          id?: string
+          listing_id: string
+          maps_position?: number | null
+          maps_query?: string
+          rating?: number | null
+          review_count?: number | null
+          search_center?: string
+          snapshot_date: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          data_source?: string
+          id?: string
+          listing_id?: string
+          maps_position?: number | null
+          maps_query?: string
+          rating?: number | null
+          review_count?: number | null
+          search_center?: string
+          snapshot_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maps_listing_observations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maps_listing_observations_listing_fk"
+            columns: ["client_id", "listing_id"]
+            isOneToOne: false
+            referencedRelation: "maps_listings"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      maps_listings: {
+        Row: {
+          client_id: string
+          client_location_id: string | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          google_place_id: string | null
+          id: string
+          is_client: boolean
+          last_verified_at: string | null
+          listed_address: string | null
+          listed_business_name: string
+          listed_phone: string | null
+          maps_category: string | null
+          maps_claimed: boolean | null
+          provider_result_id: string | null
+          record_key: string
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_location_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          google_place_id?: string | null
+          id?: string
+          is_client?: boolean
+          last_verified_at?: string | null
+          listed_address?: string | null
+          listed_business_name: string
+          listed_phone?: string | null
+          maps_category?: string | null
+          maps_claimed?: boolean | null
+          provider_result_id?: string | null
+          record_key: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          client_location_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          google_place_id?: string | null
+          id?: string
+          is_client?: boolean
+          last_verified_at?: string | null
+          listed_address?: string | null
+          listed_business_name?: string
+          listed_phone?: string | null
+          maps_category?: string | null
+          maps_claimed?: boolean | null
+          provider_result_id?: string | null
+          record_key?: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maps_listings_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maps_listings_location_fk"
+            columns: ["client_id", "client_location_id"]
+            isOneToOne: false
+            referencedRelation: "client_locations"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       marketing_flow_campaigns: {
         Row: {
           channel_id: string
@@ -3573,6 +8956,7 @@ export type Database = {
           status: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           channel_id: string
           created_at?: string | null
@@ -3619,6 +9003,7 @@ export type Database = {
           id: string
           visibility: string | null
         }
+        ComputedFields: never
         Insert: {
           body: string
           channel_id: string
@@ -3665,6 +9050,7 @@ export type Database = {
           status: Database["public"]["Enums"]["channel_status"] | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           created_at?: string | null
@@ -3723,6 +9109,7 @@ export type Database = {
           order_index: number
           standard_stage_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -3766,6 +9153,7 @@ export type Database = {
           id: string
           task_id: string
         }
+        ComputedFields: never
         Insert: {
           channel_id: string
           created_at?: string | null
@@ -3823,6 +9211,7 @@ export type Database = {
           task_type: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           cadence?: string | null
           channel_name: string
@@ -3886,6 +9275,7 @@ export type Database = {
           title: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -3924,7 +9314,7 @@ export type Database = {
       marketing_ideas: {
         Row: {
           client_id: string
-          content: Json
+          content: NonNullable<Json>
           created_at: string | null
           created_by: string | null
           id: string
@@ -3942,9 +9332,10 @@ export type Database = {
           updated_at: string | null
           version: number | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
-          content: Json
+          content: NonNullable<Json>
           created_at?: string | null
           created_by?: string | null
           id?: string
@@ -3964,7 +9355,7 @@ export type Database = {
         }
         Update: {
           client_id?: string
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string | null
           created_by?: string | null
           id?: string
@@ -4038,12 +9429,21 @@ export type Database = {
           credentials_notes: string | null
           description: string | null
           id: string
+          last_verified_at: string | null
           logo_url: string | null
           name: string
           owner: string | null
+          record_key: string | null
+          tool_access_status: string | null
+          tool_account_id: string | null
+          tool_permissions: string | null
           updated_at: string | null
           url: string
+          verification_status: string | null
+          verified_by: string | null
+          website_execution_platform: string | null
         }
+        ComputedFields: never
         Insert: {
           affiliate_url?: string | null
           category: string
@@ -4054,11 +9454,19 @@ export type Database = {
           credentials_notes?: string | null
           description?: string | null
           id?: string
+          last_verified_at?: string | null
           logo_url?: string | null
           name: string
           owner?: string | null
+          record_key?: string | null
+          tool_access_status?: string | null
+          tool_account_id?: string | null
+          tool_permissions?: string | null
           updated_at?: string | null
           url: string
+          verification_status?: string | null
+          verified_by?: string | null
+          website_execution_platform?: string | null
         }
         Update: {
           affiliate_url?: string | null
@@ -4070,11 +9478,19 @@ export type Database = {
           credentials_notes?: string | null
           description?: string | null
           id?: string
+          last_verified_at?: string | null
           logo_url?: string | null
           name?: string
           owner?: string | null
+          record_key?: string | null
+          tool_access_status?: string | null
+          tool_account_id?: string | null
+          tool_permissions?: string | null
           updated_at?: string | null
           url?: string
+          verification_status?: string | null
+          verified_by?: string | null
+          website_execution_platform?: string | null
         }
         Relationships: [
           {
@@ -4100,6 +9516,7 @@ export type Database = {
           last_refreshed_at: string
           view_name: string
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           created_at?: string
@@ -4122,6 +9539,129 @@ export type Database = {
           },
         ]
       }
+      media_feature_services: {
+        Row: {
+          client_id: string
+          created_at: string
+          media_feature_id: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          media_feature_id: string
+          service_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          media_feature_id?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_feature_services_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_feature_services_feature_fk"
+            columns: ["client_id", "media_feature_id"]
+            isOneToOne: false
+            referencedRelation: "media_features"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "media_feature_services_service_fk"
+            columns: ["client_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      media_features: {
+        Row: {
+          client_id: string
+          coverage_type: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          entity_id: string | null
+          feature_url: string
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          mentioned_entity: string | null
+          publication: string
+          published_date: string | null
+          record_key: string | null
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          coverage_type?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id?: string | null
+          feature_url: string
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          mentioned_entity?: string | null
+          publication: string
+          published_date?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          coverage_type?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id?: string | null
+          feature_url?: string
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          mentioned_entity?: string | null
+          publication?: string
+          published_date?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_features_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_features_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       meeting_tasks: {
         Row: {
           created_at: string | null
@@ -4129,6 +9669,7 @@ export type Database = {
           meeting_id: string
           task_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -4184,6 +9725,7 @@ export type Database = {
           timezone: string | null
           transcript_text: string | null
         }
+        ComputedFields: never
         Insert: {
           attendees?: string | null
           cal_attendee_emails?: string[] | null
@@ -4258,6 +9800,88 @@ export type Database = {
           },
         ]
       }
+      monitored_sites: {
+        Row: {
+          alternate_hosts: string[]
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          domain_id: string | null
+          id: string
+          last_verified_at: string | null
+          monitoring_state: string
+          notes: string | null
+          platform: string
+          platform_site_id: string | null
+          site_url: string
+          source_url: string | null
+          state_changed_at: string | null
+          state_changed_by: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alternate_hosts?: string[]
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          domain_id?: string | null
+          id?: string
+          last_verified_at?: string | null
+          monitoring_state?: string
+          notes?: string | null
+          platform?: string
+          platform_site_id?: string | null
+          site_url: string
+          source_url?: string | null
+          state_changed_at?: string | null
+          state_changed_by?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          alternate_hosts?: string[]
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          domain_id?: string | null
+          id?: string
+          last_verified_at?: string | null
+          monitoring_state?: string
+          notes?: string | null
+          platform?: string
+          platform_site_id?: string | null
+          site_url?: string
+          source_url?: string | null
+          state_changed_at?: string | null
+          state_changed_by?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monitored_sites_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "monitored_sites_domain_fk"
+            columns: ["client_id", "domain_id"]
+            isOneToOne: false
+            referencedRelation: "client_domains"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       mood_boards: {
         Row: {
           brand_guide_id: string | null
@@ -4273,6 +9897,7 @@ export type Database = {
           title: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           brand_guide_id?: string | null
           client_id: string
@@ -4332,6 +9957,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action_url?: string | null
           client_id?: string | null
@@ -4388,6 +10014,7 @@ export type Database = {
           status: string | null
           summary: Json | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -4446,6 +10073,7 @@ export type Database = {
           status: string
           subcategory: string
         }
+        ComputedFields: never
         Insert: {
           ai_reasoning?: string | null
           applied_at?: string | null
@@ -4538,6 +10166,7 @@ export type Database = {
           url: string
           word_count: number | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           crawled_at?: string | null
@@ -4611,6 +10240,7 @@ export type Database = {
           tone_score: number | null
           weaknesses: string[] | null
         }
+        ComputedFields: never
         Insert: {
           analyzed_at?: string | null
           analyzed_by?: string | null
@@ -4716,6 +10346,7 @@ export type Database = {
           preferred_communication_style: string | null
           role: Database["public"]["Enums"]["app_role"]
         }
+        ComputedFields: never
         Insert: {
           associated_client_ids?: string[] | null
           avatar_url?: string | null
@@ -4784,6 +10415,7 @@ export type Database = {
           updated_at: string | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           completed_at?: string | null
@@ -4843,6 +10475,7 @@ export type Database = {
           url: string
           why_we_recommend: string | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string | null
@@ -4899,6 +10532,7 @@ export type Database = {
           tags: string[] | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -4963,6 +10597,7 @@ export type Database = {
           search_volume: number | null
           seo_report_id: string
         }
+        ComputedFields: never
         Insert: {
           best_position?: number | null
           clicks?: number | null
@@ -5018,33 +10653,58 @@ export type Database = {
           client_id: string
           created_at: string | null
           created_by: string | null
+          data_source: string | null
           date_range_end: string | null
           date_range_start: string | null
+          first_discovered_on: string | null
           id: string
           keywords_top_10: number | null
           keywords_top_3: number | null
           keywords_top_30: number | null
           keywords_total: number | null
+          last_verified_at: string | null
+          measurement_scope: string | null
+          organic_clicks: number | null
+          organic_impressions: number | null
           pdf_url: string | null
+          rankings_dataset_id: string | null
           raw_extraction: Json | null
+          record_key: string | null
           report_date: string
+          search_engine: string | null
+          source_url: string | null
+          target_market: string | null
+          verification_status: string | null
           visibility_score: number | null
         }
+        ComputedFields: never
         Insert: {
           average_position?: number | null
           client_id: string
           created_at?: string | null
           created_by?: string | null
+          data_source?: string | null
           date_range_end?: string | null
           date_range_start?: string | null
+          first_discovered_on?: string | null
           id?: string
           keywords_top_10?: number | null
           keywords_top_3?: number | null
           keywords_top_30?: number | null
           keywords_total?: number | null
+          last_verified_at?: string | null
+          measurement_scope?: string | null
+          organic_clicks?: number | null
+          organic_impressions?: number | null
           pdf_url?: string | null
+          rankings_dataset_id?: string | null
           raw_extraction?: Json | null
+          record_key?: string | null
           report_date: string
+          search_engine?: string | null
+          source_url?: string | null
+          target_market?: string | null
+          verification_status?: string | null
           visibility_score?: number | null
         }
         Update: {
@@ -5052,16 +10712,28 @@ export type Database = {
           client_id?: string
           created_at?: string | null
           created_by?: string | null
+          data_source?: string | null
           date_range_end?: string | null
           date_range_start?: string | null
+          first_discovered_on?: string | null
           id?: string
           keywords_top_10?: number | null
           keywords_top_3?: number | null
           keywords_top_30?: number | null
           keywords_total?: number | null
+          last_verified_at?: string | null
+          measurement_scope?: string | null
+          organic_clicks?: number | null
+          organic_impressions?: number | null
           pdf_url?: string | null
+          rankings_dataset_id?: string | null
           raw_extraction?: Json | null
+          record_key?: string | null
           report_date?: string
+          search_engine?: string | null
+          source_url?: string | null
+          target_market?: string | null
+          verification_status?: string | null
           visibility_score?: number | null
         }
         Relationships: [
@@ -5086,26 +10758,37 @@ export type Database = {
           client_id: string
           competitor_urls: Json | null
           cpc: number | null
+          data_source: string | null
+          device: string | null
           id: string
           keyword: string
           keyword_difficulty: number | null
+          keyword_id: string | null
+          locale: string | null
           location: string | null
           position: number | null
+          provider_result_id: string | null
           search_engine: string | null
           search_volume: number | null
           serp_features: string[] | null
           snapshot_date: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           competitor_urls?: Json | null
           cpc?: number | null
+          data_source?: string | null
+          device?: string | null
           id?: string
           keyword: string
           keyword_difficulty?: number | null
+          keyword_id?: string | null
+          locale?: string | null
           location?: string | null
           position?: number | null
+          provider_result_id?: string | null
           search_engine?: string | null
           search_volume?: number | null
           serp_features?: string[] | null
@@ -5116,11 +10799,16 @@ export type Database = {
           client_id?: string
           competitor_urls?: Json | null
           cpc?: number | null
+          data_source?: string | null
+          device?: string | null
           id?: string
           keyword?: string
           keyword_difficulty?: number | null
+          keyword_id?: string | null
+          locale?: string | null
           location?: string | null
           position?: number | null
+          provider_result_id?: string | null
           search_engine?: string | null
           search_volume?: number | null
           serp_features?: string[] | null
@@ -5135,6 +10823,135 @@ export type Database = {
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "serp_snapshots_keyword_fk"
+            columns: ["client_id", "keyword_id"]
+            isOneToOne: false
+            referencedRelation: "keywords"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      service_areas: {
+        Row: {
+          city: string | null
+          client_id: string
+          client_location_id: string | null
+          country: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string | null
+          id: string
+          last_verified_at: string | null
+          market_type: string
+          name: string
+          postal_code: string | null
+          record_key: string | null
+          region: string | null
+          source_url: string | null
+          status: string
+          updated_at: string
+          verification_status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          client_id: string
+          client_location_id?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          market_type?: string
+          name: string
+          postal_code?: string | null
+          record_key?: string | null
+          region?: string | null
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+          verification_status?: string | null
+        }
+        Update: {
+          city?: string | null
+          client_id?: string
+          client_location_id?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string | null
+          id?: string
+          last_verified_at?: string | null
+          market_type?: string
+          name?: string
+          postal_code?: string | null
+          record_key?: string | null
+          region?: string | null
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+          verification_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_areas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_areas_location_fk"
+            columns: ["client_id", "client_location_id"]
+            isOneToOne: false
+            referencedRelation: "client_locations"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      service_slug_aliases: {
+        Row: {
+          alias_slug: string
+          client_id: string
+          created_at: string
+          id: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          alias_slug: string
+          client_id: string
+          created_at?: string
+          id?: string
+          service_id: string
+        }
+        Update: {
+          alias_slug?: string
+          client_id?: string
+          created_at?: string
+          id?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_slug_aliases_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_slug_aliases_service_fk"
+            columns: ["client_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["client_id", "id"]
+          },
         ]
       }
       services: {
@@ -5142,34 +10959,56 @@ export type Database = {
           client_id: string
           created_at: string | null
           created_by: string | null
+          data_source: string | null
           description: string | null
           differentiators: string | null
           id: string
           key_benefits: string[] | null
+          last_verified_at: string | null
           name: string
+          record_key: string | null
+          slug: string | null
+          status: string | null
+          target_page_id: string | null
           updated_at: string | null
+          verification_status: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
           created_by?: string | null
+          data_source?: string | null
           description?: string | null
           differentiators?: string | null
           id?: string
           key_benefits?: string[] | null
+          last_verified_at?: string | null
           name: string
+          record_key?: string | null
+          slug?: string | null
+          status?: string | null
+          target_page_id?: string | null
           updated_at?: string | null
+          verification_status?: string | null
         }
         Update: {
           client_id?: string
           created_at?: string | null
           created_by?: string | null
+          data_source?: string | null
           description?: string | null
           differentiators?: string | null
           id?: string
           key_benefits?: string[] | null
+          last_verified_at?: string | null
           name?: string
+          record_key?: string | null
+          slug?: string | null
+          status?: string | null
+          target_page_id?: string | null
           updated_at?: string | null
+          verification_status?: string | null
         }
         Relationships: [
           {
@@ -5178,6 +11017,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "services_target_page_fk"
+            columns: ["client_id", "target_page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
           },
         ]
       }
@@ -5193,6 +11039,7 @@ export type Database = {
           total_posts: number | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           completed_at?: string | null
@@ -5258,6 +11105,7 @@ export type Database = {
           topic_category: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           ai_caption_options?: Json | null
           ai_post_ideas?: Json | null
@@ -5366,6 +11214,7 @@ export type Database = {
           updated_at: string | null
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -5422,6 +11271,7 @@ export type Database = {
           synced_at: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           clicks?: number | null
           client_id?: string | null
@@ -5490,6 +11340,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           comment_text: string
           created_at?: string | null
@@ -5531,6 +11382,7 @@ export type Database = {
           name: string
           order_index: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -5558,6 +11410,7 @@ export type Database = {
           price_amount: number
           stripe_price_id: string
         }
+        ComputedFields: never
         Insert: {
           billing_plan_id?: string | null
           created_at?: string | null
@@ -5596,6 +11449,7 @@ export type Database = {
           is_helpful: boolean
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           article_id: string
           created_at?: string | null
@@ -5632,6 +11486,7 @@ export type Database = {
           translated_title: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           article_id: string
           created_at?: string | null
@@ -5671,6 +11526,7 @@ export type Database = {
           user_id: string | null
           viewed_at: string | null
         }
+        ComputedFields: never
         Insert: {
           article_id: string
           id?: string
@@ -5714,6 +11570,7 @@ export type Database = {
           updated_at: string | null
           view_count: number | null
         }
+        ComputedFields: never
         Insert: {
           audience?: string
           category: string
@@ -5770,6 +11627,7 @@ export type Database = {
           sort_order: number
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           audience?: string
           color?: string
@@ -5805,6 +11663,7 @@ export type Database = {
           task_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -5840,6 +11699,7 @@ export type Database = {
           name: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           color?: string | null
@@ -5881,6 +11741,7 @@ export type Database = {
           id: string
           mentioned_user_id: string
         }
+        ComputedFields: never
         Insert: {
           comment_id: string
           created_at?: string | null
@@ -5918,6 +11779,7 @@ export type Database = {
           task_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string | null
@@ -5957,8 +11819,8 @@ export type Database = {
           client_record_hash: string | null
           closed_by: string | null
           doctrine_version: string | null
-          evidence: Json
-          findings: Json
+          evidence: NonNullable<Json>
+          findings: NonNullable<Json>
           finished_at: string | null
           id: string
           started_at: string
@@ -5970,6 +11832,7 @@ export type Database = {
           task_id: string
           verdict: string | null
         }
+        ComputedFields: never
         Insert: {
           acked_at?: string | null
           agent_thread_path?: string | null
@@ -5977,8 +11840,8 @@ export type Database = {
           client_record_hash?: string | null
           closed_by?: string | null
           doctrine_version?: string | null
-          evidence?: Json
-          findings?: Json
+          evidence?: NonNullable<Json>
+          findings?: NonNullable<Json>
           finished_at?: string | null
           id?: string
           started_at?: string
@@ -5997,8 +11860,8 @@ export type Database = {
           client_record_hash?: string | null
           closed_by?: string | null
           doctrine_version?: string | null
-          evidence?: Json
-          findings?: Json
+          evidence?: NonNullable<Json>
+          findings?: NonNullable<Json>
           finished_at?: string | null
           id?: string
           started_at?: string
@@ -6057,6 +11920,7 @@ export type Database = {
           recurring_task_id: string
           scheduled_for: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           generated_at?: string | null
@@ -6095,6 +11959,7 @@ export type Database = {
           tag_id: string
           task_id: string
         }
+        ComputedFields: never
         Insert: {
           tag_id: string
           task_id: string
@@ -6128,6 +11993,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           color?: string | null
@@ -6162,6 +12028,7 @@ export type Database = {
           task_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by?: string | null
@@ -6230,6 +12097,7 @@ export type Database = {
           updated_at: string | null
           viktor_thread_path: string | null
         }
+        ComputedFields: never
         Insert: {
           acceptance_criteria?: string | null
           activity_log?: string | null
@@ -6360,6 +12228,137 @@ export type Database = {
           },
         ]
       }
+      technical_seo_issue_pages: {
+        Row: {
+          client_id: string
+          created_at: string
+          issue_id: string
+          page_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          issue_id: string
+          page_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          issue_id?: string
+          page_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "technical_seo_issue_pages_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "technical_seo_issue_pages_issue_fk"
+            columns: ["client_id", "issue_id"]
+            isOneToOne: false
+            referencedRelation: "technical_seo_issues"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "technical_seo_issue_pages_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      technical_seo_issues: {
+        Row: {
+          affected_url: string
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          first_discovered_on: string
+          h1: string | null
+          http_status: number | null
+          id: string
+          issue_state: string
+          issue_type: string
+          last_verified_at: string | null
+          notes: string | null
+          on_page_score: number | null
+          provider_result_id: string | null
+          record_key: string | null
+          resolved_on: string | null
+          seo_severity: string
+          snapshot_date: string
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affected_url?: string
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string
+          h1?: string | null
+          http_status?: number | null
+          id?: string
+          issue_state?: string
+          issue_type: string
+          last_verified_at?: string | null
+          notes?: string | null
+          on_page_score?: number | null
+          provider_result_id?: string | null
+          record_key?: string | null
+          resolved_on?: string | null
+          seo_severity?: string
+          snapshot_date?: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          affected_url?: string
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          first_discovered_on?: string
+          h1?: string | null
+          http_status?: number | null
+          id?: string
+          issue_state?: string
+          issue_type?: string
+          last_verified_at?: string | null
+          notes?: string | null
+          on_page_score?: number | null
+          provider_result_id?: string | null
+          record_key?: string | null
+          resolved_on?: string | null
+          seo_severity?: string
+          snapshot_date?: string
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "technical_seo_issues_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       temp_passwords: {
         Row: {
           created_at: string | null
@@ -6370,6 +12369,7 @@ export type Database = {
           used_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           expires_at?: string | null
@@ -6408,6 +12408,7 @@ export type Database = {
           is_internal_note: boolean | null
           ticket_id: string
         }
+        ComputedFields: never
         Insert: {
           attachments?: string[] | null
           author_user_id: string
@@ -6463,6 +12464,7 @@ export type Database = {
           title: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: Database["public"]["Enums"]["ticket_category"] | null
           client_id: string
@@ -6536,6 +12538,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action_details?: Json | null
           action_type: string
@@ -6578,6 +12581,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string | null
@@ -6624,6 +12628,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -6683,6 +12688,7 @@ export type Database = {
           utm_term: string | null
           value: number | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           content_type?: string | null
@@ -6781,6 +12787,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ai_content?: string | null
           ai_generated_content?: Json | null
@@ -6829,6 +12836,7 @@ export type Database = {
           page_id: string | null
           task_id: string
         }
+        ComputedFields: never
         Insert: {
           build_id: string
           created_at?: string
@@ -6880,6 +12888,7 @@ export type Database = {
           target_launch_date: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -6921,12 +12930,165 @@ export type Database = {
           },
         ]
       }
+      website_check_results: {
+        Row: {
+          check_date: string
+          check_key: string
+          checked_at: string
+          client_id: string
+          collection_reason: string | null
+          collection_status: string
+          collector: string
+          created_at: string
+          created_by: string | null
+          evidence: NonNullable<Json>
+          id: string
+          items_checked: number | null
+          items_failed: number | null
+          observed_at: string
+          reports: number
+          site_id: string
+          site_url: string
+          state: string
+          submission_ids: string[]
+          summary: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          check_date: string
+          check_key: string
+          checked_at?: string
+          client_id: string
+          collection_reason?: string | null
+          collection_status?: string
+          collector: string
+          created_at?: string
+          created_by?: string | null
+          evidence?: NonNullable<Json>
+          id?: string
+          items_checked?: number | null
+          items_failed?: number | null
+          observed_at?: string
+          reports?: number
+          site_id: string
+          site_url: string
+          state?: string
+          submission_ids?: string[]
+          summary?: string | null
+          updated_at?: string
+        }
+        Update: {
+          check_date?: string
+          check_key?: string
+          checked_at?: string
+          client_id?: string
+          collection_reason?: string | null
+          collection_status?: string
+          collector?: string
+          created_at?: string
+          created_by?: string | null
+          evidence?: NonNullable<Json>
+          id?: string
+          items_checked?: number | null
+          items_failed?: number | null
+          observed_at?: string
+          reports?: number
+          site_id?: string
+          site_url?: string
+          state?: string
+          submission_ids?: string[]
+          summary?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_check_results_check_key_fkey"
+            columns: ["check_key"]
+            isOneToOne: false
+            referencedRelation: "website_check_types"
+            referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "website_check_results_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_check_results_site_fk"
+            columns: ["client_id", "site_id"]
+            isOneToOne: false
+            referencedRelation: "monitored_sites"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      website_check_types: {
+        Row: {
+          also_on_publish: boolean
+          category: string
+          cost_tier: string
+          created_at: string
+          default_frequency: string
+          implemented_by: string | null
+          key: string
+          label: string
+          method: string
+          platform_notes: string | null
+          rationale: string
+          recorded_via: string
+          sort_order: number
+          status: string
+          updated_at: string
+          verifies: string
+        }
+        ComputedFields: never
+        Insert: {
+          also_on_publish?: boolean
+          category: string
+          cost_tier: string
+          created_at?: string
+          default_frequency: string
+          implemented_by?: string | null
+          key: string
+          label: string
+          method: string
+          platform_notes?: string | null
+          rationale: string
+          recorded_via: string
+          sort_order?: number
+          status?: string
+          updated_at?: string
+          verifies: string
+        }
+        Update: {
+          also_on_publish?: boolean
+          category?: string
+          cost_tier?: string
+          created_at?: string
+          default_frequency?: string
+          implemented_by?: string | null
+          key?: string
+          label?: string
+          method?: string
+          platform_notes?: string | null
+          rationale?: string
+          recorded_via?: string
+          sort_order?: number
+          status?: string
+          updated_at?: string
+          verifies?: string
+        }
+        Relationships: []
+      }
       website_form_submissions: {
         Row: {
           assigned_to: string | null
           client_id: string | null
           created_at: string | null
-          form_data: Json
+          form_data: NonNullable<Json>
           form_name: string | null
           id: string
           ip_address: string | null
@@ -6939,11 +13101,12 @@ export type Database = {
           updated_at: string | null
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           client_id?: string | null
           created_at?: string | null
-          form_data: Json
+          form_data: NonNullable<Json>
           form_name?: string | null
           id?: string
           ip_address?: string | null
@@ -6960,7 +13123,7 @@ export type Database = {
           assigned_to?: string | null
           client_id?: string | null
           created_at?: string | null
-          form_data?: Json
+          form_data?: NonNullable<Json>
           form_name?: string | null
           id?: string
           ip_address?: string | null
@@ -6990,6 +13153,302 @@ export type Database = {
           },
         ]
       }
+      website_health_checks: {
+        Row: {
+          check_date: string
+          checked_at: string
+          checks_tested: number | null
+          client_id: string
+          collection_failed: boolean
+          collection_reason: string | null
+          collection_status: string | null
+          collector: string
+          confirmed: boolean
+          coverage_label: string | null
+          created_at: string
+          created_by: string | null
+          domain_expires_on: string | null
+          domain_expiry: string
+          domain_id: string | null
+          entry_points: NonNullable<Json>
+          findings: NonNullable<Json>
+          first_failed_at: string | null
+          fully_tested: boolean | null
+          health_summary: string | null
+          homepage_content: string
+          http_status: number | null
+          https_redirect: string
+          id: string
+          indexability: string
+          last_collection_failed_at: string | null
+          last_observed_at: string | null
+          last_submission_id: string | null
+          overall_status: string | null
+          reachability: string
+          recovered_at: string | null
+          reports: number
+          response_time_ms: number | null
+          robots_txt: string
+          site_id: string | null
+          site_url: string
+          sitemap: string
+          tls: string
+          tls_expires_on: string | null
+          updated_at: string
+          worst_state_today: string
+          ff_health_response: Json | null
+        }
+        ComputedFields: "ff_health_response"
+        Insert: {
+          check_date: string
+          checked_at?: string
+          checks_tested?: never
+          client_id: string
+          collection_failed?: boolean
+          collection_reason?: string | null
+          collection_status?: string | null
+          collector: string
+          confirmed?: boolean
+          coverage_label?: never
+          created_at?: string
+          created_by?: string | null
+          domain_expires_on?: string | null
+          domain_expiry?: string
+          domain_id?: string | null
+          entry_points?: NonNullable<Json>
+          findings?: NonNullable<Json>
+          first_failed_at?: string | null
+          fully_tested?: never
+          health_summary?: never
+          homepage_content?: string
+          http_status?: number | null
+          https_redirect?: string
+          id?: string
+          indexability?: string
+          last_collection_failed_at?: string | null
+          last_observed_at?: string | null
+          last_submission_id?: string | null
+          overall_status?: never
+          reachability?: string
+          recovered_at?: string | null
+          reports?: number
+          response_time_ms?: number | null
+          robots_txt?: string
+          site_id?: string | null
+          site_url: string
+          sitemap?: string
+          tls?: string
+          tls_expires_on?: string | null
+          updated_at?: string
+          worst_state_today?: string
+        }
+        Update: {
+          check_date?: string
+          checked_at?: string
+          checks_tested?: never
+          client_id?: string
+          collection_failed?: boolean
+          collection_reason?: string | null
+          collection_status?: string | null
+          collector?: string
+          confirmed?: boolean
+          coverage_label?: never
+          created_at?: string
+          created_by?: string | null
+          domain_expires_on?: string | null
+          domain_expiry?: string
+          domain_id?: string | null
+          entry_points?: NonNullable<Json>
+          findings?: NonNullable<Json>
+          first_failed_at?: string | null
+          fully_tested?: never
+          health_summary?: never
+          homepage_content?: string
+          http_status?: number | null
+          https_redirect?: string
+          id?: string
+          indexability?: string
+          last_collection_failed_at?: string | null
+          last_observed_at?: string | null
+          last_submission_id?: string | null
+          overall_status?: never
+          reachability?: string
+          recovered_at?: string | null
+          reports?: number
+          response_time_ms?: number | null
+          robots_txt?: string
+          site_id?: string | null
+          site_url?: string
+          sitemap?: string
+          tls?: string
+          tls_expires_on?: string | null
+          updated_at?: string
+          worst_state_today?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_health_checks_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_health_checks_domain_fk"
+            columns: ["client_id", "domain_id"]
+            isOneToOne: false
+            referencedRelation: "client_domains"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "website_health_checks_site_fk"
+            columns: ["client_id", "site_id"]
+            isOneToOne: false
+            referencedRelation: "monitored_sites"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      website_health_reports: {
+        Row: {
+          applied: boolean
+          check_date: string
+          checks: NonNullable<Json>
+          client_id: string
+          collection_reason: string | null
+          collection_status: string
+          collector: string
+          confirmed: boolean
+          content_hash: string
+          entry_points: NonNullable<Json>
+          findings: NonNullable<Json>
+          id: string
+          measurements: NonNullable<Json>
+          observed_at: string
+          overall_status: string
+          received_at: string
+          reported: Json | null
+          reported_by: string | null
+          reported_by_kind: string | null
+          site_id: string | null
+          site_url: string
+          submission_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          applied?: boolean
+          check_date: string
+          checks: NonNullable<Json>
+          client_id: string
+          collection_reason?: string | null
+          collection_status?: string
+          collector: string
+          confirmed?: boolean
+          content_hash: string
+          entry_points?: NonNullable<Json>
+          findings?: NonNullable<Json>
+          id?: string
+          measurements?: NonNullable<Json>
+          observed_at: string
+          overall_status: string
+          received_at?: string
+          reported?: Json | null
+          reported_by?: string | null
+          reported_by_kind?: string | null
+          site_id?: string | null
+          site_url: string
+          submission_id?: string | null
+        }
+        Update: {
+          applied?: boolean
+          check_date?: string
+          checks?: NonNullable<Json>
+          client_id?: string
+          collection_reason?: string | null
+          collection_status?: string
+          collector?: string
+          confirmed?: boolean
+          content_hash?: string
+          entry_points?: NonNullable<Json>
+          findings?: NonNullable<Json>
+          id?: string
+          measurements?: NonNullable<Json>
+          observed_at?: string
+          overall_status?: string
+          received_at?: string
+          reported?: Json | null
+          reported_by?: string | null
+          reported_by_kind?: string | null
+          site_id?: string | null
+          site_url?: string
+          submission_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_health_reports_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_health_reports_site_fk"
+            columns: ["client_id", "site_id"]
+            isOneToOne: false
+            referencedRelation: "monitored_sites"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      website_page_aliases: {
+        Row: {
+          alias_url: string
+          client_id: string
+          created_at: string
+          data_source: string | null
+          id: string
+          observed_at: string
+          page_id: string
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          alias_url: string
+          client_id: string
+          created_at?: string
+          data_source?: string | null
+          id?: string
+          observed_at?: string
+          page_id: string
+          reason?: string
+        }
+        Update: {
+          alias_url?: string
+          client_id?: string
+          created_at?: string
+          data_source?: string | null
+          id?: string
+          observed_at?: string
+          page_id?: string
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_page_aliases_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_page_aliases_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       website_page_assets: {
         Row: {
           asset_id: string
@@ -6998,6 +13457,7 @@ export type Database = {
           id: string
           page_id: string
         }
+        ComputedFields: never
         Insert: {
           asset_id: string
           created_at?: string | null
@@ -7029,6 +13489,49 @@ export type Database = {
           },
         ]
       }
+      website_page_notes: {
+        Row: {
+          client_id: string
+          created_at: string
+          notes: string
+          page_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          notes: string
+          page_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          notes?: string
+          page_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_page_notes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_page_notes_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       website_page_prompt_templates: {
         Row: {
           created_at: string | null
@@ -7040,6 +13543,7 @@ export type Database = {
           template_name: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -7062,44 +13566,208 @@ export type Database = {
         }
         Relationships: []
       }
-      website_pages: {
+      website_page_service_areas: {
         Row: {
           client_id: string
-          created_at: string | null
-          full_content: string | null
-          id: string
-          is_indexable: boolean | null
-          last_crawled_at: string | null
-          meta_description: string | null
-          page_path: string
-          page_title: string | null
-          updated_at: string | null
-          word_count: number | null
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          page_id: string
+          relation_state: string
+          service_area_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
-          created_at?: string | null
-          full_content?: string | null
-          id?: string
-          is_indexable?: boolean | null
-          last_crawled_at?: string | null
-          meta_description?: string | null
-          page_path: string
-          page_title?: string | null
-          updated_at?: string | null
-          word_count?: number | null
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id: string
+          relation_state?: string
+          service_area_id: string
         }
         Update: {
           client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id?: string
+          relation_state?: string
+          service_area_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_page_service_areas_area_fk"
+            columns: ["client_id", "service_area_id"]
+            isOneToOne: false
+            referencedRelation: "service_areas"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "website_page_service_areas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_page_service_areas_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      website_page_services: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          page_id: string
+          relation_state: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id: string
+          relation_state?: string
+          service_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          page_id?: string
+          relation_state?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_page_services_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_page_services_page_fk"
+            columns: ["client_id", "page_id"]
+            isOneToOne: false
+            referencedRelation: "website_pages"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "website_page_services_service_fk"
+            columns: ["client_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      website_pages: {
+        Row: {
+          canonical_url: string | null
+          classification_status: string | null
+          client_id: string
+          content_status: string | null
+          content_topic: string | null
+          created_at: string | null
+          data_source: string | null
+          discovery_method: string | null
+          first_discovered_on: string | null
+          full_content: string | null
+          h1: string | null
+          http_status: number | null
+          id: string
+          index_status: string | null
+          is_indexable: boolean | null
+          last_crawled_at: string | null
+          last_verified_at: string | null
+          meta_description: string | null
+          page_path: string
+          page_title: string | null
+          page_type: string | null
+          provider_result_id: string | null
+          published_on: string | null
+          record_key: string | null
+          source_url: string | null
+          updated_at: string | null
+          url: string | null
+          verification_status: string | null
+          verified_by: string | null
+          word_count: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          canonical_url?: string | null
+          classification_status?: string | null
+          client_id: string
+          content_status?: string | null
+          content_topic?: string | null
           created_at?: string | null
+          data_source?: string | null
+          discovery_method?: string | null
+          first_discovered_on?: string | null
           full_content?: string | null
+          h1?: string | null
+          http_status?: number | null
           id?: string
+          index_status?: string | null
           is_indexable?: boolean | null
           last_crawled_at?: string | null
+          last_verified_at?: string | null
+          meta_description?: string | null
+          page_path: string
+          page_title?: string | null
+          page_type?: string | null
+          provider_result_id?: string | null
+          published_on?: string | null
+          record_key?: string | null
+          source_url?: string | null
+          updated_at?: string | null
+          url?: string | null
+          verification_status?: string | null
+          verified_by?: string | null
+          word_count?: number | null
+        }
+        Update: {
+          canonical_url?: string | null
+          classification_status?: string | null
+          client_id?: string
+          content_status?: string | null
+          content_topic?: string | null
+          created_at?: string | null
+          data_source?: string | null
+          discovery_method?: string | null
+          first_discovered_on?: string | null
+          full_content?: string | null
+          h1?: string | null
+          http_status?: number | null
+          id?: string
+          index_status?: string | null
+          is_indexable?: boolean | null
+          last_crawled_at?: string | null
+          last_verified_at?: string | null
           meta_description?: string | null
           page_path?: string
           page_title?: string | null
+          page_type?: string | null
+          provider_result_id?: string | null
+          published_on?: string | null
+          record_key?: string | null
+          source_url?: string | null
           updated_at?: string | null
+          url?: string | null
+          verification_status?: string | null
+          verified_by?: string | null
           word_count?: number | null
         }
         Relationships: [
@@ -7114,6 +13782,58 @@ export type Database = {
       }
     }
     Views: {
+      buyer_question_current: {
+        Row: {
+          answer_page_id: string | null
+          answer_score: number | null
+          client_id: string | null
+          client_stage_text: string | null
+          coverage_state: string | null
+          created_at: string | null
+          current_answer: string | null
+          data_source: string | null
+          evaluated_by: string | null
+          evaluation_method: string | null
+          evaluation_method_version: string | null
+          evaluation_rationale: string | null
+          evaluation_verification_status: string | null
+          evaluator_kind: string | null
+          evidence_count: number | null
+          id: string | null
+          intent: string | null
+          last_evaluated_at: string | null
+          last_observed_on: string | null
+          last_verified_at: string | null
+          locale: string | null
+          priority: string | null
+          question_text: string | null
+          recommended_answer: string | null
+          record_key: string | null
+          stage_key: string | null
+          status: string | null
+          strongest_evidence_type: string | null
+          topic: string | null
+          updated_at: string | null
+          verification_status: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "buyer_questions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "buyer_questions_stage_key_fkey"
+            columns: ["stage_key"]
+            isOneToOne: false
+            referencedRelation: "buyer_journey_stages"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       content_daily: {
         Row: {
           client_id: string | null
@@ -7125,6 +13845,7 @@ export type Database = {
           total_views: number | null
           unique_visitors: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "web_events_client_id_fkey"
@@ -7146,6 +13867,7 @@ export type Database = {
           total_pageviews: number | null
           unique_sessions: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "web_events_client_id_fkey"
@@ -7166,6 +13888,7 @@ export type Database = {
           sessions: number | null
           source: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "web_events_client_id_fkey"
@@ -7178,13 +13901,1224 @@ export type Database = {
       }
     }
     Functions: {
+      can_access_build_page: {
+        Args: { _page_id: string; _user_id: string }
+        Returns: boolean
+      }
+      can_access_fulfillment: {
+        Args: { _client_id: string; _user_id: string }
+        Returns: boolean
+      }
       client_locations_set_primary: {
         Args: { p_location: string }
         Returns: undefined
       }
-      get_public_tables: { Args: never; Returns: string[] }
+      ff_ai_entity_shares: {
+        Args: {
+          _client_id: string
+          _from: string
+          _platform: string
+          _to: string
+        }
+        Returns: Json
+      }
+      ff_ai_figures: {
+        Args: {
+          _client_id: string
+          _from: string
+          _platform: string
+          _to: string
+        }
+        Returns: Json
+      }
+      ff_ai_host: { Args: { _url: string }; Returns: string }
+      ff_ai_norm: { Args: { _t: string }; Returns: string }
+      ff_check_expected: {
+        Args: { _actual: string; _expected: string }
+        Returns: undefined
+      }
+      ff_check_rank: { Args: { _state: string }; Returns: number }
+      ff_check_source_url: { Args: { _url: string }; Returns: undefined }
+      ff_complete_task: {
+        Args: {
+          _task: Omit<
+            Database["public"]["Tables"]["fulfillment_task_refs"]["Row"],
+            Database["public"]["Tables"]["fulfillment_task_refs"]["ComputedFields"]
+          >
+        }
+        Returns: undefined
+      }
+      ff_fail: { Args: { _code: string; _message: string }; Returns: undefined }
+      ff_has_valid_approval: {
+        Args: { _action_scope: string; _task_ref_id: string }
+        Returns: boolean
+      }
+      ff_health_response: {
+        Args: {
+          _h: Omit<
+            Database["public"]["Tables"]["website_health_checks"]["Row"],
+            Database["public"]["Tables"]["website_health_checks"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      ff_log_verification: {
+        Args: {
+          _client_id: string
+          _note: string
+          _record_id: string
+          _record_type: string
+          _source_url: string
+          _status: string
+        }
+        Returns: undefined
+      }
+      ff_patch_text: { Args: { _new: string; _old: string }; Returns: string }
+      ff_record_type_for_table: {
+        Args: { _table_name: string }
+        Returns: string
+      }
+      ff_record_type_info: {
+        Args: { _record_type: string }
+        Returns: {
+          child_key: string
+          child_tables: string[]
+          has_source_url: boolean
+          module_keys: string[]
+          people_only: boolean
+          table_name: string
+          verifiable: boolean
+        }[]
+      }
+      ff_replace_links: {
+        Args: {
+          _child_ids: string[]
+          _client_id: string
+          _data_source: string
+          _kind: string
+          _parent_id: string
+        }
+        Returns: Json
+      }
+      ff_require_any_module: {
+        Args: { _client_id: string; _module_keys: string[] }
+        Returns: undefined
+      }
+      ff_require_module: {
+        Args: { _client_id: string; _module_key: string }
+        Returns: undefined
+      }
+      ff_require_monitored_site: {
+        Args: { _client_id: string; _site_url: string }
+        Returns: {
+          alternate_hosts: string[]
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          domain_id: string | null
+          id: string
+          last_verified_at: string | null
+          monitoring_state: string
+          notes: string | null
+          platform: string
+          platform_site_id: string | null
+          site_url: string
+          source_url: string | null
+          state_changed_at: string | null
+          state_changed_by: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "monitored_sites"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      ff_require_person: { Args: { _what: string }; Returns: undefined }
+      ff_resolve_monitored_site: {
+        Args: { _client_id: string; _site_url: string }
+        Returns: {
+          alternate_hosts: string[]
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          domain_id: string | null
+          id: string
+          last_verified_at: string | null
+          monitoring_state: string
+          notes: string | null
+          platform: string
+          platform_site_id: string | null
+          site_url: string
+          source_url: string | null
+          state_changed_at: string | null
+          state_changed_by: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "monitored_sites"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      ff_source_exists: {
+        Args: { _client_id: string; _source_id: string; _source_type: string }
+        Returns: boolean
+      }
+      ff_task_for_caller: {
+        Args: { _for_update?: boolean; _task_ref_id: string }
+        Returns: {
+          acceptance_criteria: string
+          action_scope: string | null
+          assignee_ids: string[]
+          cached_at: string | null
+          cached_status: string | null
+          cached_status_type: string | null
+          clickup_folder_id: string | null
+          clickup_list_id: string
+          clickup_synced_at: string | null
+          clickup_task_id: string | null
+          clickup_task_url: string | null
+          client_id: string
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          dedupe_key: string
+          description: string | null
+          due_date: string | null
+          id: string
+          mapping_version: number
+          module_key: string
+          revision: number
+          risk_level: string
+          source_id: string | null
+          source_type: string
+          sync_state: string
+          title: string
+          updated_at: string
+          work_state: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "fulfillment_task_refs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      ff_twin_host: { Args: { _host: string }; Returns: string }
+      ff_url_host: { Args: { _url: string }; Returns: string }
+      ff_valid_hosts: { Args: { _hosts: string[] }; Returns: boolean }
+      ff_verification_for_caller: { Args: { _status: string }; Returns: string }
+      fulfillment_add_task_comment: {
+        Args: { _body: string; _idempotency_key: string; _task_ref_id: string }
+        Returns: Json
+      }
+      fulfillment_agent_client_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      fulfillment_ai_tracked_question_status: {
+        Args: { _client_id: string }
+        Returns: Json
+      }
+      fulfillment_ai_visibility_overview: {
+        Args: {
+          _client_id: string
+          _from: string
+          _platform?: string
+          _to: string
+        }
+        Returns: Json
+      }
+      fulfillment_ai_visibility_trend: {
+        Args: {
+          _bucket?: string
+          _client_id: string
+          _from: string
+          _platform?: string
+          _to: string
+        }
+        Returns: Json
+      }
+      fulfillment_assign_task: {
+        Args: { _assignee_ids: string[]; _task_ref_id: string }
+        Returns: Json
+      }
+      fulfillment_authority_graph: {
+        Args: { _client_id: string }
+        Returns: Json
+      }
+      fulfillment_cache_task_status: {
+        Args: {
+          _clickup_task_id: string
+          _event_key?: string
+          _status: string
+          _status_type: string
+        }
+        Returns: boolean
+      }
+      fulfillment_caller_kind: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      fulfillment_cancel_ads_change: {
+        Args: { _client_id: string; _note?: string; _proposal_id: string }
+        Returns: Json
+      }
+      fulfillment_check_approval: {
+        Args: {
+          _action_scope: string
+          _payload: Json
+          _target: string
+          _task_ref_id: string
+        }
+        Returns: Json
+      }
+      fulfillment_clickup_event: {
+        Args: {
+          _event: string
+          _event_key: string
+          _task_id: string
+          _webhook_id: string
+        }
+        Returns: boolean
+      }
+      fulfillment_client_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      fulfillment_compute_ai_visibility_report: {
+        Args: {
+          _ai_platform?: string
+          _client_id: string
+          _measurement_scope?: string
+          _prompt_set_version?: string
+          _report_url?: string
+          _reporting_month: string
+        }
+        Returns: Json
+      }
+      fulfillment_create_task: {
+        Args: {
+          _acceptance_criteria: string
+          _action_scope?: string
+          _client_id: string
+          _dedupe_key: string
+          _description?: string
+          _module_key: string
+          _risk_level?: string
+          _source_id?: string
+          _source_type?: string
+          _title: string
+        }
+        Returns: Json
+      }
+      fulfillment_decide_ads_change: {
+        Args: {
+          _approve: boolean
+          _client_id: string
+          _confirm_spend?: boolean
+          _note?: string
+          _proposal_id: string
+        }
+        Returns: Json
+      }
+      fulfillment_decide_approval: {
+        Args: { _approval_id: string; _approve: boolean; _reason?: string }
+        Returns: Json
+      }
+      fulfillment_enter: { Args: Record<PropertyKey, never>; Returns: Json }
+      fulfillment_find_monitored_site: {
+        Args: { _host?: string; _platform?: string; _platform_site_id?: string }
+        Returns: Json
+      }
+      fulfillment_health_reports: {
+        Args: {
+          _check_date: string
+          _client_id: string
+          _limit?: number
+          _site_url: string
+          _submission_id?: string
+        }
+        Returns: Json
+      }
+      fulfillment_issue_agent_key: {
+        Args: {
+          _agent_user_id: string
+          _expires_in_days?: number
+          _label: string
+        }
+        Returns: Json
+      }
+      fulfillment_latest_site_checks: {
+        Args: { _client_id: string; _site_url?: string }
+        Returns: Json
+      }
+      fulfillment_list_clients: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          name: string
+          website_url: string
+        }[]
+      }
+      fulfillment_list_tools: {
+        Args: { _client_id: string }
+        Returns: {
+          category: string
+          id: string
+          last_verified_at: string
+          name: string
+          owner: string
+          tool_access_status: string
+          tool_account_id: string
+          url: string
+          website_execution_platform: string
+        }[]
+      }
+      fulfillment_module_client_ids: {
+        Args: { _module_key: string }
+        Returns: string[]
+      }
+      fulfillment_outbox_claim: {
+        Args: { _limit?: number }
+        Returns: {
+          attempts: number
+          kind: string
+          outbox_id: string
+          state: string
+          task: Json
+        }[]
+      }
+      fulfillment_outbox_settle: {
+        Args: {
+          _clickup_task_id?: string
+          _clickup_task_url?: string
+          _error?: string
+          _outbox_id: string
+          _outcome: string
+          _retry_after_seconds?: number
+        }
+        Returns: string
+      }
+      fulfillment_propose_ads_change: {
+        Args: {
+          _account_id: string
+          _ads_change_after: Json
+          _ads_change_before?: Json
+          _ads_change_type: string
+          _affects_spend?: boolean
+          _campaign_ids?: string[]
+          _client_id: string
+          _data_source?: string
+          _rationale: string
+          _record_key: string
+          _source_url?: string
+          _title: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_ads_change_applied: {
+        Args: {
+          _client_id: string
+          _completion_date: string
+          _evidence_notes: string
+          _evidence_url?: string
+          _proposal_id: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_ads_metrics: {
+        Args: {
+          _account_id: string
+          _client_id: string
+          _collector: string
+          _currency?: string
+          _data_source?: string
+          _report_url?: string
+          _rows: Json
+          _snapshot_date: string
+          _source_url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_ai_observation: {
+        Args: {
+          _ai_model?: string
+          _ai_named_brands?: string
+          _ai_platform: string
+          _ai_response?: string
+          _brand_position?: number
+          _citations?: Json
+          _client_id: string
+          _client_mention?: boolean
+          _client_recommended?: boolean
+          _data_source?: string
+          _mentions?: Json
+          _observed_at?: string
+          _prominence?: string
+          _provider_result_id?: string
+          _record_key: string
+          _response_status?: string
+          _retrieved_url?: string
+          _run_id?: string
+          _sentiment?: string
+          _snapshot_date: string
+          _source_url?: string
+          _tracked_question_id: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_ai_run: {
+        Args: {
+          _client_id: string
+          _cost_amount?: number
+          _cost_currency?: string
+          _finished_at?: string
+          _notes?: string
+          _run_key: string
+          _run_status?: string
+          _service_key?: string
+          _source: string
+          _started_at?: string
+          _unit_count: number
+          _unit_type?: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_execution: {
+        Args: {
+          _changes?: Json
+          _cost?: Json
+          _evidence?: Json
+          _external_ids?: Json
+          _idempotency_key: string
+          _result: string
+          _run_id: string
+          _summary: string
+          _task_ref_id: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_gbp_metrics: {
+        Args: {
+          _average_rating?: number
+          _client_id: string
+          _data_source?: string
+          _gbp_calls?: number
+          _gbp_direction_requests?: number
+          _gbp_profile_id: string
+          _gbp_profile_views?: number
+          _gbp_searches?: number
+          _gbp_website_clicks?: number
+          _report_url?: string
+          _reporting_month: string
+          _review_count?: number
+          _source_url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_health_check: {
+        Args: {
+          _check_date: string
+          _checks: Json
+          _client_id: string
+          _collection_reason?: string
+          _collection_status?: string
+          _collector: string
+          _confirmed?: boolean
+          _entry_points?: Json
+          _findings?: Json
+          _measurements?: Json
+          _observed_at?: string
+          _reported?: Json
+          _site_url: string
+          _submission_id?: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_history: {
+        Args: {
+          _client_id: string
+          _limit?: number
+          _record_id: string
+          _record_type: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_local_rank_run: {
+        Args: {
+          _center_lat: number
+          _center_lng: number
+          _client_id: string
+          _collector: string
+          _data_source?: string
+          _gbp_profile_id?: string
+          _geo_grid_run_id?: string
+          _grid_cols: number
+          _grid_key?: string
+          _grid_rows: number
+          _grid_spacing_m?: number
+          _keyword?: string
+          _keyword_id?: string
+          _points: Json
+          _report_url?: string
+          _snapshot_date: string
+          _source_url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_qa_result: {
+        Args: {
+          _checks?: Json
+          _notes: string
+          _passed: boolean
+          _qa_request_id: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_site_check: {
+        Args: {
+          _check_date: string
+          _check_key: string
+          _client_id: string
+          _collection_reason?: string
+          _collection_status?: string
+          _collector: string
+          _evidence?: Json
+          _items_checked?: number
+          _items_failed?: number
+          _observed_at?: string
+          _site_url: string
+          _state: string
+          _submission_id?: string
+          _summary?: string
+        }
+        Returns: Json
+      }
+      fulfillment_report_routine_run: {
+        Args: {
+          _client_id?: string
+          _collection_ok?: boolean
+          _cost?: number
+          _cost_unit?: string
+          _evidence_url?: string
+          _finished_at?: string
+          _items_failed?: number
+          _items_processed?: number
+          _items_skipped?: number
+          _note?: string
+          _routine_key: string
+          _run_id?: string
+          _started_at?: string
+          _status?: string
+          _succeeded?: boolean
+        }
+        Returns: Json
+      }
+      fulfillment_request_approval: {
+        Args: {
+          _action_scope: string
+          _expires_in_minutes?: number
+          _payload: Json
+          _target: string
+          _task_ref_id: string
+        }
+        Returns: Json
+      }
+      fulfillment_resolve_agent_key: {
+        Args: { _key_hash: string }
+        Returns: {
+          agent_email: string
+          agent_user_id: string
+          key_id: string
+        }[]
+      }
+      fulfillment_revoke_agent_key: { Args: { _key_id: string }; Returns: Json }
+      fulfillment_routine_history: {
+        Args: {
+          _before?: string
+          _client_id?: string
+          _limit?: number
+          _routine_key: string
+        }
+        Returns: Json
+      }
+      fulfillment_save_buyer_question: {
+        Args: {
+          _client_id: string
+          _client_stage_text?: string
+          _data_source?: string
+          _evidence_note?: string
+          _evidence_source_url?: string
+          _evidence_type?: string
+          _expected_updated_at?: string
+          _intent?: string
+          _locale?: string
+          _page_ids?: string[]
+          _priority?: string
+          _question_id?: string
+          _question_text?: string
+          _service_area_ids?: string[]
+          _service_ids?: string[]
+          _source_url?: string
+          _stage_key?: string
+          _status?: string
+          _topic?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_save_client_contact: {
+        Args: {
+          _approval_authority?: string
+          _client_contact_email?: string
+          _client_contact_role?: string
+          _client_id: string
+          _contact_id?: string
+          _expected_updated_at?: string
+          _full_name?: string
+          _is_primary?: boolean
+          _mark_verified?: boolean
+          _notes?: string
+          _phone?: string
+          _status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_save_domain: {
+        Args: {
+          _clear_expiry?: boolean
+          _client_id: string
+          _data_source?: string
+          _dns_provider?: string
+          _domain?: string
+          _domain_auto_renewal?: string
+          _domain_id?: string
+          _domain_nameservers?: string[]
+          _domain_registrar?: string
+          _expected_updated_at?: string
+          _expiry_date?: string
+          _hosting_provider?: string
+          _is_primary?: boolean
+          _source_url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_save_monitored_site: {
+        Args: {
+          _alternate_hosts?: string[]
+          _client_id: string
+          _data_source?: string
+          _expected_updated_at?: string
+          _monitoring_state?: string
+          _notes?: string
+          _platform?: string
+          _platform_site_id?: string
+          _site_id?: string
+          _site_url?: string
+          _source_url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_save_routine: {
+        Args: {
+          _applies_to?: string
+          _auth_requirements?: string
+          _clear_module?: boolean
+          _client_id?: string
+          _client_ids?: string[]
+          _code_location?: string
+          _cost_unit?: string
+          _data_sources?: string[]
+          _dependencies?: string[]
+          _description?: string
+          _destination_tables?: string[]
+          _estimated_cost_note?: string
+          _estimated_monthly_cost?: number
+          _execution_platform?: string
+          _expected_updated_at?: string
+          _failure_behavior?: string
+          _module_key?: string
+          _name?: string
+          _notes?: string
+          _purpose?: string
+          _registry_status?: string
+          _reported_running?: boolean
+          _routine_key: string
+          _schedule_cron?: string
+          _schedule_text?: string
+          _schedule_timezone?: string
+          _source_of_record?: string
+          _trigger_type?: string
+          _uses_llm?: boolean
+        }
+        Returns: Json
+      }
+      fulfillment_save_tool: {
+        Args: {
+          _category?: string
+          _client_id: string
+          _description?: string
+          _expected_updated_at?: string
+          _name?: string
+          _owner?: string
+          _tool_access_status?: string
+          _tool_account_id?: string
+          _tool_id?: string
+          _tool_permissions?: string
+          _url?: string
+          _verification_status?: string
+          _website_execution_platform?: string
+        }
+        Returns: Json
+      }
+      fulfillment_save_website_page: {
+        Args: {
+          _canonical_url?: string
+          _client_id: string
+          _content_status?: string
+          _content_topic?: string
+          _data_source?: string
+          _expected_updated_at?: string
+          _h1?: string
+          _index_status?: string
+          _notes?: string
+          _page_id?: string
+          _page_title?: string
+          _page_type?: string
+          _service_area_ids?: string[]
+          _service_ids?: string[]
+          _source_url?: string
+          _url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_set_ai_report_status: {
+        Args: { _client_id: string; _report_id: string; _report_status: string }
+        Returns: Json
+      }
+      fulfillment_set_answer_coverage: {
+        Args: {
+          _answer_page_id?: string
+          _answer_score?: number
+          _client_id: string
+          _coverage: string
+          _current_answer?: string
+          _method?: string
+          _question_id: string
+          _rationale?: string
+          _recommended_answer?: string
+          _verified?: boolean
+        }
+        Returns: Json
+      }
+      fulfillment_set_domain_accounts: {
+        Args: { _accounts: Json; _client_id: string; _domain_id: string }
+        Returns: Json
+      }
+      fulfillment_set_gbp_post_state: {
+        Args: {
+          _client_id: string
+          _gbp_post_id?: string
+          _note?: string
+          _post_id: string
+          _published_date?: string
+          _published_url?: string
+          _state: string
+        }
+        Returns: Json
+      }
+      fulfillment_set_keyword_target_pages: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _expected_updated_at?: string
+          _keyword_id: string
+          _page_ids: string[]
+        }
+        Returns: Json
+      }
+      fulfillment_set_verification: {
+        Args: {
+          _client_id: string
+          _note?: string
+          _record_id: string
+          _record_type: string
+          _source_url?: string
+          _verification_status: string
+        }
+        Returns: Json
+      }
+      fulfillment_submit_for_qa: {
+        Args: { _receipt_id: string; _task_ref_id: string }
+        Returns: Json
+      }
+      fulfillment_task_history: {
+        Args: { _task_ref_id: string }
+        Returns: Json
+      }
+      fulfillment_task_readback: {
+        Args: {
+          _assignee_ids: string[]
+          _comments: Json
+          _due_date: string
+          _status: string
+          _status_type: string
+          _task_ref_id: string
+        }
+        Returns: Json
+      }
+      fulfillment_tasks_to_refresh: {
+        Args: { _limit?: number; _task_ref_id?: string }
+        Returns: {
+          clickup_task_id: string
+          task_ref_id: string
+        }[]
+      }
+      fulfillment_update_authority_entity: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _description?: string
+          _entity_id: string
+          _expected_updated_at?: string
+          _is_primary?: boolean
+          _name?: string
+          _role_title?: string
+          _source_url?: string
+          _status?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_update_authority_opportunity: {
+        Args: {
+          _clear_deadline?: boolean
+          _clear_entity?: boolean
+          _client_id: string
+          _data_source?: string
+          _entity_id?: string
+          _expected_updated_at?: string
+          _opportunity_deadline?: string
+          _opportunity_id: string
+          _opportunity_rationale?: string
+          _opportunity_stage?: string
+          _opportunity_target?: string
+          _opportunity_type?: string
+          _organization?: string
+          _service_ids?: string[]
+          _source_url?: string
+          _title?: string
+        }
+        Returns: Json
+      }
+      fulfillment_update_authority_profile: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _expected_updated_at?: string
+          _platform_name?: string
+          _profile_id: string
+          _profile_type?: string
+          _profile_url?: string
+          _sameas_eligibility?: string
+          _source_url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_update_business_info: {
+        Args: {
+          _address_line1?: string
+          _address_line2?: string
+          _brand_name?: string
+          _business_name?: string
+          _city?: string
+          _client_id: string
+          _country?: string
+          _email?: string
+          _expected_location_updated_at?: string
+          _expected_updated_at?: string
+          _hours?: Json
+          _hours_note?: string
+          _hq_city?: string
+          _industry?: string
+          _legal_name?: string
+          _location_id?: string
+          _location_label?: string
+          _phone?: string
+          _postal_code?: string
+          _reason: string
+          _state?: string
+          _timezone?: string
+        }
+        Returns: Json
+      }
+      fulfillment_update_keyword: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _device?: string
+          _expected_updated_at?: string
+          _keyword?: string
+          _keyword_id: string
+          _keyword_intent?: string
+          _locale?: string
+          _search_engine?: string
+          _source_url?: string
+          _status?: string
+          _target_market?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_update_task: {
+        Args: {
+          _acceptance_criteria?: string
+          _clear_due_date?: boolean
+          _description?: string
+          _due_date?: string
+          _expected_revision?: number
+          _task_ref_id: string
+          _title?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_ads_account: {
+        Args: {
+          _access_state?: string
+          _account_name: string
+          _client_id: string
+          _currency_code?: string
+          _customer_id: string
+          _data_source?: string
+          _manager_customer_id?: string
+          _notes?: string
+          _source_url?: string
+          _time_zone?: string
+          _tool_id?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_ads_campaign: {
+        Args: {
+          _account_id: string
+          _budget_currency?: string
+          _campaign_bid_strategy?: string
+          _campaign_daily_budget?: number
+          _campaign_name: string
+          _client_id: string
+          _data_source?: string
+          _end_date?: string
+          _google_ads_campaign_id: string
+          _google_ads_campaign_status?: string
+          _google_ads_campaign_type?: string
+          _landing_page_ids?: string[]
+          _source_url?: string
+          _start_date?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_ai_platform: {
+        Args: {
+          _approved_for_paid_collection?: boolean
+          _collection_method?: string
+          _is_active?: boolean
+          _model_key?: string
+          _model_label?: string
+          _model_version?: string
+          _notes?: string
+          _platform_key: string
+          _platform_label: string
+          _sort_order?: number
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_ai_prompt_set: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _description?: string
+          _locale?: string
+          _name: string
+          _prompt_set_version?: string
+          _record_key: string
+          _source_url?: string
+          _status?: string
+          _target_market?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_ai_tracked_question: {
+        Args: {
+          _buyer_question_id?: string
+          _client_id: string
+          _data_source?: string
+          _locale?: string
+          _prompt_set_id?: string
+          _prompt_text: string
+          _record_key?: string
+          _source_url?: string
+          _status?: string
+          _target_market?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_authority_entity: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _description?: string
+          _entity_type: string
+          _is_primary?: boolean
+          _name: string
+          _role_title?: string
+          _source_url?: string
+          _status?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_authority_opportunity: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _entity_id?: string
+          _opportunity_deadline?: string
+          _opportunity_rationale?: string
+          _opportunity_stage?: string
+          _opportunity_target?: string
+          _opportunity_type: string
+          _organization?: string
+          _record_key: string
+          _service_ids?: string[]
+          _source_url?: string
+          _title: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_authority_profile: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _entity_id: string
+          _platform_name: string
+          _profile_type?: string
+          _profile_url: string
+          _sameas_eligibility?: string
+          _source_url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_gbp_post: {
+        Args: {
+          _client_id: string
+          _cta_type?: string
+          _cta_url?: string
+          _data_source?: string
+          _evidence_notes?: string
+          _gbp_post_content: string
+          _gbp_profile_id: string
+          _landing_page_id?: string
+          _post_type?: string
+          _record_key: string
+          _source_url?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_gbp_profile: {
+        Args: {
+          _address_line1?: string
+          _address_line2?: string
+          _business_name: string
+          _city?: string
+          _client_id: string
+          _client_location_id?: string
+          _country?: string
+          _data_source?: string
+          _gbp_additional_categories?: string[]
+          _gbp_management_status?: string
+          _gbp_primary_category?: string
+          _google_place_id?: string
+          _hours_observed?: Json
+          _location_resource_id?: string
+          _management_account_id?: string
+          _maps_listing_id?: string
+          _page_ids?: string[]
+          _phone?: string
+          _postal_code?: string
+          _profile_url?: string
+          _record_key: string
+          _region?: string
+          _service_area_ids?: string[]
+          _source_url?: string
+          _verification_status?: string
+          _website_url?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_keyword: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _device?: string
+          _keyword: string
+          _keyword_intent?: string
+          _locale?: string
+          _search_engine?: string
+          _source_url?: string
+          _status?: string
+          _target_market?: string
+          _target_page_ids?: string[]
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_technical_issue: {
+        Args: {
+          _affected_url?: string
+          _client_id: string
+          _data_source?: string
+          _h1?: string
+          _http_status?: number
+          _issue_state?: string
+          _issue_type: string
+          _notes?: string
+          _on_page_score?: number
+          _seo_severity?: string
+          _source_url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      get_public_tables: { Args: Record<PropertyKey, never>; Returns: string[] }
       has_client_access: {
         Args: { _client_id: string; _user_id: string }
+        Returns: boolean
+      }
+      has_fulfillment_module: {
+        Args: { _client_id: string; _module_key: string }
         Returns: boolean
       }
       has_role: {
@@ -7236,6 +15170,7 @@ export type Database = {
           source_table: string
         }[]
       }
+      normalize_page_url: { Args: { _url: string }; Returns: string }
       refresh_materialized_view: {
         Args: { view_name: string }
         Returns: undefined

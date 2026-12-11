@@ -9,6 +9,11 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    // The larger screen tests render whole module pages in jsdom. The slowest
+    // measured 6 to 10 seconds on a busy machine, so with the default 5 second
+    // limit they timed out intermittently and failed the run without
+    // any assertion failing.
+    testTimeout: 20000,
   },
   resolve: {
     alias: {

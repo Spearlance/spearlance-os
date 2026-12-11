@@ -1,0 +1,147 @@
+Module,List,Sandbox List ID,Field / rule,Type,Field ID,Options / target List ID,State,Notes
+Google Ads,Campaigns,1800230000018922,Google Ads Campaign Type,drop_down,07b33810-12e3-437b-a561-765108e960a1,"Search: 0e6d305a-a8a3-406e-8945-98236c875a22
+Performance Max: 35e20d57-7fd1-44aa-8431-9bb62e45ff62
+Display: 8148e96e-8613-417c-8903-421547c8bbe3
+Shopping: 7aea4710-566c-4c6a-b0a3-85fd28b3861c
+Video: 37f8ad3d-0c6f-44ca-b8dd-3243ccc2ef01
+Demand Gen: 09908b5d-2b41-4c16-8bbb-020081b4ea1a
+Other: f8079a76-e834-44cb-8914-332b64c13e1e",Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Campaigns,1800230000018922,Campaign Daily Budget,number,619bde96-819d-4fc1-b1dc-a3befbb202a4,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Campaigns,1800230000018922,Google Ads Campaign ID,short_text,d560dc01-0958-4fa8-81be-a2096c2ceb57,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Campaigns,1800230000018922,Campaign Bid Strategy,short_text,d60a6e0d-9eb6-4d76-8116-8c89b724c44e,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Campaigns,1800230000018922,Google Ads Campaign Status,drop_down,dcb4787b-43f3-4139-b62e-e0d06ede963c,"Enabled: 00039fdc-708c-469a-bc46-2a4b493b84a6
+Paused: 4850b375-0fde-4e31-a282-8383a8923107
+Removed: 797fb1bc-a22d-4e07-a7b3-822aafc4beed
+Unknown: cea9c3d3-bec8-4043-8914-443d43365728",Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Campaigns,1800230000018922,Google Ads Account,list_relationship,ef2f341f-5888-4b58-b945-e87a64b570df,1800230000018926,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Campaigns,1800230000018922,Campaign Landing Pages,list_relationship,f8d7175c-c6ce-40ac-862d-405885190cee,1800230000018883,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Reporting,1800230000018924,Ads Conversion Value,number,23da74fb-244f-4e41-8c4f-39cee7d0e53e,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Reporting,1800230000018924,Ads Reporting Currency,short_text,2ef60622-7294-440f-a1bd-dbba5d9be898,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Reporting,1800230000018924,Ads Period End,date,6e87815a-5de7-4f4d-a553-02f83c363e25,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Reporting,1800230000018924,Reported Campaigns,list_relationship,752ad794-e7f4-4921-8485-0706529532ed,1800230000018922,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Reporting,1800230000018924,Ads Impressions,number,794024dd-2e84-4293-812e-78adb3f1fc22,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Reporting,1800230000018924,Ads Conversions,number,85e0324b-5295-49f9-942b-07b284ca9241,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Reporting,1800230000018924,Ads Clicks,number,915b6b37-308b-423e-8e78-f73613732bdc,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Reporting,1800230000018924,Ads Period Start,date,a45dae92-d514-49a9-a782-8ae7d690227f,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Reporting,1800230000018924,Ads Spend,number,b7405861-3736-48bc-a25b-a8b5eb5158ed,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Change Log,1800230000018925,Ads Change Before,text,0eb1ce07-727e-4502-94a5-6e1e2e38319e,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Change Log,1800230000018925,Affected Campaigns,list_relationship,3668199c-6cf4-4a57-b327-f20051d6db22,1800230000018922,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Change Log,1800230000018925,Ads Change Type,drop_down,459c4c91-8387-4b30-b500-c702ff830c13,"Budget: a17fd5ff-d4e0-403f-88b1-2a9606c877c8
+Bidding: c7312cd1-5ae2-4152-a22a-9692d96e057a
+Targeting: abce01c6-a4f7-4887-8306-5cee602edbe7
+Creative: 1022e69f-39c3-404f-9008-c835f4f4b2e0
+Landing Page: bc3ff996-0eb3-4414-ba74-865915d9551d
+Experiment: 86406329-9af4-419a-92be-810ffac1ab8d
+Other: eb6aadb8-a22c-46d9-a6f4-45fbd46a148c",Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Change Log,1800230000018925,Ads Change After,text,98b23e77-72c0-43f1-9231-6e1a8db297c0,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Tools & Accounts,1800230000018926,Tool Permissions,text,72f2fc0c-f725-448e-96ad-a67ebae3c8c9,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Tools & Accounts,1800230000018926,Website Execution Platform,drop_down,81f8575f-04aa-41f8-a4df-0b56741074cb,"Duda Classic: bf4ff09c-193b-4c52-b286-b67fe8880485
+Duda Flex: d583974e-d0bb-48f9-a861-b11572455eaa
+Astro / Cloudflare: 91e42a95-db1e-4ea4-b99e-e137017e1cb3
+Other: cc4fc783-1674-4984-9c0b-98b999583eb9
+Not applicable: 721412f1-6931-4980-9eaa-b1fee8db907e
+Unknown: 6d3c0b0f-8007-46e3-bd16-4afc925b4ac6",Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Tools & Accounts,1800230000018926,Tool Access Status,drop_down,afaac7aa-efad-42f6-8ce5-3bd43e1887cc,"Connected: cee9d5f7-5852-4bc5-b025-c90414529f6d
+Needs Access: 904066dc-240f-4370-bff6-dfe9893cfa86
+Restricted: 3f80ff4f-29ea-4085-a68a-f166b8ca16ba
+Disconnected: 4239c493-5ba7-41e9-a683-49b0cc14835e
+Unknown: 9d600563-7396-473b-b056-00f77b2cb7b1",Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Tools & Accounts,1800230000018926,Tool Account ID,short_text,d3c526a3-ddc5-4e7c-a628-0fb7c83999a6,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Tools & Accounts,1800230000018926,Account Owner,short_text,df853adb-23ea-43c1-ac66-18a8d15f0c64,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Domains,1800230000018927,DNS Provider,short_text,24010c2c-a2c8-4038-860a-f105416b7f0b,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Domains,1800230000018927,Domain Registrar,short_text,77697566-b260-43cd-9f36-461ea323fdd2,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Domains,1800230000018927,Hosting Provider,short_text,8d8c061c-4f3e-4277-97bd-8cd7adc7e66c,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Domains,1800230000018927,Domain Nameservers,text,a6eaa3ff-1f59-41e0-b31b-4189419a6ed6,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Domains,1800230000018927,Hosting and DNS Accounts,list_relationship,d722c116-b919-499f-b2bb-c7295190b5a4,1800230000018926,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Domains,1800230000018927,Domain Auto Renewal,drop_down,f6f548d3-15c3-4778-90ec-28d57c46bad0,"Enabled: a84d99c9-f6df-4624-93c1-412c2fbf0a65
+Disabled: a3f5f3a7-0bc8-4cd0-9de1-29eb6c75aab0
+Unknown: ba3fddb9-ecd2-462d-b4c6-1b9b04a8cb21",Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Contacts,1800230000018928,Client Contact Role,short_text,73c6441d-7366-4565-8478-4f669ecbeb47,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Contacts,1800230000018928,Client Contact Email,email,a0801d00-45bd-442b-91cb-a825e6190ae2,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Contacts,1800230000018928,Approval Authority,text,a3539565-378e-4edb-b1a9-f64ff63034d3,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Automations,1800230000018929,Routine Last Successful Run,date,1c360983-6da4-4d71-957c-cf9e4a8ab5f2,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Automations,1800230000018929,Routine Run Status,drop_down,8cd2da82-c302-4a71-8f01-b4a76c44e57e,"Draft: c2e3f01d-e494-4b14-bba3-cbe7aa26bbe6
+Paused: 0ef8190c-57ae-4eae-aeb2-8488778fa39e
+Active: d81ff758-b0e1-4bb8-8f4f-578ebe2aaf28
+Failed: 06527d18-22a1-4f48-aaa8-2c7914b70aab
+Unknown: 10333eee-6c91-4301-9ac8-7be867e6baa7",Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Automations,1800230000018929,Routine Trigger Owner,drop_down,d3b7486d-a85e-4a70-8189-205d20a4d8e5,"ClickUp: 61d3aaea-893d-4591-979f-fbe32af7b551
+Viktor: a061c929-e5d8-4798-baec-8da522a811c4
+Duda: ddad2447-f26f-45de-a6d5-e559e966f3ca
+External: e1a5429e-72ca-4ad6-85f5-8225b45ef514
+Manual: e9c98d8e-9c34-41a0-8930-92eaabacbb26",Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Automations,1800230000018929,Routine Schedule,short_text,eb7579f7-45d9-4145-ba06-80e4ca1c79b8,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Operations,Automations,1800230000018929,Connected Tools,list_relationship,f4682f30-6813-4ad3-8204-5c20ee5638df,1800230000018926,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Google Business Profiles,1800230000018930,GBP Additional Categories,text,17ec0310-c3f2-4f34-a754-b56a6abe9f7f,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Google Business Profiles,1800230000018930,Authority Map Listing,list_relationship,18b1a397-9e9b-4878-b13c-554b92ef8aa8,1800230000018899,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Google Business Profiles,1800230000018930,GBP Business Hours,text,219b1ca2-b99f-473e-b285-9ecd3258db78,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Google Business Profiles,1800230000018930,GBP Location Resource ID,short_text,5f5b07c0-538e-4042-b282-2241b791a1a7,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Google Business Profiles,1800230000018930,GBP Management Account,list_relationship,64a007fb-8da4-4514-b25c-18044c468b34,1800230000018926,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Google Business Profiles,1800230000018930,GBP Service Areas,list_relationship,6a8d2331-73b6-45d1-a2b9-73178f99f3fa,1800230000018880,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Google Business Profiles,1800230000018930,Related Business Citations,list_relationship,6be30644-9a8d-4b42-8472-ddb95f504937,1800230000018896,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Google Business Profiles,1800230000018930,GBP Management Status,drop_down,7e41da40-5024-4ecd-ab8c-416114887ade,"Verified: 7e4fc78f-2702-4cfc-a54f-fe2b3bc0512a
+Unverified: c6b94f56-298c-41e1-860d-86f23b362340
+Suspended: 7ec1491c-0f9d-491d-8a1e-4b14e86385d2
+Needs Access: ef059cb1-a336-4560-808b-8703dfc55a29
+Unknown: 2607af36-e917-4198-b74b-06a17d50a6fd",Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Google Business Profiles,1800230000018930,GBP Website Pages,list_relationship,c96f48be-c341-4a64-b2dc-94884c056c75,1800230000018883,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Google Business Profiles,1800230000018930,GBP Primary Category,short_text,f9819734-cd29-48ec-a252-430465ab8651,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,GBP Posts,1800230000018932,GBP Post ID,short_text,330dfb07-25ed-4cab-87e3-82b2f487a4b2,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,GBP Posts,1800230000018932,GBP Post Content,text,4aabe909-3d08-404f-a1e7-08a63bde27b0,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,GBP Posts,1800230000018932,GBP Post Status,drop_down,c334c9cd-c251-4abc-bf84-4f6d6f0004f9,"Draft: b73fdb0d-06ac-43c9-87ea-eb246b614b26
+Awaiting Approval: fd132159-f4d2-4e42-b491-182a10c054a8
+Published: 16f1d9de-5a97-4735-af4d-9b792d5dbc1c
+Failed: 37b204f7-3d59-4515-935d-d0aa9755b69e
+Expired: 94bd817a-5413-4752-8d0e-d69aa4df4aeb",Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,GBP Posts,1800230000018932,Post Profile,list_relationship,fbb40374-2a6d-433f-9ae3-7a3b54f8a539,1800230000018930,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Local Rankings,1800230000018933,Ranking Profile,list_relationship,038ab967-a90f-4043-9b63-aaa925b190d1,1800230000018930,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Local Rankings,1800230000018933,Geo Grid Spacing,short_text,23c79542-f217-4400-b962-cd84fea58787,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Local Rankings,1800230000018933,Geo Grid Run ID,short_text,741ef499-9ad3-4a46-9dd8-16e5fc96237a,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Local Rankings,1800230000018933,Geo Grid Size,short_text,e022cf8a-b610-49d5-aea1-7bb59064488d,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Reporting,1800230000018934,GBP Calls,number,0857e801-f2e3-453a-a19b-fac469295d2b,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Reporting,1800230000018934,Reported Profile,list_relationship,555456e6-25a1-49dc-9007-b15460920f42,1800230000018930,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Reporting,1800230000018934,GBP Direction Requests,number,9bae89b2-12d5-4d42-a4f5-8d191e31cf2c,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Local SEO,Reporting,1800230000018934,GBP Website Clicks,number,d269de5d-303c-486b-bf3e-2e3b96d6784f,,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Business Authority Map,Reviews,1800230000018902,Reviewed Google Profile,list_relationship,c77bb86f-372c-4908-864f-3890f2b2a37e,1800230000018930,Created in sandbox; read back,Candidate only; do not import or replicate until approved.
+Google Ads,Campaigns,1800230000018922,Record Key,short_text,4c35989b-ef73-4463-b0ad-54078ec49038,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Google Ads,Campaigns,1800230000018922,Last Verified,date,0d8f4558-c794-411f-b7f5-f74655677174,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Google Ads,Campaigns,1800230000018922,Data Source,short_text,c0f4c384-3faa-4082-8b76-b21da4893459,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Google Ads,Reporting,1800230000018924,Record Key,short_text,4c35989b-ef73-4463-b0ad-54078ec49038,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Google Ads,Reporting,1800230000018924,Data Source,short_text,c0f4c384-3faa-4082-8b76-b21da4893459,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Google Ads,Reporting,1800230000018924,Report URL,url,fee21b5a-bea1-4b10-99b6-febfc57d15eb,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Google Ads,Change Log,1800230000018925,Record Key,short_text,4c35989b-ef73-4463-b0ad-54078ec49038,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Google Ads,Change Log,1800230000018925,Evidence Notes,text,47a4bdaf-9f70-4145-be78-e8bded44e9c3,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Google Ads,Change Log,1800230000018925,Completion Date,date,876967c3-418b-42b6-bffd-b3d151ed4ac0,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Operations,Tools & Accounts,1800230000018926,Record Key,short_text,4c35989b-ef73-4463-b0ad-54078ec49038,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Operations,Tools & Accounts,1800230000018926,Platform,drop_down,a4dfabec-adaa-4eae-b352-8c2bd9943ce6,,Blocked; wrong semantics,"Do not attach this field. Its exact ID is O’Hanlon Reviews > Platform, with review-site options (Google, Yelp, Thumbtack, Facebook, Other). Tools & Accounts needs a distinct Tool Platform field; Website Execution Platform remains the site-stack field."
+Operations,Tools & Accounts,1800230000018926,Last Verified,date,0d8f4558-c794-411f-b7f5-f74655677174,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Operations,Domains,1800230000018927,Record Key,short_text,4c35989b-ef73-4463-b0ad-54078ec49038,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Operations,Domains,1800230000018927,Expiry Date,date,2762e0c8-eccb-4975-9727-25c88e95e840,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Operations,Domains,1800230000018927,Last Verified,date,0d8f4558-c794-411f-b7f5-f74655677174,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Operations,Contacts,1800230000018928,Record Key,short_text,4c35989b-ef73-4463-b0ad-54078ec49038,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Operations,Contacts,1800230000018928,Last Verified,date,0d8f4558-c794-411f-b7f5-f74655677174,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Operations,Automations,1800230000018929,Record Key,short_text,4c35989b-ef73-4463-b0ad-54078ec49038,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Operations,Automations,1800230000018929,Last Verified,date,0d8f4558-c794-411f-b7f5-f74655677174,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Google Business Profiles,1800230000018930,Record Key,short_text,4c35989b-ef73-4463-b0ad-54078ec49038,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Google Business Profiles,1800230000018930,Google Place ID,short_text,77de3d51-2bbc-4b08-ba90-511a6c8c9793,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Google Business Profiles,1800230000018930,Last Verified,date,0d8f4558-c794-411f-b7f5-f74655677174,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Google Business Profiles,1800230000018930,Profile URL,url,47fff7ac-afa3-4352-928e-01bb8c252a66,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,GBP Posts,1800230000018932,Record Key,short_text,4c35989b-ef73-4463-b0ad-54078ec49038,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,GBP Posts,1800230000018932,Published Date,date,334d7d6f-d4bd-48cc-95d1-d7e984da6903,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,GBP Posts,1800230000018932,Evidence Notes,text,47a4bdaf-9f70-4145-be78-e8bded44e9c3,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Local Rankings,1800230000018933,Record Key,short_text,4c35989b-ef73-4463-b0ad-54078ec49038,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Local Rankings,1800230000018933,Keyword,short_text,0d50cdc0-b4bd-445b-bc8e-e4d6e4da4ccd,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Local Rankings,1800230000018933,Snapshot Date,date,23c520e0-8a76-46ae-99c4-06d57fc86b41,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Local Rankings,1800230000018933,Average Position,number,6fefa3f5-e3a0-41a4-9da9-a7d7de155375,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Local Rankings,1800230000018933,Data Source,short_text,c0f4c384-3faa-4082-8b76-b21da4893459,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Local Rankings,1800230000018933,Report URL,url,fee21b5a-bea1-4b10-99b6-febfc57d15eb,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Reporting,1800230000018934,Record Key,short_text,4c35989b-ef73-4463-b0ad-54078ec49038,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Reporting,1800230000018934,Reporting Month,date,a6a0c881-d056-4e5c-acc1-b5837357dfc8,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Reporting,1800230000018934,Data Source,short_text,c0f4c384-3faa-4082-8b76-b21da4893459,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Local SEO,Reporting,1800230000018934,Report URL,url,fee21b5a-bea1-4b10-99b6-febfc57d15eb,,Manual attachment required,Reuse existing definition after confirming exact semantics. No new duplicate field.
+Google Ads,Landing Pages,1800230000018923,Shared task membership,native multi-list,,1800230000018883,Pending UI verification,Original home List stays unchanged. No cloned records.
+Local SEO,Reviews,1800230000018931,Shared task membership,native multi-list,,1800230000018902,Pending UI verification,Original home List stays unchanged. No cloned records.
+Website,Tasks,1800230000018904,Related Pages,list_relationship,51920785-ef46-4830-a804-e9b7245172e6,1800230000018883,Created in sandbox; read back,Links Website Tasks to the canonical SEO Workbook > Website Pages task. Keep the same page task ID; do not create a duplicate page record.
+Website,Daily Health Log,1800230000018905,Related Tasks,list_relationship,4a278c8c-1e64-43d7-8427-10d2f13bf4d5,1800230000018904,Created in sandbox; read back,Links a health-log entry to its corrective task in Website > Tasks.
+Website,Pages,1800230000018903,Shared task membership,native multi-list,,1800230000018883,API verified; UI verification pending,SEO Workbook > Website Pages remains the home List. REST readback confirms the same task ID also appears in Website > Pages; verify UI columns/visibility before duplication.
+Operations,Tools & Accounts,1800230000018926,Tool Platform,short_text,4d9b3f5c-4f61-4ee1-bedf-976affb76c1c,,Created in sandbox; read back,Created in sandbox and verified on Tools & Accounts. Use the canonical software/service provider name. Separate from Website Execution Platform (site stack) and the Reviews Platform dropdown.

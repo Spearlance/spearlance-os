@@ -1,0 +1,54 @@
+{
+ "passed": 12,
+ "total": 12,
+ "results": [
+  {
+   "check": "the client library connects and completes the handshake",
+   "pass": true
+  },
+  {
+   "check": "the server sends its usage instructions",
+   "pass": true
+  },
+  {
+   "check": "tools are listed",
+   "pass": true
+  },
+  {
+   "check": "every tool has an input schema and read/write hints",
+   "pass": true
+  },
+  {
+   "check": "no generic or raw-access tool is offered",
+   "pass": true
+  },
+  {
+   "check": "a read tool returns structured data",
+   "pass": true
+  },
+  {
+   "check": "only the agent's assigned clients are returned",
+   "pass": true
+  },
+  {
+   "check": "client context is returned for an assigned client",
+   "pass": true
+  },
+  {
+   "check": "another client's context is refused as a tool error",
+   "pass": true
+  },
+  {
+   "check": "bad input comes back as a clear tool error",
+   "pass": true
+  },
+  {
+   "check": "an unknown tool is refused",
+   "pass": true
+  },
+  {
+   "check": "a wrong key cannot connect",
+   "pass": true
+  }
+ ]
+}

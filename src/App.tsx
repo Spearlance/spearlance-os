@@ -68,6 +68,10 @@ const BlogWriter = lazy(() => import("./pages/BlogWriter"));
 const ClientSuccessHub = lazy(() => import("./pages/ClientSuccessHub"));
 const WebsiteBuilds = lazy(() => import("./pages/WebsiteBuilds"));
 const WebsiteBuildDetail = lazy(() => import("./pages/WebsiteBuildDetail"));
+const FulfillmentOverview = lazy(() => import("./pages/fulfillment/FulfillmentOverview"));
+const FulfillmentModule = lazy(() => import("./pages/fulfillment/FulfillmentModule"));
+const AutomationRegistry = lazy(() => import("./pages/fulfillment/AutomationRegistry"));
+const AgentChat = lazy(() => import("./pages/AgentChat"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -158,6 +162,10 @@ const App = () => (
                       <Route path="/success-hub" element={<MainLayout><ClientSuccessHub /></MainLayout>} />
                       <Route path="/website/builds" element={<MainLayout><WebsiteBuilds /></MainLayout>} />
                       <Route path="/website/builds/:id" element={<MainLayout><WebsiteBuildDetail /></MainLayout>} />
+                      <Route path="/fulfillment" element={<MainLayout><FulfillmentOverview /></MainLayout>} />
+                      <Route path="/fulfillment/automations" element={<MainLayout><AutomationRegistry /></MainLayout>} />
+                      <Route path="/fulfillment/:moduleSlug" element={<MainLayout><FulfillmentModule /></MainLayout>} />
+                      <Route path="/agent" element={<MainLayout><AgentChat /></MainLayout>} />
                       <Route path="/calendar/callback" element={<CalendarCallback />} />
                       {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                       <Route path="*" element={<MainLayout><NotFound /></MainLayout>} />

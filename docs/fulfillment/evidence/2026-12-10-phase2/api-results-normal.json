@@ -1,0 +1,492 @@
+{
+ "which": "all",
+ "mode": "normal",
+ "passed": 92,
+ "total": 92,
+ "results": [
+  {
+   "check": "api: no token is refused (401)",
+   "pass": true,
+   "detail": "401 {'ok': False, 'error': {'code': 'UNAUTHENTICATED', 'message': 'A bearer token is required.'}, 'meta': {'request_id': '1885d3c3-40fa-48cc-b3ec-312d680a8dd5', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: public (anon) key as token is refused (401)",
+   "pass": true,
+   "detail": "401 {'ok': False, 'error': {'code': 'UNAUTHENTICATED', 'message': 'The token is missing, invalid or expired.'}, 'meta': {'request_id': '28446ec6-c51f-4604-b859-f92b28fa95a1', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: tampered token is refused (401)",
+   "pass": true,
+   "detail": "401 {'code': 'UNAUTHORIZED_ASYMMETRIC_JWT', 'message': 'Invalid JWT'}"
+  },
+  {
+   "check": "api: designer (assigned to the client) is refused on list_clients",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': 'b0c05c71-6f05-4a40-abe6-a7a44898bff9', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: designer (assigned to the client) is refused on get_client_context",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': '9f8c102b-47ea-488c-b66b-23898cf193c1', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: designer (assigned to the client) is refused on list_buyer_questions",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': '73f9a583-8095-4e78-8b58-498ef30406b3', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: designer (assigned to the client) is refused on list_website_pages",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': 'e355e20b-7a03-465c-8b6e-d6e33810314d', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: client (assigned to the client) is refused on list_clients",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': '9cfb44bf-e9bd-45b1-b0c3-11ce575120d9', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: client (assigned to the client) is refused on get_client_context",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': '0021a2a3-0b65-4810-9b25-4628d8f51d31', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: client (assigned to the client) is refused on list_buyer_questions",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': '1fe91a7f-37fc-407f-8556-984c10abad3f', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: client (assigned to the client) is refused on list_website_pages",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': '4a9589ea-163a-4c09-91b8-4162087b2817', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: fmm list_clients returns only the assigned client",
+   "pass": true,
+   "detail": "200 ['Demo Construction Co']"
+  },
+  {
+   "check": "api: response names the Dev environment",
+   "pass": true,
+   "detail": "{'request_id': 'bf60b569-04e3-4f29-b8db-ef7538322b5c', 'environment': 'zlljsdaxsggkasvympku'}"
+  },
+  {
+   "check": "api: fmm context: website, seo, aeo active; authority paused and not active; ads not available",
+   "pass": true,
+   "detail": "200 {'website': {'module_key': 'website', 'label': 'Website Management', 'available': True, 'state': 'active', 'active': True, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'seo': {'module_key': 'seo', 'label': 'SEO Workbook', 'available': True, 'state': 'active', 'active': True, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'aeo': {'module_key': 'aeo', 'label': 'AEO Buyer Question Map', 'available': True, 'state': 'active', 'active': True, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'authority': {'module_key': 'authority', 'label': 'Business Authority Map', 'available': True, 'state': 'paused', 'active': False, 'effective_from': '2026-12-01', 'effective_to': None, 'approved_cadence': None}, 'ai_visibility': {'module_key': 'ai_visibility', 'label': 'AI Visibility Tracking', 'available': True, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'local_seo': {'module_key': 'local_seo', 'label': 'Local SEO / Google Business Profile Management', 'available': False, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'google_ads': {'module_key': 'google_ads', 'label': 'Google Ads Management', 'available': False, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}}"
+  },
+  {
+   "check": "api: context counts separate unknown (5) from unanswered (3)",
+   "pass": true,
+   "detail": "{'total': 16, 'unknown': 5, 'unanswered': 3, 'partial': 4, 'adequate': 3, 'needs_review': 1}"
+  },
+  {
+   "check": "api: context lists 4 services, 3 service areas, 8 pages",
+   "pass": true,
+   "detail": "{'website_pages': 8, 'buyer_questions_by_coverage': {'total': 16, 'unknown': 5, 'unanswered': 3, 'partial': 4, 'adequate': 3, 'needs_review': 1}}"
+  },
+  {
+   "check": "api: fmm list_buyer_questions returns 16 questions and 5 stages",
+   "pass": true,
+   "detail": "200 16"
+  },
+  {
+   "check": "api: no other client's data in the response",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "api: unknown questions are not evaluated and not flagged as gaps",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "api: unanswered questions are evaluated and flagged as confirmed gaps",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "api: current state uses the latest evaluation (adequate, 4), not the older unanswered one",
+   "pass": true,
+   "detail": "{'id': '5eed0000-0000-4000-8000-0000000000da', 'question_text': 'How much does a roof replacement cost in Concord NH?', 'locale': 'en-US', 'intent': 'commercial', 'stage_key': 'purchase_decision', 'client_stage_text': 'Ready to buy', 'topic': 'Roofing', 'priority': 'high', 'status': 'active', 'data_"
+  },
+  {
+   "check": "api: filter {\"coverage_state\": \"unknown\"} -> 5",
+   "pass": true,
+   "detail": "200 got 5"
+  },
+  {
+   "check": "api: filter {\"coverage_state\": \"unanswered\"} -> 3",
+   "pass": true,
+   "detail": "200 got 3"
+  },
+  {
+   "check": "api: filter {\"stage_key\": \"unstaged\"} -> 2",
+   "pass": true,
+   "detail": "200 got 2"
+  },
+  {
+   "check": "api: filter {\"stage_key\": \"purchase_decision\"} -> 3",
+   "pass": true,
+   "detail": "200 got 3"
+  },
+  {
+   "check": "api: filter {\"evidence_type\": \"heard\"} -> 7",
+   "pass": true,
+   "detail": "200 got 7"
+  },
+  {
+   "check": "api: filter {\"service_id\": \"5eed0000-0000-4000-8000-0000000000b1\"} -> 9",
+   "pass": true,
+   "detail": "200 got 9"
+  },
+  {
+   "check": "api: filter {\"service_area_id\": \"5eed0000-0000-4000-8000-0000000000c1\"} -> 3",
+   "pass": true,
+   "detail": "200 got 3"
+  },
+  {
+   "check": "api: filter {\"page_id\": \"5eed0000-0000-4000-8000-0000000000a2\"} -> 4",
+   "pass": true,
+   "detail": "200 got 4"
+  },
+  {
+   "check": "api: filter {\"search\": \"roof\"} -> 9",
+   "pass": true,
+   "detail": "200 got 9"
+  },
+  {
+   "check": "api: filter {\"search\": \"100%_x\"} -> 0",
+   "pass": true,
+   "detail": "200 got 0"
+  },
+  {
+   "check": "api: filter {\"service_id\": \"5eed0000-0000-4000-8000-0000000000b1\", \"page_id\": \"5eed0000-0000-4000-8000-0000000000a2\", \"coverage_state\": \"adequate\"} -> 3",
+   "pass": true,
+   "detail": "200 got 3"
+  },
+  {
+   "check": "api: paging: 5 then the next 5, no overlap",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "api: list_website_pages returns 8 pages; the roof page appears once",
+   "pass": true,
+   "detail": "200 8"
+  },
+  {
+   "check": "api: the one roof page carries its service, its market and 4 buyer questions",
+   "pass": true,
+   "detail": "[{'id': '5eed0000-0000-4000-8000-0000000000a2', 'url': 'https://demo-construction.invalid/roof-replacement', 'page_path': '/roof-replacement', 'page_title': 'Roof Replacement in Concord NH', 'h1': 'Roof Replacement in Concord NH', 'page_type': 'service', 'content_status': 'published', 'index_status'"
+  },
+  {
+   "check": "api: no other client's data in the pages response",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "api: pages filter {\"service_id\": \"5eed0000-0000-4000-8000-0000000000b1\"} -> 3",
+   "pass": true,
+   "detail": "200 got 3"
+  },
+  {
+   "check": "api: pages filter {\"service_area_id\": \"5eed0000-0000-4000-8000-0000000000c1\"} -> 2",
+   "pass": true,
+   "detail": "200 got 2"
+  },
+  {
+   "check": "api: pages filter {\"page_type\": \"service\"} -> 3",
+   "pass": true,
+   "detail": "200 got 3"
+  },
+  {
+   "check": "api: pages filter {\"search\": \"roof\"} -> 3",
+   "pass": true,
+   "detail": "200 got 3"
+  },
+  {
+   "check": "api: pages filter {\"service_id\": \"5eed0000-0000-4000-8000-0000000000b1\", \"service_area_id\": \"5eed0000-0000-4000-8000-0000000000c1\"} -> 1",
+   "pass": true,
+   "detail": "200 got 1"
+  },
+  {
+   "check": "api: fmm asking for another client on get_client_context -> FORBIDDEN, no data",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}, 'meta': {'request_id': '13921f46-3adb-492a-abf1-ea80dd2bfbf7', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: fmm asking for another client on list_buyer_questions -> FORBIDDEN, no data",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}, 'meta': {'request_id': 'a7d3f923-5408-41b8-ba02-875576e97a67', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: fmm asking for another client on list_website_pages -> FORBIDDEN, no data",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}, 'meta': {'request_id': '81fb4dc9-66f5-4c2b-8638-4c5e1be1d697', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: a client that does not exist gets the same answer as one that is not yours",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "api: filtering by another client's record id returns nothing",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "api: admin context for Sunshine Dental: ai_visibility active, aeo not, question counts withheld",
+   "pass": true,
+   "detail": "200 {'website': {'module_key': 'website', 'label': 'Website Management', 'available': True, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'seo': {'module_key': 'seo', 'label': 'SEO Workbook', 'available': True, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'aeo': {'module_key': 'aeo', 'label': 'AEO Buyer Question Map', 'available': True, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'authority': {'module_key': 'authority', 'label': 'Business Authority Map', 'available': True, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'ai_visibility': {'module_key': 'ai_visibility', 'label': 'AI Visibility Tracking', 'available': True, 'state': 'active', 'active': True, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'local_seo': {'module_key': 'local_seo', 'label': 'Local SEO / Google Business Profile Management', 'available': False, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'google_ads': {'module_key': 'google_ads', 'label': 'Google Ads Management', 'available': False, 'state': 'configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}}"
+  },
+  {
+   "check": "api: admin list_buyer_questions for a client without AEO -> MODULE_DISABLED, no data (a question row exists)",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'MODULE_DISABLED', 'message': 'This client does not have an active module for this request (needs one of: aeo).', 'details': {'required_any_of': ['aeo']}}, 'meta': {'request_id': '3c6ab16c-9c6f-4d39-8c18-ebb841bfbece', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: admin list_website_pages for a client without Website/SEO/AEO -> MODULE_DISABLED",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'MODULE_DISABLED', 'message': 'This client does not have an active module for this request (needs one of: website, seo, aeo).', 'details': {'required_any_of': ['website', 'seo', 'aeo']}}, 'meta': {'request_id': '34d7e4db-34fc-43f3-b639-c2c6493b5633', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: admin list_clients returns every client",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "api: unknown operation -> UNKNOWN_OPERATION",
+   "pass": true,
+   "detail": "404 {'ok': False, 'error': {'code': 'UNKNOWN_OPERATION', 'message': 'No such operation.', 'details': {'available': ['list_clients', 'get_client_context', 'list_website_pages', 'list_buyer_questions']}}, 'meta': {'request_id': 'c7fdf0f9-60e3-4d00-8aa6-963a47ffe6b2', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: raw SQL style operation -> UNKNOWN_OPERATION",
+   "pass": true,
+   "detail": "404 {'ok': False, 'error': {'code': 'UNKNOWN_OPERATION', 'message': 'No such operation.', 'details': {'available': ['list_clients', 'get_client_context', 'list_website_pages', 'list_buyer_questions']}}, 'meta': {'request_id': 'c8c3b6a6-2434-4ff8-8289-65f7f7168e91', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: prototype name as operation -> UNKNOWN_OPERATION",
+   "pass": true,
+   "detail": "404 {'ok': False, 'error': {'code': 'UNKNOWN_OPERATION', 'message': 'No such operation.', 'details': {'available': ['list_clients', 'get_client_context', 'list_website_pages', 'list_buyer_questions']}}, 'meta': {'request_id': '9d96c1ef-47e0-43b8-942b-1403c5e6e927', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: extra field in input -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': '', 'message': \"Unrecognized key(s) in object: 'table'\"}]}, 'meta': {'request_id': '492068ac-c65c-46c6-83fc-1b2f9381cb0f', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: extra top-level field -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'Unknown top-level fields.', 'details': {'fields': ['as_user']}}, 'meta': {'request_id': '2cbc0f67-b31a-4a83-8c80-44fc0aa8ec60', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: client_id not a uuid -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': 'client_id', 'message': 'Invalid uuid'}]}, 'meta': {'request_id': 'be248049-3601-416e-9458-7150d8314dd6', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: limit over the cap -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': 'limit', 'message': 'Number must be less than or equal to 200'}]}, 'meta': {'request_id': '3a26aa1a-b204-41c9-b5b1-7108f30b606c', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: made-up stage -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': 'stage_key', 'message': \"Invalid enum value. Expected 'problem_awareness' | 'solution_discovery' | 'provider_comparison' | 'purchase_decision' | 'post_purchase' | 'unstaged', received 'x'\"}]}, 'meta': {'request_id': '75ecbb43-2eed-43f2-b23b-a1aee79949b6', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: bad cursor -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The cursor is not valid.'}, 'meta': {'request_id': '50737bd5-8055-42b3-abf9-fe45e1964962', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: missing client_id -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': 'client_id', 'message': 'Required'}]}, 'meta': {'request_id': 'a1a6d09f-a057-405a-8d24-636d96be71b3', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: body that is not JSON -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request body must be JSON.'}, 'meta': {'request_id': '26e56eee-2977-4908-83d0-39b207546551', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: GET is refused (405)",
+   "pass": true,
+   "detail": "405"
+  },
+  {
+   "check": "api: filter syntax in the search text is treated as text",
+   "pass": true,
+   "detail": "200 {'ok': True, 'data': {'stages': [{'key': 'problem_awareness', 'label': 'Problem Awareness', 'sort_order': 1}, {'key': 'solution_discovery', 'label': 'Solution Discovery', 'sort_order': 2}, {'key': 'provider_comparison', 'label': 'Provider Comparison', 'sort_order': 3}, {'key': 'purchase_decision', 'label': 'Purchase Decision', 'sort_order': 4}, {'key': 'post_purchase', 'label': 'Post-Purchase', 'sort_order': 5}], 'questions': [], 'next_cursor': None}, 'meta': {'request_id': '996e3bc1-3354-429f-8a17-320aa05a89d4', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: filter syntax in the page search is treated as text",
+   "pass": true,
+   "detail": "200 {'ok': True, 'data': {'pages': [], 'next_cursor': None}, 'meta': {'request_id': '16070f1a-05ba-42f1-ba37-b9e8d2318f57', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "mcp: initialize returns server info, tools capability and names the Dev environment",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'protocolVersion': '2025-06-18', 'capabilities': {'tools': {'listChanged': False}}, 'serverInfo': {'name': 'spearlance-fulfillment', 'version': '0.2.0'}, 'instructions': \"SpearlanceOS Fulfillment, environment zlljsdaxsggkasvympku. Read-only tools. Start with list_clients, then get_client_context. A client_id only filters; access comes from your account. Coverage 'unknown' means not evaluated and is not a gap.\"}}"
+  },
+  {
+   "check": "mcp: notification gets 202 and no body",
+   "pass": true,
+   "detail": "202 None"
+  },
+  {
+   "check": "mcp: tools/list returns exactly the four read tools",
+   "pass": true,
+   "detail": "['get_client_context', 'list_buyer_questions', 'list_clients', 'list_website_pages']"
+  },
+  {
+   "check": "mcp: every tool is marked read-only and refuses unknown arguments",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "mcp: no tool name suggests writing or generic access",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "mcp: resources/list is not offered",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'error': {'code': -32601, 'message': 'Method not found.'}}"
+  },
+  {
+   "check": "mcp: prompts/list is not offered",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'error': {'code': -32601, 'message': 'Method not found.'}}"
+  },
+  {
+   "check": "mcp: tools/execute_sql is not offered",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'error': {'code': -32601, 'message': 'Method not found.'}}"
+  },
+  {
+   "check": "mcp: no token is refused (401)",
+   "pass": true,
+   "detail": "401 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'UNAUTHENTICATED: A bearer token is required.'}}"
+  },
+  {
+   "check": "mcp: public (anon) key as token is refused (401)",
+   "pass": true,
+   "detail": "401 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'UNAUTHENTICATED: The token is missing, invalid or expired.'}}"
+  },
+  {
+   "check": "mcp: designer cannot even list tools (403)",
+   "pass": true,
+   "detail": "403 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'FORBIDDEN: This account cannot use Fulfillment.'}}"
+  },
+  {
+   "check": "mcp: designer cannot call a tool (403)",
+   "pass": true,
+   "detail": "403 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'FORBIDDEN: This account cannot use Fulfillment.'}}"
+  },
+  {
+   "check": "mcp: client cannot even list tools (403)",
+   "pass": true,
+   "detail": "403 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'FORBIDDEN: This account cannot use Fulfillment.'}}"
+  },
+  {
+   "check": "mcp: client cannot call a tool (403)",
+   "pass": true,
+   "detail": "403 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'FORBIDDEN: This account cannot use Fulfillment.'}}"
+  },
+  {
+   "check": "mcp: fmm list_clients returns only the assigned client",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"clients\":[{\"id\":\"00000000-0000-0000-0000-0000000000c2\",\"name\":\"Demo Construction Co\",\"website_url\":\"https://demo-construction.invalid\",\"modules\":[{\"module_key\":\"website\",\"state\":\"active\",\"effective_from\":null,\"effective_to\":null},{\"module_key\":\"seo\",\"state\":\"active\",\"effective_from\":null,\"effective_to\":null},{\"module_key\":\"authority\",\"state\":\"paused\",\"effective_from\":\"2026-12-01\",\"effective_to\":null},{\"module_key\":\"aeo\",\"state\":\"active\",\"effective_from\":null,\"effective_to\":null}]}],\"note\":\"A module is usable only when its state is active and today is inside its effective dates. Use get_client_context for the checked answer.\"}'}], 'structuredContent': {'clients': [{'id': '00000000-0000-0000-0000-0000000000c2', 'name': 'Demo Construction Co', 'website_url': 'https://demo-construction.invalid', 'modules': [{'module_key': 'website', 'state': 'active', 'effective_from': None, 'effective_to': None}, {'module_key': 'seo', 'state': 'active', 'effective_from': None, 'effective_to': None}, {'module_key': 'authority', 'state': 'paused', 'effective_from': '2026-12-01', 'effective_to': None}, {'module_key': 'aeo', 'state': 'active', 'effective_from': None, 'effective_to': None}]}], 'note': 'A module is usable only when its state is active and today is inside its effective dates. Use get_client_context for the checked answer.'}, 'isError': False}}"
+  },
+  {
+   "check": "mcp: text content is the same data as structured content",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "mcp: fmm list_buyer_questions returns 16 questions; unknown 5, unanswered 3",
+   "pass": true,
+   "detail": "200 16"
+  },
+  {
+   "check": "mcp: no other client's data in the tool result",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "mcp: list_website_pages filtered by service returns 3 pages",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "mcp: get_client_context returns modules and counts",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "mcp: fmm calling get_client_context for another client -> FORBIDDEN tool error, no data",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"You do not have access to this client.\"}}'}], 'structuredContent': {'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}}, 'isError': True}}"
+  },
+  {
+   "check": "mcp: fmm calling list_buyer_questions for another client -> FORBIDDEN tool error, no data",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"You do not have access to this client.\"}}'}], 'structuredContent': {'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}}, 'isError': True}}"
+  },
+  {
+   "check": "mcp: fmm calling list_website_pages for another client -> FORBIDDEN tool error, no data",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"You do not have access to this client.\"}}'}], 'structuredContent': {'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}}, 'isError': True}}"
+  },
+  {
+   "check": "mcp: admin calling list_buyer_questions for a client without AEO -> MODULE_DISABLED",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"error\":{\"code\":\"MODULE_DISABLED\",\"message\":\"This client does not have an active module for this request (needs one of: aeo).\",\"details\":{\"required_any_of\":[\"aeo\"]}}}'}], 'structuredContent': {'error': {'code': 'MODULE_DISABLED', 'message': 'This client does not have an active module for this request (needs one of: aeo).', 'details': {'required_any_of': ['aeo']}}}, 'isError': True}}"
+  },
+  {
+   "check": "mcp: calling a tool that does not exist is refused",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'error': {'code': -32602, 'message': 'Unknown tool.'}}"
+  },
+  {
+   "check": "mcp: unknown argument -> INVALID_INPUT tool error",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"The request did not match what this operation accepts.\",\"details\":[{\"path\":\"\",\"message\":\"Unrecognized key(s) in object: \\'sql\\'\"}]}}'}], 'structuredContent': {'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': '', 'message': \"Unrecognized key(s) in object: 'sql'\"}]}}, 'isError': True}}"
+  },
+  {
+   "check": "mcp: GET is refused (405): no stream, no session",
+   "pass": true,
+   "detail": "405"
+  },
+  {
+   "check": "mcp: batch of two requests gets two replies",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "timing": "api list_buyer_questions",
+   "median_ms": 934,
+   "min_ms": 766,
+   "max_ms": 989
+  },
+  {
+   "timing": "api list_website_pages",
+   "median_ms": 954,
+   "min_ms": 914,
+   "max_ms": 1376
+  },
+  {
+   "timing": "api get_client_context",
+   "median_ms": 875,
+   "min_ms": 763,
+   "max_ms": 955
+  },
+  {
+   "timing": "mcp tools/call list_buyer_questions",
+   "median_ms": 886,
+   "min_ms": 751,
+   "max_ms": 1486
+  }
+ ]
+}

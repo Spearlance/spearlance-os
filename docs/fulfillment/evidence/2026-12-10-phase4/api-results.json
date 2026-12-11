@@ -1,0 +1,433 @@
+{
+ "run": "20261210093728",
+ "environment": "dev zlljsdaxsggkasvympku",
+ "passed": 106,
+ "total": 106,
+ "seo_task_with_source": "MAPPING_MISSING",
+ "results": [
+  {
+   "check": "seo workbook: an assigned agent reads the summary",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: keywords carry target pages and the latest measured position",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: a keyword never measured has a null position, not zero",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: desktop and mobile are separate keyword records",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: paging returns the next page without repeats",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: section rankings reads",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: section competitors reads",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: section keyword_gaps reads",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: section technical_issues reads",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: section reports reads",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: a site-wide issue is shown as site-wide with no address",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: competitor rows do not carry internal notes fields",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: an agent adds a keyword",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: the same keyword again (other case and spacing) updates the same record",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: an agent cannot mark a keyword verified",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: the account manager verifies it and confirms the target page",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: a target page that is not this client's is refused",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: an unknown device is refused",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: an unexpected field is refused",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: an agent of another client cannot write",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: an agent of another client cannot read",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: a client without the SEO module answers MODULE_DISABLED",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: writes are refused without the module too",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: a web designer is refused",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: no token is refused",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: an agent records an issue; the address is normalized and linked to its page",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: resolving updates the same issue",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: reporting it open again marks it regressed",
+   "pass": true
+  },
+  {
+   "check": "seo workbook: a malformed issue type is refused",
+   "pass": true
+  },
+  {
+   "check": "authority map: the graph is centred on the business entity",
+   "pass": true
+  },
+  {
+   "check": "authority map: the graph holds every kind of record",
+   "pass": true
+  },
+  {
+   "check": "authority map: every node and edge has a state",
+   "pass": true
+  },
+  {
+   "check": "authority map: opportunities are always proposals, and a won one is no longer shown as one",
+   "pass": true
+  },
+  {
+   "check": "authority map: every edge joins two nodes that are in the graph",
+   "pass": true
+  },
+  {
+   "check": "authority map: a competitor's maps listing is not drawn as the client's",
+   "pass": true
+  },
+  {
+   "check": "authority map: totals count backlinks and reviews",
+   "pass": true
+  },
+  {
+   "check": "authority map: table entities reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: table profiles reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: table memberships reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: table credentials reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: table citations reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: table maps_listings reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: table media_features reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: table projects reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: table reviews reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: table backlinks reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: table baselines reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: table opportunities reads",
+   "pass": true
+  },
+  {
+   "check": "authority map: an unknown record type is refused (no free table name)",
+   "pass": true
+  },
+  {
+   "check": "authority map: search narrows a table",
+   "pass": true
+  },
+  {
+   "check": "authority map: an agent proposes an opportunity",
+   "pass": true
+  },
+  {
+   "check": "authority map: the same key again updates it and keeps its service links",
+   "pass": true
+  },
+  {
+   "check": "authority map: an agent cannot set stage approved",
+   "pass": true
+  },
+  {
+   "check": "authority map: an agent cannot set stage won",
+   "pass": true
+  },
+  {
+   "check": "authority map: the account manager approves it",
+   "pass": true
+  },
+  {
+   "check": "authority map: a second primary business is refused",
+   "pass": true
+  },
+  {
+   "check": "authority map: an agent adds an expert, unverified",
+   "pass": true
+  },
+  {
+   "check": "authority map: an agent adds a profile to that expert",
+   "pass": true
+  },
+  {
+   "check": "authority map: a profile for an entity that is not this client's is refused",
+   "pass": true
+  },
+  {
+   "check": "authority map: a non-http profile address is refused",
+   "pass": true
+  },
+  {
+   "check": "authority map: an agent of another client cannot read the map",
+   "pass": true
+  },
+  {
+   "check": "authority map: a client without the Authority module answers MODULE_DISABLED",
+   "pass": true
+  },
+  {
+   "check": "website: an agent reads the overview",
+   "pass": true
+  },
+  {
+   "check": "website: tools are listed without credentials, notes or cost",
+   "pass": true
+  },
+  {
+   "check": "website: an agent is not shown client contacts",
+   "pass": true
+  },
+  {
+   "check": "website: the account manager is shown client contacts",
+   "pass": true
+  },
+  {
+   "check": "website: the health log has one record per site per day",
+   "pass": true
+  },
+  {
+   "check": "website: a failed day reads fail with its finding",
+   "pass": true
+  },
+  {
+   "check": "website: untested checks read unknown, and the day counts only what was tested",
+   "pass": true
+  },
+  {
+   "check": "website: the log can be filtered by result",
+   "pass": true
+  },
+  {
+   "check": "website: an agent reports measurements; results are worked out by rule",
+   "pass": true
+  },
+  {
+   "check": "website: checks that were not measured stay unknown",
+   "pass": true
+  },
+  {
+   "check": "website: the site is stored as a normalized root",
+   "pass": true
+  },
+  {
+   "check": "website: a second report the same day updates the same record",
+   "pass": true
+  },
+  {
+   "check": "website: new results are added and tested results are not erased",
+   "pass": true
+  },
+  {
+   "check": "website: a stated result cannot overwrite what was measured earlier that day... only measurements or a later test can",
+   "pass": true
+  },
+  {
+   "check": "website: when a measurement and a stated result disagree, the measurement wins",
+   "pass": true
+  },
+  {
+   "check": "website: a day with nothing measured is unknown, not a pass",
+   "pass": true
+  },
+  {
+   "check": "website: a page address is refused as a site",
+   "pass": true
+  },
+  {
+   "check": "website: an impossible date is refused",
+   "pass": true
+  },
+  {
+   "check": "website: a date older than a week is refused",
+   "pass": true
+  },
+  {
+   "check": "website: an unknown measurement field is refused",
+   "pass": true
+  },
+  {
+   "check": "website: an agent of another client cannot report health",
+   "pass": true
+  },
+  {
+   "check": "website: a client without the Website module answers MODULE_DISABLED",
+   "pass": true
+  },
+  {
+   "check": "routines: an agent reads the register",
+   "pass": true
+  },
+  {
+   "check": "routines: an active routine can report a run and its state is unchanged",
+   "pass": true
+  },
+  {
+   "check": "routines: a routine that is only proposed cannot report a run",
+   "pass": true
+  },
+  {
+   "check": "routines: an unregistered routine is refused",
+   "pass": true
+  },
+  {
+   "check": "routines: there is no field to change a routine's state",
+   "pass": true
+  },
+  {
+   "check": "routines: a web designer is refused",
+   "pass": true
+  },
+  {
+   "check": "tasks: a task can point at a technical issue... if the module has a ClickUp list",
+   "pass": true
+  },
+  {
+   "check": "tasks: a task can point at a health record",
+   "pass": true
+  },
+  {
+   "check": "tasks: a task cannot point at a record that is not this client's",
+   "pass": true
+  },
+  {
+   "check": "mcp: initialize answers with the new version",
+   "pass": true
+  },
+  {
+   "check": "mcp: exactly the 25 expected tools are offered",
+   "pass": true
+  },
+  {
+   "check": "mcp: no SQL, generic update, delete, approve or publish tool exists",
+   "pass": true
+  },
+  {
+   "check": "mcp: every tool refuses unknown fields and marks itself non-destructive",
+   "pass": true
+  },
+  {
+   "check": "mcp: read tools are marked read-only and write tools are not",
+   "pass": true
+  },
+  {
+   "check": "mcp: a second agent reads the map through MCP",
+   "pass": true
+  },
+  {
+   "check": "mcp: the health log reads through MCP",
+   "pass": true
+  },
+  {
+   "check": "mcp: a write through MCP updates the same record the API created",
+   "pass": true
+  },
+  {
+   "check": "mcp: another client's agent gets a structured FORBIDDEN through MCP",
+   "pass": true
+  },
+  {
+   "check": "mcp: an agent cannot mark an opportunity won through MCP either",
+   "pass": true
+  },
+  {
+   "check": "phase 2 and 3 unchanged: buyer questions still read",
+   "pass": true
+  },
+  {
+   "check": "phase 2 and 3 unchanged: tasks still read",
+   "pass": true
+  },
+  {
+   "check": "phase 2 and 3 unchanged: each agent still sees only its own client",
+   "pass": true
+  }
+ ]
+}

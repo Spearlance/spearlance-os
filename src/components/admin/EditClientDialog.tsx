@@ -38,6 +38,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2, Building2, Globe, Calendar, Clock, Copy, CreditCard } from "lucide-react";
 import { ClientLogoUpload } from "./ClientLogoUpload";
 import { AssetShareSettings } from "./AssetShareSettings";
+import { FulfillmentModulesSection } from "./FulfillmentModulesSection";
+import { useFeatureFlag } from "@/contexts/FeatureFlagContext";
+import { FULFILLMENT_FLAG } from "@/lib/fulfillment/modules";
 import { format } from "date-fns";
 
 const clientEditSchema = z.object({
@@ -81,6 +84,7 @@ interface EditClientDialogProps {
 
 export function EditClientDialog({ client, assignedUsers, onClientUpdated }: EditClientDialogProps) {
   const [open, setOpen] = useState(false);
+  const fulfillmentEnabled = useFeatureFlag(FULFILLMENT_FLAG);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>(
     assignedUsers.map(u => u.id)
@@ -597,6 +601,13 @@ export function EditClientDialog({ client, assignedUsers, onClientUpdated }: Edi
                 </div>
               </div>
             </div>
+
+            {fulfillmentEnabled && (
+              <>
+                <Separator />
+                <FulfillmentModulesSection clientId={client.id} />
+              </>
+            )}
 
             <Separator />
 
