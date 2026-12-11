@@ -1,6 +1,7 @@
-// The list of past conversations, kept in this browser only. The messages
-// themselves are not stored here: they are replayed from the agent's own
-// session stream. A server-side conversation store is a later step (gap G3).
+// The list of past conversations. It is kept in this browser, and where agent
+// memory is set up it is topped up from the server record (so a conversation
+// started in another browser appears here too). The messages themselves are
+// not stored here: they are replayed from the agent's own session stream.
 
 export interface SavedConversation {
   sessionId: string;
@@ -49,6 +50,20 @@ export function touchConversation(userId: string, sessionId: string, title?: str
     updatedAt: new Date().toISOString(),
   };
   return save(userId, [entry, ...list.filter((c) => c.sessionId !== sessionId)]);
+}
+
+/** Adds conversations the server knows about and this browser does not. Never renames or reorders the ones already here. */
+export function mergeServerConversations(
+  userId: string,
+  rows: Array<{ session_key: string; title: string | null; last_message_at: string | null; created_at: string }>,
+): SavedConversation[] {
+  const list = loadConversations(userId);
+  const known = new Set(list.map((c) => c.sessionId));
+  const added = rows
+    .filter((r) => r && typeof r.session_key === "string" && !known.has(r.session_key))
+    .map((r) => ({ sessionId: r.session_key, title: titleFrom(r.title ?? ""), updatedAt: r.last_message_at ?? r.created_at }));
+  if (added.length === 0) return list;
+  return save(userId, [...list, ...added].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
 }
 
 export function removeConversation(userId: string, sessionId: string): SavedConversation[] {

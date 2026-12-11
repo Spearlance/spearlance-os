@@ -17,11 +17,13 @@
 //   POST /agent-chat/session/:id/cancel       stop the running turn
 //   GET  /agent-chat/session/:id/stream       NDJSON event stream (startIndex=<line>)
 //
-// Known limits: a session is addressed by its id alone, so any admin who holds
-// an id can read that conversation (ids are unguessable; per-user ownership
-// belongs with the conversation store, gap G3). There is no rate limit here.
+// Ownership: a new session is recorded as the caller's conversation (table
+// agent_conversations), and a session recorded for someone else is refused.
+// On a project without that table the check is skipped and a session is
+// addressed by its id alone (ids are unguessable). There is no rate limit here.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.75.0";
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.75.0";
 
 const SESSION_ID = "[A-Za-z0-9_-]{8,80}";
 const ROUTES: Array<{ method: string; pattern: RegExp }> = [
@@ -40,15 +42,18 @@ const CORS = {
   "Access-Control-Max-Age": "600",
 };
 
-function fail(status: number, code: string, message: string): Response {
+function failResponse(status: number, code: string, message: string): Response {
   return new Response(JSON.stringify({ ok: false, error: { code, message } }), {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS },
   });
 }
 
-/** Returns null when the caller is a signed-in admin, otherwise the refusal. */
-async function refuseUnlessAdmin(req: Request): Promise<Response | null> {
+const fail = failResponse;
+
+/** Returns the caller's database client when they are a signed-in admin, otherwise the refusal. */
+async function adminOrRefusal(req: Request): Promise<{ db: SupabaseClient } | { refusal: Response }> {
+  const fail = (status: number, code: string, message: string) => ({ refusal: failResponse(status, code, message) });
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return fail(401, "UNAUTHENTICATED", "A bearer token is required.");
   const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
@@ -64,7 +69,28 @@ async function refuseUnlessAdmin(req: Request): Promise<Response | null> {
     return fail(503, "UPSTREAM_UNAVAILABLE", "Your access could not be checked. Try again.");
   }
   if (isAdmin !== true) return fail(403, "FORBIDDEN", "Only an admin can talk to the agent.");
-  return null;
+  return { db };
+}
+
+// Conversation records (migration 20261214110000). Until that migration is on a
+// project these calls fail and are skipped, and the relay behaves as before.
+
+/** False only when the session is known to belong to someone else. */
+async function mayUseSession(db: SupabaseClient, sessionId: string): Promise<boolean> {
+  const { data, error } = await db.rpc("fulfillment_agent_session_access", { _session_key: sessionId });
+  if (error) return true;
+  return data !== "other";
+}
+
+/** Records a new session as the caller's conversation. Never blocks the chat. */
+async function claimSession(db: SupabaseClient, sessionId: string, requestBody: string | undefined): Promise<void> {
+  let title: string | null = null;
+  try {
+    const message = (JSON.parse(requestBody ?? "{}") as { message?: unknown }).message;
+    if (typeof message === "string") title = message.replace(/\s+/g, " ").trim().slice(0, 80) || null;
+  } catch { /* no title */ }
+  const { error } = await db.rpc("fulfillment_record_agent_conversation", { _session_key: sessionId, _channel: "app", _title: title });
+  if (error && error.code !== "PGRST202") console.error("[agent-chat] conversation not recorded:", error.code, error.message);
 }
 
 Deno.serve(async (req: Request) => {
@@ -83,8 +109,12 @@ Deno.serve(async (req: Request) => {
       return fail(404, "NOT_FOUND", "Unknown agent route.");
     }
 
-    const refusal = await refuseUnlessAdmin(req);
-    if (refusal) return refusal;
+    const who = await adminOrRefusal(req);
+    if ("refusal" in who) return who.refusal;
+    const sessionId = path.match(/^\/session\/([^/]+)/)?.[1] ?? null;
+    if (sessionId && !(await mayUseSession(who.db, sessionId))) {
+      return fail(403, "FORBIDDEN", "This conversation belongs to someone else.");
+    }
 
     const target = new URL(`${agentUrl}/eve/v1${path}`);
     if (req.method === "GET") {
@@ -117,6 +147,13 @@ Deno.serve(async (req: Request) => {
     for (const name of ["x-eve-stream-version", "x-eve-session-id"]) {
       const value = upstream.headers.get(name);
       if (value) out.set(name, value);
+    }
+    // A new session: record it as this person's conversation, then pass the answer on unchanged.
+    if (req.method === "POST" && path === "/session" && upstream.ok) {
+      const text = await upstream.text();
+      const created = out.get("x-eve-session-id") ?? (() => { try { return (JSON.parse(text) as { sessionId?: string }).sessionId ?? null; } catch { return null; } })();
+      if (created) await claimSession(who.db, created, body);
+      return new Response(text, { status: upstream.status, headers: out });
     }
     return new Response(upstream.body, { status: upstream.status, headers: out });
   } catch (e) {
