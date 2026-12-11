@@ -17,10 +17,10 @@ Standing rule, unchanged: Dev first. Every production migration, flag change, li
 
 | # | Step | Status |
 |---|---|---|
-| 1.1 | Commit the worker fix, manifest reconciliation, eve report, agent project and evidence; PR to `main` | `[~]` this PR |
-| 1.2 | PR for `feat/fulfillment-verified-experts`; Garrett reviews before merge | `[ ]` |
+| 1.1 | Commit the worker fix, manifest reconciliation, eve report, agent project and evidence; PR to `main` | `[~]` PR #65, awaiting merge |
+| 1.2 | PR for `feat/fulfillment-verified-experts`; Garrett reviews before merge | `[~]` draft PR #66 (five migrations, a public `/expert` route) |
 | 1.3 | Delete merged branches `feat/fulfillment-ai-visibility` and `claude/adoring-fermi-qtfo7a` | `[ ]` |
-| 1.4 | Bring `dev` level with `main` (merge, never force-push) | `[ ]` |
+| 1.4 | Bring `dev` level with `main` (merge, never force-push) | `[x]` 2026-12-11; repeat after #65 and #66 merge |
 | 1.5 | Redeploy the production front end after 1.1 and 1.2 merge | `[ ]` |
 
 Exit: `main` holds everything that runs on Dev; the repo is `main` plus `dev` again.
