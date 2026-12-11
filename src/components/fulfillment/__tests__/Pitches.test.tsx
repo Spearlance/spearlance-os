@@ -253,8 +253,9 @@ describe("Pitches view", () => {
   it("limits the list to one expert on the expert's own page, without the summary", async () => {
     api.pipeline = { data: { opportunities: [opp([pitch(), pitch({ id: "p2", entity_id: "e2", expert_name: "Sam Sample" })]), ], counts_by_stage: {} }, error: null };
     show(<PitchesView clientId={CLIENT} entityId="e2" />);
-    expect(await screen.findByRole("button", { name: /Sam Sample/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Alex Example/ })).toBeNull();
+    // The expert column is left out here, so count the rows: the header and Sam Sample's one pitch.
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+    expect(screen.queryByText("Alex Example")).toBeNull();
     expect(api.rpcCalls).not.toContain("fulfillment_authority_building_summary");
   });
 });

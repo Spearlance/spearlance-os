@@ -283,13 +283,16 @@ export function PitchPanel({ pitch, onClose, opportunityDetail }: {
 /* ---------------------------------------------------------------------------------------------- */
 
 const COLUMNS: Column<PitchRow>[] = [
-  { key: "expert", label: "Expert", className: "min-w-[10rem]", cell: (r) => r.expert_name, sort: (r) => r.expert_name },
-  { key: "outlet", label: "Outlet", className: "min-w-[12rem]", cell: (r) => r.outlet ?? r.opportunity_title, sort: (r) => r.outlet ?? r.opportunity_title },
+  { key: "expert", label: "Expert", cell: (r) => r.expert_name, sort: (r) => r.expert_name },
+  { key: "outlet", label: "Outlet", className: "min-w-[9rem]", cell: (r) => r.outlet ?? r.opportunity_title, sort: (r) => r.outlet ?? r.opportunity_title },
   { key: "stage", label: "Stage", cell: (r) => <PitchStageBadge stage={r.stage} />, sort: (r) => PITCH_STAGES.indexOf(r.stage), csv: (r) => PITCH_STAGE_LABELS[r.stage] },
+  { key: "deadline", label: "Deadline", className: "whitespace-nowrap", cell: (r) => <DueText p={r} />, sort: (r) => r.deadline, csv: (r) => (r.deadline ? `${r.deadline}${r.is_overdue ? " (overdue)" : ""}` : "") },
   { key: "provider", label: "Provider", cell: (r) => PROVIDER_LABELS[r.provider] ?? r.provider, sort: (r) => r.provider },
-  { key: "deadline", label: "Deadline", cell: (r) => <DueText p={r} />, sort: (r) => r.deadline, csv: (r) => (r.deadline ? `${r.deadline}${r.is_overdue ? " (overdue)" : ""}` : "") },
   { key: "score", label: "Match", numeric: true, cell: (r) => r.match_score ?? "", sort: (r) => r.match_score },
 ];
+
+/** Inside an expert's own panel the expert is known and the space is narrow. */
+const EXPERT_COLUMNS = COLUMNS.filter((c) => c.key === "outlet" || c.key === "stage" || c.key === "deadline");
 
 /** The pitch pipeline: every pitch with its stage, deadline and overdue flag, and a panel to work one. */
 export function PitchesView({ clientId, entityId }: { clientId: string | undefined; entityId?: string }) {
@@ -323,7 +326,8 @@ export function PitchesView({ clientId, entityId }: { clientId: string | undefin
           name="Pitches"
           rows={rows}
           getId={(r) => r.id}
-          columns={COLUMNS}
+          columns={entityId ? EXPERT_COLUMNS : COLUMNS}
+          stackDetail={Boolean(entityId)}
           searchText={(r) => `${r.expert_name} ${r.outlet ?? ""} ${r.opportunity_title}`}
           filters={[
             { key: "stage", label: "Filter by stage", allLabel: "All stages", value: (r) => r.stage, options: PITCH_STAGES.map((s) => ({ value: s, label: PITCH_STAGE_LABELS[s] })) },

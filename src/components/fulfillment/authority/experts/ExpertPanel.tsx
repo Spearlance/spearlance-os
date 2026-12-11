@@ -224,7 +224,7 @@ export function ExpertPanel({ expert, onClose }: { expert: ExpertRecord; onClose
                       <VerificationBadge status={c.verification_status} />
                     </>
                   }
-                  actions={<EditButton label={`Edit credential ${c.credential_name}`} onClick={() => setDialog({ kind: "credential", row: c })} />}
+                  actions={<EditButton label={`Edit credential ${c.credential_name}`} short="Edit" onClick={() => setDialog({ kind: "credential", row: c })} />}
                 />
                 <p className="text-sm text-muted-foreground">
                   {humanize(c.credential_type)} from {c.issuer}
@@ -255,7 +255,7 @@ export function ExpertPanel({ expert, onClose }: { expert: ExpertRecord; onClose
                       <VerificationBadge status={m.verification_status} />
                     </>
                   }
-                  actions={<EditButton label={`Edit membership ${m.organization}`} onClick={() => setDialog({ kind: "membership", row: m })} />}
+                  actions={<EditButton label={`Edit membership ${m.organization}`} short="Edit" onClick={() => setDialog({ kind: "membership", row: m })} />}
                 />
                 <p className="text-sm text-muted-foreground">{humanize(m.relationship_type)}</p>
               </Item>
@@ -284,7 +284,7 @@ export function ExpertPanel({ expert, onClose }: { expert: ExpertRecord; onClose
                   actions={
                     permissionState(p) === "revoked" ? undefined : (
                       <EditActions>
-                        <EditButton label={`Edit permission ${permissionTypeLabel(p.permission_type)}`} onClick={() => setDialog({ kind: "permission", row: p })} />
+                        <EditButton label={`Edit permission ${permissionTypeLabel(p.permission_type)}`} short="Edit" onClick={() => setDialog({ kind: "permission", row: p })} />
                         <Button type="button" size="sm" variant="outline" onClick={() => setDialog({ kind: "revoke", row: p })}>
                           Revoke {permissionTypeLabel(p.permission_type).toLowerCase()}
                         </Button>
@@ -347,7 +347,7 @@ export function ExpertPanel({ expert, onClose }: { expert: ExpertRecord; onClose
                       <VerificationBadge status={m.verification_status} />
                     </>
                   }
-                  actions={<EditButton label={`Edit media feature ${m.publication}`} onClick={() => setDialog({ kind: "media", row: m })} />}
+                  actions={<EditButton label={`Edit media feature ${m.publication}`} short="Edit" onClick={() => setDialog({ kind: "media", row: m })} />}
                 />
                 <p className="text-sm text-muted-foreground">{m.published_date ? formatDate(m.published_date) : "No publish date"}</p>
                 <p className="text-sm">
