@@ -1807,6 +1807,7 @@ export type Database = {
           credential_type: string
           data_source: string | null
           entity_id: string
+          evidence_url: string | null
           expiry_date: string | null
           first_discovered_on: string | null
           id: string
@@ -1830,6 +1831,7 @@ export type Database = {
           credential_type?: string
           data_source?: string | null
           entity_id: string
+          evidence_url?: string | null
           expiry_date?: string | null
           first_discovered_on?: string | null
           id?: string
@@ -1852,6 +1854,7 @@ export type Database = {
           credential_type?: string
           data_source?: string | null
           entity_id?: string
+          evidence_url?: string | null
           expiry_date?: string | null
           first_discovered_on?: string | null
           id?: string
@@ -2025,6 +2028,139 @@ export type Database = {
             columns: ["client_id", "entity_id"]
             isOneToOne: false
             referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_expert_details: {
+        Row: {
+          availability_notes: string | null
+          client_contact_id: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          entity_id: string
+          headshot_url: string | null
+          id: string
+          last_verified_at: string | null
+          long_bio: string | null
+          onboarding_stage: string
+          preferred_topics: string[]
+          record_key: string | null
+          short_bio: string | null
+          source_url: string | null
+          updated_at: string
+          verification_status: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          availability_notes?: string | null
+          client_contact_id?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id: string
+          headshot_url?: string | null
+          id?: string
+          last_verified_at?: string | null
+          long_bio?: string | null
+          onboarding_stage?: string
+          preferred_topics?: string[]
+          record_key?: string | null
+          short_bio?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Update: {
+          availability_notes?: string | null
+          client_contact_id?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id?: string
+          headshot_url?: string | null
+          id?: string
+          last_verified_at?: string | null
+          long_bio?: string | null
+          onboarding_stage?: string
+          preferred_topics?: string[]
+          record_key?: string | null
+          short_bio?: string | null
+          source_url?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_expert_details_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_expert_details_contact_fk"
+            columns: ["client_id", "client_contact_id"]
+            isOneToOne: false
+            referencedRelation: "client_contacts"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "authority_expert_details_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: true
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      authority_expert_services: {
+        Row: {
+          client_id: string
+          created_at: string
+          entity_id: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          entity_id: string
+          service_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          entity_id?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authority_expert_services_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authority_expert_services_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "authority_expert_services_service_fk"
+            columns: ["client_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
             referencedColumns: ["client_id", "id"]
           },
         ]
@@ -6920,6 +7056,82 @@ export type Database = {
             columns: ["client_id", "task_ref_id"]
             isOneToOne: false
             referencedRelation: "fulfillment_task_refs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      expert_permissions: {
+        Row: {
+          client_id: string
+          created_at: string
+          entity_id: string
+          evidence_type: string
+          evidence_url: string | null
+          expires_on: string | null
+          granted_on: string
+          id: string
+          permission_type: string
+          record_key: string | null
+          recorded_by: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          revoked_reason: string | null
+          scope_note: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          entity_id: string
+          evidence_type?: string
+          evidence_url?: string | null
+          expires_on?: string | null
+          granted_on?: string
+          id?: string
+          permission_type: string
+          record_key?: string | null
+          recorded_by?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          revoked_reason?: string | null
+          scope_note?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          entity_id?: string
+          evidence_type?: string
+          evidence_url?: string | null
+          expires_on?: string | null
+          granted_on?: string
+          id?: string
+          permission_type?: string
+          record_key?: string | null
+          recorded_by?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          revoked_reason?: string | null
+          scope_note?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expert_permissions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_permissions_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
             referencedColumns: ["client_id", "id"]
           },
         ]
@@ -13974,6 +14186,10 @@ export type Database = {
         Returns: undefined
       }
       ff_patch_text: { Args: { _new: string; _old: string }; Returns: string }
+      ff_patch_url: {
+        Args: { _new: string; _old: string; _what: string }
+        Returns: string
+      }
       ff_record_type_for_table: {
         Args: { _table_name: string }
         Returns: string
@@ -14236,6 +14452,19 @@ export type Database = {
         Returns: Json
       }
       fulfillment_enter: { Args: Record<PropertyKey, never>; Returns: Json }
+      fulfillment_expert_has_permission: {
+        Args: {
+          _client_id: string
+          _entity_id: string
+          _on?: string
+          _permission_type: string
+        }
+        Returns: boolean
+      }
+      fulfillment_expert_overview: {
+        Args: { _client_id: string; _entity_id?: string }
+        Returns: Json
+      }
       fulfillment_find_monitored_site: {
         Args: { _host?: string; _platform?: string; _platform_site_id?: string }
         Returns: Json
@@ -14410,6 +14639,21 @@ export type Database = {
         }
         Returns: Json
       }
+      fulfillment_record_expert_permission: {
+        Args: {
+          _clear_expires_on?: boolean
+          _client_id: string
+          _entity_id: string
+          _evidence_type?: string
+          _evidence_url?: string
+          _expires_on?: string
+          _granted_on?: string
+          _permission_type: string
+          _record_key?: string
+          _scope_note?: string
+        }
+        Returns: Json
+      }
       fulfillment_record_gbp_metrics: {
         Args: {
           _average_rating?: number
@@ -14547,6 +14791,10 @@ export type Database = {
         }[]
       }
       fulfillment_revoke_agent_key: { Args: { _key_id: string }; Returns: Json }
+      fulfillment_revoke_expert_permission: {
+        Args: { _client_id: string; _permission_id: string; _reason?: string }
+        Returns: Json
+      }
       fulfillment_routine_history: {
         Args: {
           _before?: string
@@ -14613,6 +14861,25 @@ export type Database = {
           _expiry_date?: string
           _hosting_provider?: string
           _is_primary?: boolean
+          _source_url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_save_expert_details: {
+        Args: {
+          _availability_notes?: string
+          _clear_client_contact?: boolean
+          _client_contact_id?: string
+          _client_id: string
+          _data_source?: string
+          _entity_id: string
+          _expected_updated_at?: string
+          _headshot_url?: string
+          _long_bio?: string
+          _onboarding_stage?: string
+          _preferred_topics?: string[]
+          _short_bio?: string
           _source_url?: string
           _verification_status?: string
         }
@@ -14732,6 +14999,10 @@ export type Database = {
         Args: { _accounts: Json; _client_id: string; _domain_id: string }
         Returns: Json
       }
+      fulfillment_set_expert_services: {
+        Args: { _client_id: string; _entity_id: string; _service_ids: string[] }
+        Returns: Json
+      }
       fulfillment_set_gbp_post_state: {
         Args: {
           _client_id: string
@@ -14791,6 +15062,27 @@ export type Database = {
           task_ref_id: string
         }[]
       }
+      fulfillment_update_authority_credential: {
+        Args: {
+          _clear_expiry_date?: boolean
+          _clear_issued_date?: boolean
+          _client_id: string
+          _credential_id: string
+          _credential_name?: string
+          _credential_number?: string
+          _credential_status?: string
+          _credential_type?: string
+          _data_source?: string
+          _evidence_url?: string
+          _expected_updated_at?: string
+          _expiry_date?: string
+          _issued_date?: string
+          _issuer?: string
+          _source_url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
       fulfillment_update_authority_entity: {
         Args: {
           _client_id: string
@@ -14803,6 +15095,20 @@ export type Database = {
           _role_title?: string
           _source_url?: string
           _status?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_update_authority_membership: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _expected_updated_at?: string
+          _membership_id: string
+          _membership_status?: string
+          _organization?: string
+          _relationship_type?: string
+          _source_url?: string
           _verification_status?: string
         }
         Returns: Json
@@ -14884,6 +15190,26 @@ export type Database = {
           _source_url?: string
           _status?: string
           _target_market?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_update_media_feature: {
+        Args: {
+          _clear_entity?: boolean
+          _clear_published_date?: boolean
+          _client_id: string
+          _coverage_type?: string
+          _data_source?: string
+          _entity_id?: string
+          _expected_updated_at?: string
+          _feature_url?: string
+          _media_feature_id: string
+          _mentioned_entity?: string
+          _publication?: string
+          _published_date?: string
+          _service_ids?: string[]
+          _source_url?: string
           _verification_status?: string
         }
         Returns: Json
@@ -14984,6 +15310,25 @@ export type Database = {
         }
         Returns: Json
       }
+      fulfillment_upsert_authority_credential: {
+        Args: {
+          _client_id: string
+          _credential_name: string
+          _credential_number?: string
+          _credential_status?: string
+          _credential_type?: string
+          _data_source?: string
+          _entity_id: string
+          _evidence_url?: string
+          _expiry_date?: string
+          _issued_date?: string
+          _issuer: string
+          _record_key?: string
+          _source_url?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
       fulfillment_upsert_authority_entity: {
         Args: {
           _client_id: string
@@ -14995,6 +15340,20 @@ export type Database = {
           _role_title?: string
           _source_url?: string
           _status?: string
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_authority_membership: {
+        Args: {
+          _client_id: string
+          _data_source?: string
+          _entity_id: string
+          _membership_status?: string
+          _organization: string
+          _record_key?: string
+          _relationship_type?: string
+          _source_url?: string
           _verification_status?: string
         }
         Returns: Json
@@ -15091,6 +15450,23 @@ export type Database = {
           _status?: string
           _target_market?: string
           _target_page_ids?: string[]
+          _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_upsert_media_feature: {
+        Args: {
+          _client_id: string
+          _coverage_type?: string
+          _data_source?: string
+          _entity_id?: string
+          _feature_url: string
+          _mentioned_entity?: string
+          _publication: string
+          _published_date?: string
+          _record_key?: string
+          _service_ids?: string[]
+          _source_url?: string
           _verification_status?: string
         }
         Returns: Json
