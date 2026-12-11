@@ -113,3 +113,19 @@ Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-
 - [!] Nothing is collected: no provider chosen, no platform approved for paid collection, no collector, no schedule. Needs a decision and separate approval
 - [~] Not done: editing AI Visibility records from the screen (read only); a separate verify control for AI records; production
 - [ ] **Review gate: Garrett reviews Phase 6 before any production step**
+
+## Phase 7: expert records (Step 2 of Verified Expert and Authority Building)
+
+Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-10-phase7/README.md`. Design: `VERIFIED-EXPERTS.md`.
+
+- [x] Expert details (one row per expert), permissions granted by an expert, and the services an expert speaks to, as typed tables with tenant keys and closed-by-default RLS (migration `20261213100000`, applied to Dev)
+- [x] Credentials gain an evidence address; profile types and media coverage types widened; natural-key and `record_key` upserts for credentials, memberships and media features
+- [x] Recording and revoking a permission are people only (API, MCP and database); an agent can save expert records but never verifies and never sets the client-contact link
+- [x] Verification control and history cover expert details; history covers permissions; administrative-column rules for expert details
+- [x] `fulfillment_expert_overview` (never returns a contact's email or phone) and `fulfillment_expert_has_permission`
+- [x] API and MCP: twelve operations, ten tools; `fulfillment-api` and `fulfillment-mcp` v8 deployed to Dev
+- [x] Experts view, expert page, and add and edit forms for credentials, memberships and media features, behind `fulfillment_experts` (off by default in the migration; on in Dev)
+- [x] Tests: 130 database checks and 13 rollback checks; earlier database tests re-run and passed; 126 API and MCP checks; 66 new frontend tests; full frontend suite 919 passed; typecheck at the 36-error baseline with none in Fulfillment files
+- [~] Not done: choosing the client contact on screen (API only); a browser check of the new screens; nothing reads `fulfillment_expert_has_permission` yet (pitching and publishing do not exist)
+- [ ] Out of scope for this step: intake forms, interviews, transcripts, knowledge items, pitches, share links, Featured.com, reporting, collectors, schedules
+- [ ] **Review gate: Garrett reviews Phase 7 before any production step**

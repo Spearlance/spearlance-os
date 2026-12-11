@@ -1,0 +1,512 @@
+{
+ "run": "20261210211702",
+ "environment": "Dev (zlljsdaxsggkasvympku)",
+ "passed": 126,
+ "failed": 0,
+ "checks": [
+  {
+   "check": "authorization: no valid sign-in is refused",
+   "pass": true
+  },
+  {
+   "check": "authorization: a client user cannot use the API",
+   "pass": true
+  },
+  {
+   "check": "authorization: admin lists client X's two experts and not the business",
+   "pass": true
+  },
+  {
+   "check": "authorization: fmmX lists client X's two experts and not the business",
+   "pass": true
+  },
+  {
+   "check": "authorization: agentX lists client X's two experts and not the business",
+   "pass": true
+  },
+  {
+   "check": "isolation: an FMM of client X cannot use list_experts on client Y",
+   "pass": true
+  },
+  {
+   "check": "isolation: an FMM of client X cannot use get_expert on client Y",
+   "pass": true
+  },
+  {
+   "check": "isolation: an FMM of client X cannot use save_expert_details on client Y",
+   "pass": true
+  },
+  {
+   "check": "isolation: an FMM of client X cannot use set_expert_services on client Y",
+   "pass": true
+  },
+  {
+   "check": "isolation: an FMM of client X cannot use upsert_authority_credential on client Y",
+   "pass": true
+  },
+  {
+   "check": "isolation: an FMM of client X cannot use record_expert_permission on client Y",
+   "pass": true
+  },
+  {
+   "check": "isolation: an agent assigned to Y cannot use list_experts on client X",
+   "pass": true
+  },
+  {
+   "check": "isolation: an agent assigned to Y cannot use save_expert_details on client X",
+   "pass": true
+  },
+  {
+   "check": "isolation: an agent assigned to Y cannot use upsert_authority_membership on client X",
+   "pass": true
+  },
+  {
+   "check": "isolation: an agent assigned to Y cannot use upsert_media_feature on client X",
+   "pass": true
+  },
+  {
+   "check": "isolation: client Y's expert cannot be read through client X's id",
+   "pass": true
+  },
+  {
+   "check": "isolation: the business entity is not an expert",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: admin cannot use list_experts for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: admin cannot use get_expert for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: admin cannot use save_expert_details for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: admin cannot use set_expert_services for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: agentX cannot use list_experts for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: agentX cannot use get_expert for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: agentX cannot use save_expert_details for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: module disabled: agentX cannot use set_expert_services for client Z",
+   "pass": true
+  },
+  {
+   "check": "isolation: the demo client's seeded expert is readable by an admin (read only)",
+   "pass": true
+  },
+  {
+   "check": "details: an agent creates details; stage invited, needs_review, no contact link",
+   "pass": true
+  },
+  {
+   "check": "details: an FMM updates the same row and the earlier fields are kept",
+   "pass": true
+  },
+  {
+   "check": "details: a short bio over 600 characters is refused",
+   "pass": true
+  },
+  {
+   "check": "details: an unknown field is refused",
+   "pass": true
+  },
+  {
+   "check": "details: details for a business entity are refused",
+   "pass": true
+  },
+  {
+   "check": "details: an unknown onboarding stage is refused",
+   "pass": true
+  },
+  {
+   "check": "details: the headshot address is stored normalized",
+   "pass": true
+  },
+  {
+   "check": "details: a stale version is a conflict",
+   "pass": true
+  },
+  {
+   "check": "details: an agent cannot save details as verified",
+   "pass": true
+  },
+  {
+   "check": "details: an agent cannot link a client contact",
+   "pass": true
+  },
+  {
+   "check": "details: a contact of another client cannot be linked",
+   "pass": true
+  },
+  {
+   "check": "details: an FMM links the client contact",
+   "pass": true
+  },
+  {
+   "check": "privacy: an FMM sees the contact's name and never the email or phone",
+   "pass": true
+  },
+  {
+   "check": "privacy: an agent sees only the contact id: no name, email or phone",
+   "pass": true
+  },
+  {
+   "check": "privacy: the list holds no contact details",
+   "pass": true
+  },
+  {
+   "check": "verification: an agent cannot verify expert details",
+   "pass": true
+  },
+  {
+   "check": "verification: an FMM verifies expert details",
+   "pass": true
+  },
+  {
+   "check": "verification: an agent changing verified details returns them to needs_review",
+   "pass": true
+  },
+  {
+   "check": "verification: a person changing the stage or availability keeps it verified",
+   "pass": true
+  },
+  {
+   "check": "verification: a person changing the long bio resets it to needs_review",
+   "pass": true
+  },
+  {
+   "check": "verification: the history of expert details lists the changes and the verification decisions",
+   "pass": true
+  },
+  {
+   "check": "credentials: an agent adds a credential with evidence; needs_review",
+   "pass": true
+  },
+  {
+   "check": "credentials: the same credential again updates the same row",
+   "pass": true
+  },
+  {
+   "check": "credentials: the same record_key updates the same credential",
+   "pass": true
+  },
+  {
+   "check": "credentials: an agent cannot store a credential as verified",
+   "pass": true
+  },
+  {
+   "check": "credentials: a malformed evidence address is refused",
+   "pass": true
+  },
+  {
+   "check": "credentials: an unknown type is refused",
+   "pass": true
+  },
+  {
+   "check": "credentials: an expiry before the issue date is refused",
+   "pass": true
+  },
+  {
+   "check": "credentials: an unknown field is refused",
+   "pass": true
+  },
+  {
+   "check": "credentials: a credential is corrected by id; an empty evidence address clears it",
+   "pass": true
+  },
+  {
+   "check": "credentials: a correction that would duplicate another credential is a conflict",
+   "pass": true
+  },
+  {
+   "check": "credentials: an FMM of client Y cannot edit client X's credential",
+   "pass": true
+  },
+  {
+   "check": "credentials: nor by passing their own client id",
+   "pass": true
+  },
+  {
+   "check": "credentials: the existing verification control still works for a credential",
+   "pass": true
+  },
+  {
+   "check": "memberships: an agent adds a membership",
+   "pass": true
+  },
+  {
+   "check": "memberships: the same membership again updates the same row",
+   "pass": true
+  },
+  {
+   "check": "memberships: a correction that would duplicate another membership is a conflict",
+   "pass": true
+  },
+  {
+   "check": "memberships: an unknown relationship is refused",
+   "pass": true
+  },
+  {
+   "check": "media: an agent adds expert-quote coverage with a service",
+   "pass": true
+  },
+  {
+   "check": "media: the same address updates the same feature and replaces its services",
+   "pass": true
+  },
+  {
+   "check": "media: another client's service is refused",
+   "pass": true
+  },
+  {
+   "check": "media: an unknown coverage type is refused",
+   "pass": true
+  },
+  {
+   "check": "media: a feature is corrected by id: the expert cleared, the date set, the services emptied",
+   "pass": true
+  },
+  {
+   "check": "media: an agent can move a feature to an expert",
+   "pass": true
+  },
+  {
+   "check": "media: an agent of client Y cannot edit it",
+   "pass": true
+  },
+  {
+   "check": "services: an agent sets an expert's services",
+   "pass": true
+  },
+  {
+   "check": "services: the list becomes exactly what is sent",
+   "pass": true
+  },
+  {
+   "check": "services: another client's service is refused",
+   "pass": true
+  },
+  {
+   "check": "services: a business entity is refused",
+   "pass": true
+  },
+  {
+   "check": "permissions: an agent cannot record a permission",
+   "pass": true
+  },
+  {
+   "check": "permissions: a client user cannot record a permission",
+   "pass": true
+  },
+  {
+   "check": "permissions: an FMM records a permission: granted, in force, recorded by them",
+   "pass": true
+  },
+  {
+   "check": "permissions: recording it again renews the one grant instead of adding another",
+   "pass": true
+  },
+  {
+   "check": "permissions: a grant past its end date is stored as granted but reads as expired",
+   "pass": true
+  },
+  {
+   "check": "permissions: topics off limits needs a scope note",
+   "pass": true
+  },
+  {
+   "check": "permissions: a permission cannot start in the future",
+   "pass": true
+  },
+  {
+   "check": "permissions: an unknown permission type is refused",
+   "pass": true
+  },
+  {
+   "check": "permissions: an end date before the start is refused",
+   "pass": true
+  },
+  {
+   "check": "permissions: a permission for the business entity is refused",
+   "pass": true
+  },
+  {
+   "check": "permissions: an agent cannot revoke a permission",
+   "pass": true
+  },
+  {
+   "check": "permissions: an FMM of client Y cannot revoke client X's permission",
+   "pass": true
+  },
+  {
+   "check": "permissions: an FMM revokes it; who, when and why are recorded",
+   "pass": true
+  },
+  {
+   "check": "permissions: revoking twice changes nothing",
+   "pass": true
+  },
+  {
+   "check": "permissions: after a revocation it can be granted again as a new record",
+   "pass": true
+  },
+  {
+   "check": "permissions: the history of a permission is readable",
+   "pass": true
+  },
+  {
+   "check": "reads: get_expert counts credentials, memberships, permissions (in force and total), services and media features",
+   "pass": true
+  },
+  {
+   "check": "reads: get_expert says which permissions are in force, expired and revoked",
+   "pass": true
+  },
+  {
+   "check": "reads: list_experts shows stage, counts and verification for each expert",
+   "pass": true
+  },
+  {
+   "check": "reads: an expert with no details reads has_details false",
+   "pass": true
+  },
+  {
+   "check": "reads: the existing authority map read still works",
+   "pass": true
+  },
+  {
+   "check": "reads: the existing profile operation accepts the new profile types",
+   "pass": true
+  },
+  {
+   "check": "reads: and still refuses junk",
+   "pass": true
+  },
+  {
+   "check": "database: an FMM reads only their own client's expert details through the data API",
+   "pass": true
+  },
+  {
+   "check": "database: an agent reads its client's permissions (and only those)",
+   "pass": true
+  },
+  {
+   "check": "database: a client user reads no rows of authority_expert_details",
+   "pass": true
+  },
+  {
+   "check": "database: an agent of another client reads none of authority_expert_details for client X",
+   "pass": true
+  },
+  {
+   "check": "database: a client user reads no rows of expert_permissions",
+   "pass": true
+  },
+  {
+   "check": "database: an agent of another client reads none of expert_permissions for client X",
+   "pass": true
+  },
+  {
+   "check": "database: a client user reads no rows of authority_expert_services",
+   "pass": true
+  },
+  {
+   "check": "database: an agent of another client reads none of authority_expert_services for client X",
+   "pass": true
+  },
+  {
+   "check": "database: anonymous access is refused",
+   "pass": true
+  },
+  {
+   "check": "database: a permission cannot be changed through the data API, even by an admin",
+   "pass": true
+  },
+  {
+   "check": "database: details cannot be deleted through the data API",
+   "pass": true
+  },
+  {
+   "check": "database: the database itself refuses an agent recording a permission (called directly)",
+   "pass": true
+  },
+  {
+   "check": "database: an anonymous call to the function is refused",
+   "pass": true
+  },
+  {
+   "check": "database: the internal helper functions are not callable",
+   "pass": true
+  },
+  {
+   "check": "database: has_permission answers for an agent of the client",
+   "pass": true
+  },
+  {
+   "check": "database: and answers false for an agent of another client",
+   "pass": true
+  },
+  {
+   "check": "mcp: the ten expert tools are offered",
+   "pass": true
+  },
+  {
+   "check": "mcp: recording and revoking a permission are not offered as tools",
+   "pass": true
+  },
+  {
+   "check": "mcp: the two reads are read-only; no write tool is destructive",
+   "pass": true
+  },
+  {
+   "check": "mcp: every expert tool refuses unknown fields in its schema",
+   "pass": true
+  },
+  {
+   "check": "mcp: an agent reads an expert through MCP",
+   "pass": true
+  },
+  {
+   "check": "mcp: an agent saves details through MCP; needs_review",
+   "pass": true
+  },
+  {
+   "check": "mcp: an agent sets services through MCP",
+   "pass": true
+  },
+  {
+   "check": "mcp: an agent cannot store a credential as verified through MCP",
+   "pass": true
+  },
+  {
+   "check": "mcp: MCP refuses another client's expert",
+   "pass": true
+  },
+  {
+   "check": "mcp: calling a people-only operation as a tool is refused",
+   "pass": true
+  },
+  {
+   "check": "mcp: MCP refuses a client whose Authority module is paused",
+   "pass": true
+  },
+  {
+   "check": "cleanup: no synthetic client, person, expert record, audit row or verification row left",
+   "pass": true
+  }
+ ]
+}

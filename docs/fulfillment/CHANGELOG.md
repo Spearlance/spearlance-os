@@ -2,6 +2,26 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-10: Phase 7 built in Dev (expert records: Step 2 of Verified Expert and Authority Building)
+
+Requested by Garrett on 2026-12-10. Dev only. Production not contacted. No external provider, AI platform or ClickUp call, no routine, schedule, cron job or webhook started.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261213100000_fulfillment_expert_records`.
+- New: tables `authority_expert_details` (one row per expert), `expert_permissions`, `authority_expert_services`; function set for details, credentials, memberships, media features, expert services, permissions (record and revoke are people only) and two reads (`fulfillment_expert_overview`, `fulfillment_expert_has_permission`); feature flag `fulfillment_experts` (inserted as off, then switched on in Dev).
+- Changed existing objects (all additive): `authority_credentials` gained `evidence_url`; the profile-type list gained `author_bio`, `official_bio`, `podcast_profile`, `expert_platform` and the media-coverage list gained `earned_editorial` and `expert_quote` (supersets; existing rows comply); three partial unique indexes on `(client_id, record_key)`; `ff_record_type_info()` and `ff_record_type_for_table()` re-created as supersets so the verification control and the history cover expert details and the history covers permissions; seven administrative-column rules for expert details in `fulfillment_verification_rules`; a trigger on `authority_entities` that stops an expert with expert records from becoming a business. No column, row or policy was removed or rewritten.
+- Deployed `fulfillment-api` v8 and `fulfillment-mcp` v8: twelve operations, ten of them MCP tools (recording and revoking a permission are people only and not tools). The profile, verification and history enums were widened to match.
+- Seeded synthetic expert records for Demo Construction Co (details, permissions in every state, services, credentials with evidence, a membership, two profiles and two media features of the new types).
+
+**Rules decided in the brief:** an agent can save expert records but never verifies and never sets the client-contact link; only a person records or revokes a permission; a permission is in force only while granted, not revoked, started and not past its end date; a client contact's email and phone are never returned with an expert.
+
+**Repository:** migration with rollback and tests (130 checks; rollback test 13), `opsExperts.ts`, the Experts view and expert page behind `fulfillment_experts` (the Authority screen is unchanged with the flag off), add and edit forms for credentials, memberships and media features, hooks and library with tests (66 new), regenerated `src/integrations/supabase/types.ts`, `VERIFIED-EXPERTS.md`, API tests (126 checks) and seed under `evidence/2026-12-10-phase7/`.
+
+**Production, ClickUp and Vercel:** not touched.
+
+Results and limits: `evidence/2026-12-10-phase7/README.md`.
+
 ## 2026-12-10: Phase 6 built in Dev (verification rules for edits, AI Visibility Tracking)
 
 Requested by Garrett on 2026-12-10 (owner decisions on editing and verification; AI Visibility wanted before the AEO pilot). Dev only. Production not contacted. No external provider or AI platform called, no routine, schedule, cron job or webhook started, nothing activated.
