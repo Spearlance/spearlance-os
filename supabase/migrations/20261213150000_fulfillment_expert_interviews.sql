@@ -428,7 +428,7 @@ SECURITY DEFINER
 SET search_path = 'public'
 AS $$
 DECLARE
-  v_hidden text[] := ARRAY['credentials_notes', 'cost_per_month', 'affiliate_url', 'full_content', 'transcript_text'];
+  v_hidden text[] := ARRAY['credentials_notes', 'cost_per_month', 'affiliate_url', 'full_content', 'transcript_text', 'media_path'];
   v_old jsonb := CASE WHEN TG_OP IN ('UPDATE', 'DELETE') THEN to_jsonb(OLD) - v_hidden END;
   v_new jsonb := CASE WHEN TG_OP IN ('INSERT', 'UPDATE') THEN to_jsonb(NEW) - v_hidden END;
   v_client uuid := COALESCE((v_new ->> 'client_id')::uuid, (v_old ->> 'client_id')::uuid);
@@ -1168,6 +1168,26 @@ BEGIN
   RETURN jsonb_build_object('interview_id', i.id, 'storage_path', i.media_path, 'mime_type', i.media_mime);
 END $$;
 
+-- The upload that was started and not yet confirmed: the API layer looks at the stored object before confirming. People only.
+CREATE OR REPLACE FUNCTION public.fulfillment_get_interview_media_pending(_client_id uuid, _interview_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = 'public'
+AS $$
+DECLARE
+  i public.expert_interviews;
+BEGIN
+  PERFORM public.ff_require_person('store an interview recording');
+  PERFORM public.ff_require_module(_client_id, 'authority');
+  SELECT * INTO i FROM public.expert_interviews WHERE client_id = _client_id AND id = _interview_id;
+  IF i.id IS NULL OR i.media_path IS NULL OR i.media_uploaded_at IS NOT NULL THEN
+    PERFORM public.ff_fail('INVALID_INPUT', 'No upload is waiting to be confirmed for this interview.');
+  END IF;
+  RETURN jsonb_build_object('interview_id', i.id, 'storage_path', i.media_path, 'mime_type', i.media_mime);
+END $$;
+
 -- Removes every recording of the client whose date has passed. PEOPLE ONLY. Nothing runs this on a schedule.
 -- The transcript is kept. Returns the paths so the API layer deletes the stored files.
 CREATE OR REPLACE FUNCTION public.fulfillment_purge_expired_interview_media(_client_id uuid)
@@ -1696,6 +1716,7 @@ BEGIN
     'fulfillment_confirm_interview_media_upload(uuid, uuid, bigint, text)',
     'fulfillment_remove_interview_media(uuid, uuid)',
     'fulfillment_get_interview_media_path(uuid, uuid)',
+    'fulfillment_get_interview_media_pending(uuid, uuid)',
     'fulfillment_purge_expired_interview_media(uuid)',
     'fulfillment_propose_knowledge_items(uuid, uuid, jsonb, uuid)',
     'fulfillment_update_knowledge_item(uuid, uuid, text, text, text, text, text, integer, timestamptz)',
@@ -1716,6 +1737,7 @@ GRANT EXECUTE ON FUNCTION public.fulfillment_begin_interview_media_upload(uuid, 
 GRANT EXECUTE ON FUNCTION public.fulfillment_confirm_interview_media_upload(uuid, uuid, bigint, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fulfillment_remove_interview_media(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fulfillment_get_interview_media_path(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.fulfillment_get_interview_media_pending(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fulfillment_purge_expired_interview_media(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fulfillment_propose_knowledge_items(uuid, uuid, jsonb, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fulfillment_update_knowledge_item(uuid, uuid, text, text, text, text, text, integer, timestamptz) TO authenticated;

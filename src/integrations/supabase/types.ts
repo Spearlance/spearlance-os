@@ -7172,6 +7172,225 @@ export type Database = {
           },
         ]
       }
+      expert_interviews: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          created_by_kind: string | null
+          data_source: string | null
+          entity_id: string
+          format: string
+          id: string
+          interview_date: string | null
+          interviewer_name: string | null
+          media_bytes: number | null
+          media_delete_after: string | null
+          media_mime: string | null
+          media_path: string | null
+          media_purged_at: string | null
+          media_uploaded_at: string | null
+          notes: string | null
+          record_key: string | null
+          status: string
+          title: string
+          topics: string[]
+          transcript_source: string | null
+          transcript_status: string
+          transcript_text: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: string | null
+          data_source?: string | null
+          entity_id: string
+          format?: string
+          id?: string
+          interview_date?: string | null
+          interviewer_name?: string | null
+          media_bytes?: number | null
+          media_delete_after?: string | null
+          media_mime?: string | null
+          media_path?: string | null
+          media_purged_at?: string | null
+          media_uploaded_at?: string | null
+          notes?: string | null
+          record_key?: string | null
+          status?: string
+          title: string
+          topics?: string[]
+          transcript_source?: string | null
+          transcript_status?: string
+          transcript_text?: string | null
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: string | null
+          data_source?: string | null
+          entity_id?: string
+          format?: string
+          id?: string
+          interview_date?: string | null
+          interviewer_name?: string | null
+          media_bytes?: number | null
+          media_delete_after?: string | null
+          media_mime?: string | null
+          media_path?: string | null
+          media_purged_at?: string | null
+          media_uploaded_at?: string | null
+          notes?: string | null
+          record_key?: string | null
+          status?: string
+          title?: string
+          topics?: string[]
+          transcript_source?: string | null
+          transcript_status?: string
+          transcript_text?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expert_interviews_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_interviews_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      expert_knowledge_items: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          entity_id: string
+          expert_asked_at: string | null
+          expert_confirmed_at: string | null
+          expert_confirmed_name: string | null
+          expert_status: string
+          id: string
+          interview_id: string | null
+          is_usable: boolean | null
+          item_type: string
+          last_edited_by_kind: string | null
+          proposed_by_kind: string
+          record_key: string | null
+          reject_reason: string | null
+          rejected_at: string | null
+          rejected_by: string | null
+          sensitivity: string
+          source_excerpt: string | null
+          source_offset: number | null
+          statement: string
+          statement_hash: string
+          team_confirmed_at: string | null
+          team_confirmed_by: string | null
+          team_status: string
+          topic: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id: string
+          expert_asked_at?: string | null
+          expert_confirmed_at?: string | null
+          expert_confirmed_name?: string | null
+          expert_status?: string
+          id?: string
+          interview_id?: string | null
+          is_usable?: never
+          item_type?: string
+          last_edited_by_kind?: string | null
+          proposed_by_kind: string
+          record_key?: string | null
+          reject_reason?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
+          sensitivity?: string
+          source_excerpt?: string | null
+          source_offset?: number | null
+          statement: string
+          statement_hash: string
+          team_confirmed_at?: string | null
+          team_confirmed_by?: string | null
+          team_status?: string
+          topic?: string | null
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          entity_id?: string
+          expert_asked_at?: string | null
+          expert_confirmed_at?: string | null
+          expert_confirmed_name?: string | null
+          expert_status?: string
+          id?: string
+          interview_id?: string | null
+          is_usable?: never
+          item_type?: string
+          last_edited_by_kind?: string | null
+          proposed_by_kind?: string
+          record_key?: string | null
+          reject_reason?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
+          sensitivity?: string
+          source_excerpt?: string | null
+          source_offset?: number | null
+          statement?: string
+          statement_hash?: string
+          team_confirmed_at?: string | null
+          team_confirmed_by?: string | null
+          team_status?: string
+          topic?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expert_knowledge_items_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_knowledge_items_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "expert_knowledge_items_interview_fk"
+            columns: ["client_id", "interview_id"]
+            isOneToOne: false
+            referencedRelation: "expert_interviews"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       expert_permissions: {
         Row: {
           client_id: string
@@ -7269,6 +7488,7 @@ export type Database = {
           entity_id: string
           expert_input: string | null
           id: string
+          knowledge_item_ids: string[] | null
           match_rationale: string | null
           match_score: number | null
           media_feature_id: string | null
@@ -7307,6 +7527,7 @@ export type Database = {
           entity_id: string
           expert_input?: string | null
           id?: string
+          knowledge_item_ids?: string[] | null
           match_rationale?: string | null
           match_score?: number | null
           media_feature_id?: string | null
@@ -7344,6 +7565,7 @@ export type Database = {
           entity_id?: string
           expert_input?: string | null
           id?: string
+          knowledge_item_ids?: string[] | null
           match_rationale?: string | null
           match_score?: number | null
           media_feature_id?: string | null
@@ -14638,12 +14860,29 @@ export type Database = {
         Args: { _session: string; _token: string }
         Returns: Json
       }
+      expert_portal_list_knowledge: {
+        Args: { _session: string; _token: string }
+        Returns: Json
+      }
       expert_portal_list_pitches: {
         Args: { _session: string; _token: string }
         Returns: Json
       }
       expert_portal_remove_image: {
         Args: { _image_id: string; _session: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_review_knowledge: {
+        Args: {
+          _action: string
+          _item_id: string
+          _reason?: string
+          _session: string
+          _shown_text?: string
+          _statement?: string
+          _token: string
+          _typed_name?: string
+        }
         Returns: Json
       }
       expert_portal_save_credential: {
@@ -14733,6 +14972,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      ff_excerpt_in_transcript: {
+        Args: { _client_id: string; _excerpt: string; _interview_id: string }
+        Returns: boolean
+      }
       ff_fail: { Args: { _code: string; _message: string }; Returns: undefined }
       ff_has_valid_approval: {
         Args: { _action_scope: string; _task_ref_id: string }
@@ -14747,6 +14990,46 @@ export type Database = {
         }
         Returns: Json
       }
+      ff_interview_log: {
+        Args: {
+          _client_id: string
+          _event: string
+          _record_id: string
+          _table: string
+        }
+        Returns: undefined
+      }
+      ff_interview_recording_allowed: {
+        Args: { _client_id: string; _entity_id: string }
+        Returns: boolean
+      }
+      ff_interview_view: {
+        Args: {
+          _client_id: string
+          _interview_id: string
+          _with_transcript?: boolean
+        }
+        Returns: Json
+      }
+      ff_knowledge_apply: {
+        Args: {
+          _action: string
+          _actor: string
+          _args?: Json
+          _client_id: string
+          _item_id: string
+        }
+        Returns: Json
+      }
+      ff_knowledge_check: {
+        Args: { _client_id: string; _expected: string; _item_id: string }
+        Returns: undefined
+      }
+      ff_knowledge_hash: { Args: { _text: string }; Returns: string }
+      ff_knowledge_view: {
+        Args: { _client_id: string; _item_id: string }
+        Returns: Json
+      }
       ff_log_verification: {
         Args: {
           _client_id: string
@@ -14758,6 +15041,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      ff_norm_text: { Args: { _t: string }; Returns: string }
       ff_patch_text: { Args: { _new: string; _old: string }; Returns: string }
       ff_patch_url: {
         Args: { _new: string; _old: string; _what: string }
@@ -14806,6 +15090,20 @@ export type Database = {
         Returns: undefined
       }
       ff_portal_hash: { Args: { _token: string }; Returns: string }
+      ff_portal_knowledge: {
+        Args: { _client_id: string; _entity_id: string; _item_id?: string }
+        Returns: Json
+      }
+      ff_portal_knowledge_run: {
+        Args: {
+          _action: string
+          _args: Json
+          _client_id: string
+          _entity_id: string
+          _item_id: string
+        }
+        Returns: Json
+      }
       ff_portal_link_view: {
         Args: {
           _l: Omit<
@@ -14874,6 +15172,10 @@ export type Database = {
         Returns: boolean
       }
       ff_portal_url: { Args: { _s: string }; Returns: string }
+      ff_portal_waiting: {
+        Args: { _client_id: string; _entity_id: string }
+        Returns: Json
+      }
       ff_record_type_for_table: {
         Args: { _table_name: string }
         Returns: string
@@ -15068,6 +15370,15 @@ export type Database = {
         Args: { _client_id: string }
         Returns: Json
       }
+      fulfillment_begin_interview_media_upload: {
+        Args: {
+          _client_id: string
+          _interview_id: string
+          _mime_type: string
+          _size_bytes: number
+        }
+        Returns: Json
+      }
       fulfillment_cache_task_status: {
         Args: {
           _clickup_task_id: string
@@ -15118,6 +15429,15 @@ export type Database = {
         }
         Returns: Json
       }
+      fulfillment_confirm_interview_media_upload: {
+        Args: {
+          _actual_mime: string
+          _actual_size: number
+          _client_id: string
+          _interview_id: string
+        }
+        Returns: Json
+      }
       fulfillment_create_task: {
         Args: {
           _acceptance_criteria: string
@@ -15165,8 +15485,20 @@ export type Database = {
         Args: { _host?: string; _platform?: string; _platform_site_id?: string }
         Returns: Json
       }
+      fulfillment_get_expert_interview: {
+        Args: { _client_id: string; _interview_id: string }
+        Returns: Json
+      }
       fulfillment_get_expert_portal_link: {
         Args: { _client_id: string; _entity_id: string }
+        Returns: Json
+      }
+      fulfillment_get_interview_media_path: {
+        Args: { _client_id: string; _interview_id: string }
+        Returns: Json
+      }
+      fulfillment_get_interview_media_pending: {
+        Args: { _client_id: string; _interview_id: string }
         Returns: Json
       }
       fulfillment_health_reports: {
@@ -15202,6 +15534,14 @@ export type Database = {
           name: string
           website_url: string
         }[]
+      }
+      fulfillment_list_expert_interviews: {
+        Args: { _client_id: string; _entity_id?: string }
+        Returns: Json
+      }
+      fulfillment_list_expert_knowledge: {
+        Args: { _client_id: string; _entity_id?: string; _filters?: Json }
+        Returns: Json
       }
       fulfillment_list_tools: {
         Args: { _client_id: string }
@@ -15271,6 +15611,19 @@ export type Database = {
           _match_score?: number
           _opportunity_id: string
         }
+        Returns: Json
+      }
+      fulfillment_propose_knowledge_items: {
+        Args: {
+          _client_id: string
+          _entity_id: string
+          _interview_id?: string
+          _items: Json
+        }
+        Returns: Json
+      }
+      fulfillment_purge_expired_interview_media: {
+        Args: { _client_id: string }
         Returns: Json
       }
       fulfillment_record_ads_change_applied: {
@@ -15500,6 +15853,10 @@ export type Database = {
         Args: { _client_id: string; _image_id: string }
         Returns: Json
       }
+      fulfillment_remove_interview_media: {
+        Args: { _client_id: string; _interview_id: string }
+        Returns: Json
+      }
       fulfillment_report_routine_run: {
         Args: {
           _client_id?: string
@@ -15549,6 +15906,16 @@ export type Database = {
           agent_user_id: string
           key_id: string
         }[]
+      }
+      fulfillment_review_knowledge_item: {
+        Args: {
+          _action: string
+          _client_id: string
+          _expected_updated_at?: string
+          _item_id: string
+          _reason?: string
+        }
+        Returns: Json
       }
       fulfillment_revoke_agent_key: { Args: { _key_id: string }; Returns: Json }
       fulfillment_revoke_expert_permission: {
@@ -15649,6 +16016,23 @@ export type Database = {
         }
         Returns: Json
       }
+      fulfillment_save_expert_interview: {
+        Args: {
+          _clear_interview_date?: boolean
+          _client_id: string
+          _entity_id: string
+          _expected_updated_at?: string
+          _format?: string
+          _interview_date?: string
+          _interview_id?: string
+          _interviewer_name?: string
+          _notes?: string
+          _status?: string
+          _title?: string
+          _topics?: string[]
+        }
+        Returns: Json
+      }
       fulfillment_save_monitored_site: {
         Args: {
           _alternate_hosts?: string[]
@@ -15671,6 +16055,7 @@ export type Database = {
           _client_id: string
           _draft_text: string
           _expected_updated_at?: string
+          _knowledge_item_ids?: string[]
           _pitch_id: string
         }
         Returns: Json
@@ -15785,6 +16170,16 @@ export type Database = {
           _published_date?: string
           _published_url?: string
           _state: string
+        }
+        Returns: Json
+      }
+      fulfillment_set_interview_transcript: {
+        Args: {
+          _client_id: string
+          _expected_updated_at?: string
+          _interview_id: string
+          _source?: string
+          _transcript: string
         }
         Returns: Json
       }
@@ -15971,6 +16366,20 @@ export type Database = {
           _status?: string
           _target_market?: string
           _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_update_knowledge_item: {
+        Args: {
+          _client_id: string
+          _expected_updated_at?: string
+          _item_id: string
+          _item_type?: string
+          _sensitivity?: string
+          _source_excerpt?: string
+          _source_offset?: number
+          _statement?: string
+          _topic?: string
         }
         Returns: Json
       }

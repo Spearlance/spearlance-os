@@ -88,7 +88,37 @@ export interface PortalProfile {
   approvals: unknown[];
   /** How many pitches wait for this expert's approval. Older answers may not have it. */
   waiting_count?: number;
+  /** The two parts of waiting_count. Older answers may not have them. */
+  waiting_pitches?: number;
+  waiting_knowledge?: number;
 }
+
+/** One statement put to THIS expert. Never our notes, who proposed it, its sensitivity or any status column. */
+export interface PortalKnowledge {
+  id: string;
+  statement: string;
+  topic: string | null;
+  item_type: string;
+  source_excerpt: string | null;
+  interview_title: string | null;
+  interview_date: string | null;
+  state: "needs_you" | "confirmed" | "not_right";
+  /** The expert confirmed their own corrected wording and our team has yet to check it. */
+  team_review_pending: boolean;
+  confirmed_at: string | null;
+  reject_reason: string | null;
+  updated_at: string;
+}
+/** Takes the waiting counts out of any portal answer that carries them. */
+export interface WaitingCounts { waiting_count?: number; waiting_pitches?: number; waiting_knowledge?: number }
+export const mergeWaiting = (profile: PortalProfile, out: WaitingCounts): PortalProfile => {
+  if (typeof out.waiting_count !== "number") return profile;
+  const next = { ...profile, waiting_count: out.waiting_count, waiting_pitches: out.waiting_pitches ?? profile.waiting_pitches, waiting_knowledge: out.waiting_knowledge ?? profile.waiting_knowledge };
+  return next.waiting_count === profile.waiting_count && next.waiting_pitches === profile.waiting_pitches && next.waiting_knowledge === profile.waiting_knowledge ? profile : next;
+};
+export const KNOWLEDGE_TYPE_LABELS: Record<string, string> = {
+  fact: "Fact", opinion: "Opinion", story: "Story", statistic: "Number", process: "How you do it", quote: "Quote",
+};
 
 export type PitchStage = "preparing" | "needs_approval" | "approved" | "submitted" | "selected" | "published" | "declined" | "expired";
 /** One of THIS expert's pitches, as the page may see it. Never internal notes, scores or staff names. */
@@ -211,6 +241,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   headshot_use: "Use your headshot",
   topics_off_limits: "Topics that are off limits",
   other: "Other",
+  interview_recording: "Record your interviews",
 };
 export const PERMISSION_STATUS_LABELS: Record<string, string> = {
   in_force: "In effect", expired: "Expired", revoked: "Withdrawn", not_started: "Starts later",

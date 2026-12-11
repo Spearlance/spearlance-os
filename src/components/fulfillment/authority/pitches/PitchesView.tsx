@@ -157,6 +157,25 @@ export function PitchPanel({ pitch, onClose, opportunityDetail }: {
         ) : (
           <p className="whitespace-pre-line text-sm">{pitch.draft_text ?? <None>No wording yet</None>}</p>
         )}
+        {(pitch.knowledge_items?.length ?? 0) > 0 && (
+          <div className="space-y-2" role="group" aria-label="Statements this wording relies on">
+            <p className="text-sm font-medium">Statements this wording relies on</p>
+            {(pitch.unverified_knowledge_count ?? 0) > 0 && (
+              <Warning>
+                {pitch.unverified_knowledge_count === 1 ? "1 statement is" : `${pitch.unverified_knowledge_count} statements are`} not confirmed by both the team and the expert.
+                Check the Knowledge tab on the expert before this goes out.
+              </Warning>
+            )}
+            <ul className="space-y-1.5">
+              {pitch.knowledge_items?.map((k) => (
+                <li key={k.id} className="flex flex-wrap items-start gap-2 text-sm">
+                  <TonePill tone={k.is_usable ? "green" : "amber"}>{k.is_usable ? "Confirmed by both" : "Not confirmed by both"}</TonePill>
+                  <span className="min-w-0 break-words">{k.statement}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <Field label="The expert's own notes (read only)" wide>{pitch.expert_input ? <span className="whitespace-pre-line">{pitch.expert_input}</span> : <None>None</None>}</Field>
       </Section>
 

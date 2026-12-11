@@ -34,6 +34,16 @@
 //   approve_pitch                 link token + session + { pitch_id, typed_name, shown_text }. shown_text is the exact wording the
 //                                 expert was looking at: if it is no longer the current wording nothing is approved (409 changed).
 //   decline_pitch                 link token + session + { pitch_id, reason? }.
+//   list_knowledge               link token + session. The statements put to THIS expert (needing them, confirmed by them, or
+//                                 rejected by them): the words, topic, type, the passage and interview they came from. NEVER our
+//                                 notes, who proposed it, its sensitivity or status columns, the team's own rejections, statements
+//                                 not yet asked, or another expert's statements.
+//   review_knowledge              link token + session + { item_id, decision: confirm | reject | correct, typed_name?, shown_text?,
+//                                 statement?, reason? }. confirm needs typed_name and shown_text (the exact words the expert was
+//                                 looking at: if they changed, nothing is confirmed, 409 changed). correct needs typed_name,
+//                                 shown_text and the corrected statement: the expert's own wording is confirmed by them, and our
+//                                 team must still confirm it before it can be used. reject takes an optional reason.
+//                                 A statement that is not this expert's, or not shown to them, is the generic 404.
 //   A pitch that is not this expert's is the generic 404. What the expert sees of a pitch: the outlet, kind, what is asked, the
 //   deadline, why we thought of them, the wording (not while it is still being prepared), their own notes, the dates and the
 //   placement address. NEVER internal notes, the match score, staff names, another expert's pitches or another opportunity.
@@ -156,6 +166,12 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save_pitch_input"), pitch_id: pitchId, expert_input: z.union([z.string().max(10000), z.null()]).optional(), draft_text: z.string().min(1).max(10000).optional() }).strict(),
   z.object({ action: z.literal("approve_pitch"), pitch_id: pitchId, typed_name: z.string().min(1).max(200), shown_text: z.string().min(1).max(10000) }).strict(),
   z.object({ action: z.literal("decline_pitch"), pitch_id: pitchId, reason: z.union([z.string().max(2000), z.null()]).optional() }).strict(),
+  z.object({ action: z.literal("list_knowledge") }).strict(),
+  z.object({
+    action: z.literal("review_knowledge"), item_id: z.string().uuid(), decision: z.enum(["confirm", "reject", "correct"]),
+    typed_name: z.string().max(200).optional(), shown_text: z.string().min(1).max(4000).optional(), statement: z.string().min(1).max(4000).optional(),
+    reason: z.union([z.string().max(2000), z.null()]).optional(),
+  }).strict(),
 ]);
 
 // Field names only. Never the offending value.
@@ -384,6 +400,12 @@ Deno.serve(async (req: Request) => {
         return answerOf(await rpc("expert_portal_approve_pitch", { _token: token, _session: s, _pitch_id: input.pitch_id, _typed_name: input.typed_name, _shown_text: input.shown_text }));
       case "decline_pitch":
         return answerOf(await rpc("expert_portal_decline_pitch", { _token: token, _session: s, _pitch_id: input.pitch_id, _reason: input.reason ?? null }));
+      case "list_knowledge": return answerOf(await rpc("expert_portal_list_knowledge", { _token: token, _session: s }));
+      case "review_knowledge":
+        return answerOf(await rpc("expert_portal_review_knowledge", {
+          _token: token, _session: s, _item_id: input.item_id, _action: input.decision, _typed_name: input.typed_name ?? null,
+          _shown_text: input.shown_text ?? null, _statement: input.statement ?? null, _reason: input.reason ?? null,
+        }));
       case "remove_image": {
         const out = await rpc("expert_portal_remove_image", { _token: token, _session: s, _image_id: input.image_id });
         if (out && out.ok === true && typeof out.storage_path === "string") await dropObjects(db, [out.storage_path]);

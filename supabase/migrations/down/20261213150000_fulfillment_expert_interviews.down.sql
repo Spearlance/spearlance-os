@@ -26,6 +26,7 @@ DROP FUNCTION IF EXISTS public.fulfillment_begin_interview_media_upload(uuid, uu
 DROP FUNCTION IF EXISTS public.fulfillment_confirm_interview_media_upload(uuid, uuid, bigint, text);
 DROP FUNCTION IF EXISTS public.fulfillment_remove_interview_media(uuid, uuid);
 DROP FUNCTION IF EXISTS public.fulfillment_get_interview_media_path(uuid, uuid);
+DROP FUNCTION IF EXISTS public.fulfillment_get_interview_media_pending(uuid, uuid);
 DROP FUNCTION IF EXISTS public.fulfillment_purge_expired_interview_media(uuid);
 DROP FUNCTION IF EXISTS public.fulfillment_propose_knowledge_items(uuid, uuid, jsonb, uuid);
 DROP FUNCTION IF EXISTS public.fulfillment_update_knowledge_item(uuid, uuid, text, text, text, text, text, integer, timestamptz);

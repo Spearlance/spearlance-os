@@ -4,7 +4,7 @@ import {
   COVERAGE_LABELS, PERMISSION_LABELS, PERMISSION_STATUS_LABELS, safeHref, type Call, type PortalProfile,
 } from "@/lib/expertPortal";
 import { TAB_LABELS, buildChecklist, firstName, progressOf, type TabKey } from "@/lib/expertPortalProgress";
-import { Empty, Panel, primaryButton } from "./ui";
+import { Empty, Panel, primaryButton, secondaryButton } from "./ui";
 import { ApprovalsPanel } from "./Approvals";
 
 /** A ring that fills as the profile is completed. Colour is not the only signal: the numbers are written beside it. */
@@ -75,12 +75,17 @@ export function FeaturedIn({ profile }: { profile: PortalProfile }) {
   );
 }
 
+export { KnowledgePanel as KnowledgeTab } from "./Knowledge";
+
 export function ApprovalsTab({ profile, call, onProfile }: { profile: PortalProfile; call: Call; onProfile: (p: PortalProfile) => void }) {
   return <ApprovalsPanel profile={profile} call={call} onProfile={onProfile} />;
 }
 
-/** How many pitches wait for the expert. Older answers carried only the (always empty) approvals list. */
+/** Pitches plus statements that wait for the expert. Older answers carried only the (always empty) approvals list. */
 export const waitingCount = (profile: PortalProfile): number => profile.waiting_count ?? profile.approvals.length;
+/** The two parts. An older answer has only the total, which then counts pitches. */
+export const waitingPitches = (profile: PortalProfile): number => profile.waiting_pitches ?? (profile.waiting_knowledge === undefined ? waitingCount(profile) : Math.max(0, waitingCount(profile) - profile.waiting_knowledge));
+export const waitingKnowledge = (profile: PortalProfile): number => profile.waiting_knowledge ?? 0;
 
 export function Overview({ profile, goTo }: { profile: PortalProfile; goTo: (t: TabKey) => void }) {
   const items = buildChecklist(profile);
@@ -89,6 +94,8 @@ export function Overview({ profile, goTo }: { profile: PortalProfile; goTo: (t: 
   const confirmedCount = [...profile.credentials, ...profile.memberships, ...profile.profile_links, ...(profile.images ?? [])].filter((x) => x.review === "confirmed").length;
   const features = profile.media_features.slice(0, 3);
   const waiting = waitingCount(profile);
+  const wPitches = waitingPitches(profile);
+  const wKnowledge = waitingKnowledge(profile);
 
   const waitingPanel = (
     <Panel title="Waiting for you">
@@ -100,9 +107,16 @@ export function Overview({ profile, goTo }: { profile: PortalProfile; goTo: (t: 
         <div className="space-y-3">
           <p className="text-[0.95rem] text-stone-800">
             <span className="text-3xl font-semibold text-stone-900">{waiting}</span>{" "}
-            {waiting === 1 ? "pitch needs" : "pitches need"} your approval.
+            {waiting === 1 ? "thing needs" : "things need"} you.
           </p>
-          <Button type="button" className={primaryButton} onClick={() => goTo("approvals")}>See what is waiting</Button>
+          <ul className="space-y-1 text-[0.95rem] text-stone-800">
+            {wPitches > 0 && <li>{wPitches} {wPitches === 1 ? "pitch needs" : "pitches need"} your approval.</li>}
+            {wKnowledge > 0 && <li>{wKnowledge} {wKnowledge === 1 ? "statement needs" : "statements need"} you to check it.</li>}
+          </ul>
+          <div className="flex flex-wrap gap-3">
+            {wPitches > 0 && <Button type="button" className={primaryButton} onClick={() => goTo("approvals")}>See the pitches</Button>}
+            {wKnowledge > 0 && <Button type="button" className={wPitches > 0 ? secondaryButton : primaryButton} variant={wPitches > 0 ? "outline" : "default"} onClick={() => goTo("knowledge")}>Check your statements</Button>}
+          </div>
         </div>
       )}
     </Panel>

@@ -63,6 +63,7 @@ const schemas = {
     pitch_id: uuid,
     draft_text: z.string().trim().min(1).max(10000),
     expected_updated_at: expected.optional(),
+    knowledge_item_ids: z.array(uuid).max(50).optional(),
   }).strict(),
   request_pitch_approval: z.object({ client_id: uuid, pitch_id: uuid, expected_updated_at: expected.optional() }).strict(),
   record_pitch_submission: z.object({
@@ -164,6 +165,7 @@ export const pitchOps: OpsFactory = (h: OpsHelpers) => {
       await authority(caller, i.client_id);
       return await h.call(caller, "fulfillment_save_pitch_draft", {
         _client_id: i.client_id, _pitch_id: i.pitch_id, _draft_text: i.draft_text, _expected_updated_at: i.expected_updated_at ?? null,
+        _knowledge_item_ids: i.knowledge_item_ids ?? null,
       });
     },
 
@@ -272,11 +274,12 @@ export const pitchOps: OpsFactory = (h: OpsHelpers) => {
     },
     {
       name: "save_pitch_draft",
-      description: "Save the wording of the pitch or quote prepared for the expert (1 to 10,000 characters). The first draft moves matched to drafting. Changing the wording of an APPROVED pitch voids the approval and sends it back to awaiting approval (the expert must approve the new wording). The wording cannot change once submitted." + NEVER_APPROVE,
+      description: "Save the wording of the pitch or quote prepared for the expert (1 to 10,000 characters). The first draft moves matched to drafting. Changing the wording of an APPROVED pitch voids the approval and sends it back to awaiting approval (the expert must approve the new wording). The wording cannot change once submitted. You can also say which knowledge statements the wording relies on (knowledge_item_ids); the pitch then reports how many of them are not yet confirmed by both the team and the expert." + NEVER_APPROVE,
       annotations: WRITE_TOOL,
       inputSchema: {
         type: "object",
-        properties: { client_id: clientIdProp, pitch_id: idProp("The pitch id."), draft_text: { type: "string", minLength: 1, maxLength: 10000 }, expected_updated_at: expectedProp },
+        properties: { client_id: clientIdProp, pitch_id: idProp("The pitch id."), draft_text: { type: "string", minLength: 1, maxLength: 10000 }, expected_updated_at: expectedProp,
+          knowledge_item_ids: { type: "array", maxItems: 50, items: { type: "string", format: "uuid" }, description: "The knowledge statements (from list_expert_knowledge) this wording relies on. Omit to keep the list; an empty list clears it. Prefer statements with is_usable true: the pitch reports unverified_knowledge_count for the ones that are not confirmed by both the team and the expert." } },
         required: ["client_id", "pitch_id", "draft_text"],
         additionalProperties: false,
       },

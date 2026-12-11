@@ -1,6 +1,6 @@
 import type { PortalProfile } from "@/lib/expertPortal";
 
-export type TabKey = "overview" | "profile" | "photos" | "credentials" | "links" | "approvals";
+export type TabKey = "overview" | "profile" | "photos" | "credentials" | "links" | "approvals" | "knowledge";
 
 export const TAB_LABELS: Record<TabKey, string> = {
   overview: "Overview",
@@ -9,6 +9,7 @@ export const TAB_LABELS: Record<TabKey, string> = {
   credentials: "Credentials",
   links: "Links & features",
   approvals: "Approvals",
+  knowledge: "Your knowledge",
 };
 
 export interface ChecklistItem {

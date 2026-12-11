@@ -51,7 +51,7 @@ const CREDENTIAL_STATUSES = ["active", "expired", "revoked", "pending", "unknown
 const RELATIONSHIP_TYPES = ["member", "partner", "sponsor", "board", "accredited", "supplier", "other"] as const;
 const MEMBERSHIP_STATUSES = ["active", "lapsed", "pending", "unknown"] as const;
 const COVERAGE_TYPES = ["feature", "mention", "interview", "guest_post", "press_release", "podcast", "other", "earned_editorial", "expert_quote"] as const;
-const PERMISSION_TYPES = ["name_and_likeness", "quote_without_per_pitch_approval", "ghostwritten_byline", "headshot_use", "topics_off_limits", "other"] as const;
+const PERMISSION_TYPES = ["name_and_likeness", "quote_without_per_pitch_approval", "ghostwritten_byline", "headshot_use", "topics_off_limits", "other", "interview_recording"] as const;
 const EVIDENCE_TYPES = ["signed_form", "email", "recorded_statement", "share_link", "other"] as const;
 
 const PEOPLE_ONLY = "This is done by a person, not by an agent account.";

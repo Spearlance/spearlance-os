@@ -26,11 +26,12 @@ import { editOps } from "./opsEdits.ts";
 import { aiVisibilityOps } from "./opsAiVisibility.ts";
 import { expertOps } from "./opsExperts.ts";
 import { pitchOps } from "./opsPitches.ts";
+import { interviewOps } from "./opsInterviews.ts";
 import { localAdsOps } from "./opsLocalAds.ts";
 import { monitoringOps } from "./opsMonitoring.ts";
 
 // Operation modules. Each file exports one factory (see opsKit.ts).
-const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps, monitoringOps, aiVisibilityOps, expertOps, pitchOps];
+const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps, monitoringOps, aiVisibilityOps, expertOps, pitchOps, interviewOps];
 
 // ---------------------------------------------------------------------------
 // Errors

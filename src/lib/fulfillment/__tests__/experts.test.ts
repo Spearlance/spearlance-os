@@ -125,6 +125,7 @@ describe("labels and lists", () => {
       "headshot_use",
       "topics_off_limits",
       "other",
+      "interview_recording",
     ]);
   });
   it("shows plain words, and a plain fallback for a value it does not know", () => {

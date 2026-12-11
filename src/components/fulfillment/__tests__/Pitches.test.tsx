@@ -271,3 +271,34 @@ describe("Opportunity form: pitch fields", () => {
     expect(screen.queryByLabelText(/Internal notes/)).toBeNull();
   });
 });
+
+describe("Pitch panel: the statements a wording relies on", () => {
+  it("lists them and warns when any is not confirmed by both the team and the expert", async () => {
+    setPipeline([pitch({
+      unverified_knowledge_count: 1,
+      knowledge_items: [
+        { id: "k1", statement: "Alex has re-roofed 120 homes.", topic: null, team_status: "confirmed", expert_status: "confirmed", is_usable: true },
+        { id: "k2", statement: "Spring brings delays.", topic: null, team_status: "confirmed", expert_status: "awaiting", is_usable: false },
+      ],
+    })]);
+    show(<PitchesView clientId={CLIENT} />);
+    await open();
+    const group = screen.getByRole("group", { name: "Statements this wording relies on" });
+    expect(within(group).getByRole("note")).toHaveTextContent("1 statement is not confirmed by both the team and the expert.");
+    expect(within(group).getByText("Confirmed by both")).toBeInTheDocument();
+    expect(within(group).getByText("Not confirmed by both")).toBeInTheDocument();
+    expect(within(group).getByText("Spring brings delays.")).toBeInTheDocument();
+  });
+
+  it("shows no warning when every statement is usable, and nothing when there are none", async () => {
+    setPipeline([pitch({ unverified_knowledge_count: 0, knowledge_items: [{ id: "k1", statement: "Fine.", topic: null, team_status: "confirmed", expert_status: "confirmed", is_usable: true }] })]);
+    const { unmount } = show(<PitchesView clientId={CLIENT} />);
+    await open();
+    expect(within(screen.getByRole("group", { name: "Statements this wording relies on" })).queryByRole("note")).toBeNull();
+    unmount();
+    setPipeline([pitch()]);
+    show(<PitchesView clientId={CLIENT} />);
+    await open();
+    expect(screen.queryByRole("group", { name: "Statements this wording relies on" })).toBeNull();
+  });
+});

@@ -82,6 +82,7 @@ export function ExpertsView({ clientId }: { clientId: string | undefined }) {
           exportable
           emptyText="No experts have been recorded for this client yet."
           detailLabel="Expert details"
+          detailWidth="wide"
           detail={(row, onClose) => <ExpertPanel key={row.entity.id} expert={row} onClose={onClose} />}
         />
       )}

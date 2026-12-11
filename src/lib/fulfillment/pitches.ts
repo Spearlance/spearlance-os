@@ -70,6 +70,9 @@ export interface PitchRow {
   provider: string;
   updated_at: string;
   created_at: string;
+  /** The knowledge statements the wording relies on, and how many are not confirmed by both the team and the expert. */
+  knowledge_items?: { id: string; statement: string; topic: string | null; team_status: string; expert_status: string; is_usable: boolean }[];
+  unverified_knowledge_count?: number;
 }
 
 export interface PipelineOpportunity {

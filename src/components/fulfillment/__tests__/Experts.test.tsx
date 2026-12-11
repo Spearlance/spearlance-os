@@ -122,7 +122,7 @@ async function sent(operation: string): Promise<Input> {
 const noop = () => undefined;
 /** Radix tabs switch on mouse down. */
 const openTab = (name: string | RegExp) => {
-  const tab = screen.getByRole("tab", { name });
+  const tab = screen.getAllByRole("tab", { name }).at(-1) as HTMLElement;
   fireEvent.mouseDown(tab);
   fireEvent.click(tab);
 };
@@ -353,12 +353,24 @@ describe("Experts view", () => {
     show(<ExpertsView clientId={CLIENT} />);
     fireEvent.click(await screen.findByRole("button", { name: "Alex Example" }));
     const panel = screen.getByRole("complementary", { name: "Expert details" });
-    for (const section of ["Profile and bio", "Profiles (1)", "Credentials (1)", "Memberships (1)", "Permissions (1 in force of 3)", "Services (1)", "Media features (1)"]) {
-      expect(within(panel).getByRole("region", { name: section })).toBeInTheDocument();
+    const tabs = within(panel).getAllByRole("tab").map((t) => t.textContent);
+    expect(tabs).toEqual(["Profile", "Credentials & memberships", "Permissions", "Media & photos", "Interviews", "Knowledge", "Pitches", "Approvals link"]);
+    const sections: [string, string[]][] = [
+      ["Profile", ["Profile and bio", "Profiles (1)", "Services (1)"]],
+      ["Credentials & memberships", ["Credentials (1)", "Memberships (1)"]],
+      ["Permissions", ["Permissions (1 in force of 3)"]],
+      ["Media & photos", ["Media features (1)"]],
+    ];
+    for (const [tab, names] of sections) {
+      openTab(tab);
+      for (const section of names) expect(within(panel).getByRole("region", { name: section })).toBeInTheDocument();
     }
+    openTab("Profile");
     expect(within(panel).getByText("Alex replaces roofs.")).toBeInTheDocument();
     expect(within(panel).getByText("Roofing, Storm damage")).toBeInTheDocument();
+    openTab("Credentials & memberships");
     expect(within(panel).getByText("Concord Guild")).toBeInTheDocument();
+    openTab("Media & photos");
     expect(within(panel).getByText("Concord Daily")).toBeInTheDocument();
   });
 });
@@ -370,6 +382,7 @@ describe("Experts view", () => {
 describe("Expert panel: photos", () => {
   it("shows the photos the expert uploaded, main first, with signed previews, captions and verification", () => {
     show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />);
+    openTab("Media & photos");
     const photos = screen.getByRole("region", { name: "Photos (2)" });
     const items = within(photos).getAllByRole("listitem");
     expect(within(items[0]).getByText("Main photo")).toBeInTheDocument();
@@ -382,6 +395,7 @@ describe("Expert panel: photos", () => {
 
   it("has no upload control: photos come from the expert", () => {
     show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />);
+    openTab("Media & photos");
     const photos = screen.getByRole("region", { name: "Photos (2)" });
     expect(photos.querySelector('input[type="file"]')).toBeNull();
     expect(within(photos).queryByRole("button", { name: /upload|add photo/i })).toBeNull();
@@ -390,6 +404,7 @@ describe("Expert panel: photos", () => {
   it("removes a photo after a confirmation, through remove_expert_image", async () => {
     api.handlers.remove_expert_image = () => ok({ image_id: "im1", removed: true });
     show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />);
+    openTab("Media & photos");
     fireEvent.click(screen.getByRole("button", { name: /Remove photo Alex on a roof/ }));
     expect(calls("remove_expert_image")).toHaveLength(0);
     expect(await screen.findByText("Remove this photo?")).toBeInTheDocument();
@@ -400,9 +415,11 @@ describe("Expert panel: photos", () => {
 
   it("offers no Remove to a read-only viewer, and says so plainly when there are no photos", () => {
     show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />, false);
+    openTab("Media & photos");
     expect(screen.queryByRole("button", { name: /Remove photo/ })).toBeNull();
     const [, sam] = parseExpertOverview(OVERVIEW).experts;
     show(<ExpertPanel expert={sam} onClose={noop} />);
+    openTab("Media & photos");
     expect(screen.getByText("This expert has not uploaded any photos.")).toBeInTheDocument();
   });
 });
@@ -410,6 +427,7 @@ describe("Expert panel: photos", () => {
 describe("Expert panel", () => {
   it("shows each permission as in force, expired or revoked, with its evidence", () => {
     show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />);
+    openTab("Permissions");
     const permissions = screen.getByRole("region", { name: /^Permissions/ });
     const items = within(permissions).getAllByRole("listitem");
     expect(items).toHaveLength(3);
@@ -425,6 +443,7 @@ describe("Expert panel", () => {
 
   it("offers Revoke only on a permission that is not already revoked", () => {
     show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />);
+    openTab("Permissions");
     expect(screen.getByRole("button", { name: /Revoke use of name and likeness/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Revoke use of headshot/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Revoke ghostwritten byline/i })).not.toBeInTheDocument();
@@ -432,9 +451,13 @@ describe("Expert panel", () => {
 
   it("gives a read-only viewer no way to record, edit or revoke anything", () => {
     show(<ExpertPanel expert={ALEX_RECORD} onClose={noop} />, false);
-    for (const label of [/Record permission/, /Revoke/, /Edit profile and bio/, /Add credential/, /Add membership/, /Add media feature/, /Set services/, /Add profile/, /Edit credential/]) {
-      expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument();
+    for (const tab of ["Profile", "Credentials & memberships", "Permissions", "Media & photos"]) {
+      openTab(tab);
+      for (const label of [/Record permission/, /Revoke/, /Edit profile and bio/, /Add credential/, /Add membership/, /Add media feature/, /Set services/, /Add profile/, /Edit credential/]) {
+        expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument();
+      }
     }
+    openTab("Credentials & memberships");
     expect(screen.getByText("Master Roofer Licence")).toBeInTheDocument();
   });
 
@@ -455,6 +478,7 @@ describe("Expert panel", () => {
     show(<ExpertPanel expert={sam} onClose={noop} />);
     expect(screen.getByText(/No details have been recorded for this expert yet/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add profile and bio" })).toBeInTheDocument();
+    openTab("Permissions");
     expect(screen.getByText(/assume the expert has not allowed it/)).toBeInTheDocument();
   });
 

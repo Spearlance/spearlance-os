@@ -27,6 +27,7 @@ export const FIELD_NAMES: Record<string, string> = {
   credential_status: "status", issued_date: "date issued", expiry_date: "expiry date", evidence_url: "proof link", organization: "organization",
   relationship_type: "relationship", membership_status: "status", platform_name: "name", profile_type: "type", profile_url: "address", password: "password",
   caption: "caption", alt_text: "description", file: "photo", images: "photos",
+  typed_name: "your full name", statement: "the wording", reason: "your reason", shown_text: "the wording",
 };
 
 export function describeError(e: unknown): string {

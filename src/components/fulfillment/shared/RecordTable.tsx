@@ -53,6 +53,8 @@ interface Props<T> {
   detailLabel?: string;
   /** Always show the detail under the table, for a table that sits inside a narrow panel. */
   stackDetail?: boolean;
+  /** How wide the detail beside the table is. "wide" gives a view with tabs and long text room to breathe. */
+  detailWidth?: "default" | "wide";
   /** Extra controls beside the filters. */
   toolbar?: ReactNode;
 }
@@ -79,6 +81,7 @@ export function RecordTable<T>({
   detail,
   detailLabel,
   stackDetail,
+  detailWidth = "default",
   toolbar,
 }: Props<T>) {
   const [search, setSearch] = useState("");
@@ -201,7 +204,7 @@ export function RecordTable<T>({
         {detail && rows.length > 0 ? " Select a row to see its details." : ""}
       </p>
 
-      <div className={cn("grid items-start gap-4", selected && !stackDetail && "xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]")}>
+      <div className={cn("grid items-start gap-4", selected && !stackDetail && (detailWidth === "wide" ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,44rem)]" : "xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]"))}>
         <div className="min-w-0 overflow-x-auto rounded-md border">
           <Table>
             <caption className="sr-only">

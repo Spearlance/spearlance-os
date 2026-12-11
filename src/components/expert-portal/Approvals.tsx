@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { KIND_LABELS, PortalError, dueText, safeHref, type Call, type PortalPitch, type PortalProfile } from "@/lib/expertPortal";
+import { KIND_LABELS, PortalError, dueText, mergeWaiting, safeHref, type Call, type PortalPitch, type PortalProfile, type WaitingCounts } from "@/lib/expertPortal";
 import { Empty, Field, Panel, Status, describeError, fieldClass, primaryButton, secondaryButton, textareaClass } from "./ui";
 
 /**
@@ -80,7 +80,7 @@ function Request({ pitch, compact = false }: { pitch: PortalPitch; compact?: boo
 type Mode = "edit" | "confirm" | "decline";
 
 function DecisionCard({ pitch, call, onChanged, onStale }: {
-  pitch: PortalPitch; call: Call; onChanged: (p: PortalPitch, waiting: number | null) => void; onStale: (message: string) => void;
+  pitch: PortalPitch; call: Call; onChanged: (p: PortalPitch, waiting: WaitingCounts) => void; onStale: (message: string) => void;
 }) {
   const [text, setText] = useState(pitch.draft_text ?? "");
   const [notes, setNotes] = useState(pitch.expert_input ?? "");
@@ -99,8 +99,8 @@ function DecisionCard({ pitch, call, onChanged, onStale }: {
     setError(null);
     setSaved(null);
     try {
-      const out = await call<{ pitch: PortalPitch; waiting_count?: number }>(action, { pitch_id: pitch.id, ...fields });
-      onChanged(out.pitch, typeof out.waiting_count === "number" ? out.waiting_count : null);
+      const out = await call<{ pitch: PortalPitch } & WaitingCounts>(action, { pitch_id: pitch.id, ...fields });
+      onChanged(out.pitch, out);
       return out.pitch;
     } catch (e) {
       if (e instanceof PortalError && e.failure === "changed") {
@@ -352,11 +352,12 @@ export function ApprovalsPanel({ profile, call, onProfile }: { profile: PortalPr
 
   const load = useCallback(async (restart = false) => {
     try {
-      const out = await call<{ pitches: PortalPitch[]; waiting_count?: number }>("list_pitches");
+      const out = await call<{ pitches: PortalPitch[] } & WaitingCounts>("list_pitches");
       setPitches(out.pitches ?? []);
       if (restart) setEpoch((e) => e + 1);
       setFailed(false);
-      if (typeof out.waiting_count === "number" && out.waiting_count !== profile.waiting_count) onProfile({ ...profile, waiting_count: out.waiting_count });
+      const merged = mergeWaiting(profile, out);
+      if (merged !== profile) onProfile(merged);
     } catch {
       setFailed(true);
     }
@@ -365,10 +366,11 @@ export function ApprovalsPanel({ profile, call, onProfile }: { profile: PortalPr
 
   useEffect(() => { void load(); }, [load]);
 
-  const changed = (p: PortalPitch, waiting: number | null) => {
+  const changed = (p: PortalPitch, waiting: WaitingCounts) => {
     setNotice(null);
     setPitches((list) => (list ?? []).map((x) => (x.id === p.id ? p : x)));
-    if (waiting !== null && waiting !== profile.waiting_count) onProfile({ ...profile, waiting_count: waiting });
+    const merged = mergeWaiting(profile, waiting);
+    if (merged !== profile) onProfile(merged);
   };
   const stale = (message: string) => { setNotice(message); void load(true); };
 

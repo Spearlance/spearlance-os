@@ -45,7 +45,7 @@ SELECT pg_temp.ok(to_regclass('public.expert_interviews') IS NULL AND to_regclas
 SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace
    AND proname IN ('expert_portal_list_knowledge', 'expert_portal_review_knowledge', 'ff_portal_knowledge_run', 'ff_portal_knowledge', 'ff_portal_waiting',
       'fulfillment_save_expert_interview', 'fulfillment_get_expert_interview', 'fulfillment_list_expert_interviews', 'fulfillment_set_interview_transcript',
-      'fulfillment_begin_interview_media_upload', 'fulfillment_confirm_interview_media_upload', 'fulfillment_remove_interview_media', 'fulfillment_get_interview_media_path',
+      'fulfillment_begin_interview_media_upload', 'fulfillment_confirm_interview_media_upload', 'fulfillment_remove_interview_media', 'fulfillment_get_interview_media_path', 'fulfillment_get_interview_media_pending',
       'fulfillment_purge_expired_interview_media', 'fulfillment_propose_knowledge_items', 'fulfillment_update_knowledge_item', 'fulfillment_review_knowledge_item',
       'fulfillment_list_expert_knowledge', 'ff_knowledge_apply', 'ff_knowledge_view', 'ff_knowledge_check', 'ff_knowledge_guard', 'ff_knowledge_hash', 'ff_interview_view',
       'ff_interview_log', 'ff_interview_recording_allowed', 'ff_excerpt_in_transcript', 'ff_norm_text')),

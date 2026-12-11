@@ -96,6 +96,7 @@ export const PERMISSION_TYPES = [
   "headshot_use",
   "topics_off_limits",
   "other",
+  "interview_recording",
 ] as const;
 export const PERMISSION_TYPE_LABELS: Record<string, string> = {
   name_and_likeness: "Use of name and likeness",
@@ -104,6 +105,7 @@ export const PERMISSION_TYPE_LABELS: Record<string, string> = {
   headshot_use: "Use of headshot",
   topics_off_limits: "Topics off limits",
   other: "Other permission",
+  interview_recording: "Recording of interviews",
 };
 /** These two cannot be recorded without saying what they cover. */
 export const SCOPE_REQUIRED: readonly string[] = ["topics_off_limits", "other"];

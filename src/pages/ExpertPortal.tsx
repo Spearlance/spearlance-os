@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Award, Building2, Clock, Inbox, Images, LayoutDashboard, Link2, Lock, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { Award, BookOpenCheck, Building2, Clock, Inbox, Images, LayoutDashboard, Link2, Lock, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,7 +14,7 @@ import { Onboarding } from "@/components/expert-portal/Onboarding";
 import { MainPhoto } from "@/components/expert-portal/PhotoUploader";
 import { ProfileForm } from "@/components/expert-portal/ProfileFields";
 import { CredentialsList, LinksList, MembershipsList } from "@/components/expert-portal/Records";
-import { ApprovalsTab, FeaturedIn, Overview, waitingCount } from "@/components/expert-portal/Sections";
+import { ApprovalsTab, FeaturedIn, KnowledgeTab, Overview, waitingKnowledge, waitingPitches } from "@/components/expert-portal/Sections";
 import {
   BAND, ExpertAvatar, Field, Panel, PasswordInput, ReviewBadge, describeError, fieldClass, primaryButton,
 } from "@/components/expert-portal/ui";
@@ -161,9 +161,9 @@ function SignInScreen({ mode, onDone, token }: { mode: "setup" | "signin"; token
 /* ------------------------------------------------------------------------------------------ */
 
 const TAB_ICONS: Record<TabKey, typeof Award> = {
-  overview: LayoutDashboard, profile: UserRound, photos: Images, credentials: Award, links: Link2, approvals: Inbox,
+  overview: LayoutDashboard, profile: UserRound, photos: Images, credentials: Award, links: Link2, approvals: Inbox, knowledge: BookOpenCheck,
 };
-const TAB_ORDER: TabKey[] = ["overview", "profile", "photos", "credentials", "links", "approvals"];
+const TAB_ORDER: TabKey[] = ["overview", "profile", "photos", "credentials", "links", "approvals", "knowledge"];
 
 function Header({ profile, onSignOut }: { profile: PortalProfile; onSignOut: () => void }) {
   const main = (profile.images ?? []).find((i) => i.kind === "main");
@@ -209,7 +209,7 @@ function AppScreen({ profile, call, onProfile, onSignOut }: { profile: PortalPro
   const listRef = useRef<HTMLDivElement>(null);
   const images = profile.images ?? [];
   const main = images.find((i) => i.kind === "main") ?? null;
-  const waiting = waitingCount(profile);
+  const waitingBy: Partial<Record<TabKey, number>> = { approvals: waitingPitches(profile), knowledge: waitingKnowledge(profile) };
 
   // Keep the chosen tab in view when the strip scrolls sideways on a phone.
   useEffect(() => {
@@ -240,8 +240,8 @@ function AppScreen({ profile, call, onProfile, onSignOut }: { profile: PortalPro
                       >
                         <Icon className="h-4 w-4" aria-hidden="true" />
                         {TAB_LABELS[key]}
-                        {key === "approvals" && waiting > 0 && (
-                          <span className="rounded-full bg-[#19e06e] px-1.5 text-xs font-semibold text-[#0d1f16]">{waiting}<span className="sr-only"> waiting</span></span>
+                        {(waitingBy[key] ?? 0) > 0 && (
+                          <span className="rounded-full bg-[#19e06e] px-1.5 text-xs font-semibold text-[#0d1f16]">{waitingBy[key]}<span className="sr-only"> waiting</span></span>
                         )}
                       </TabsTrigger>
                     );
@@ -274,6 +274,7 @@ function AppScreen({ profile, call, onProfile, onSignOut }: { profile: PortalPro
               <FeaturedIn profile={profile} />
             </TabsContent>
             <TabsContent value="approvals" className="mt-0 focus-visible:ring-0"><ApprovalsTab profile={profile} call={call} onProfile={onProfile} /></TabsContent>
+            <TabsContent value="knowledge" className="mt-0 focus-visible:ring-0"><KnowledgeTab profile={profile} call={call} onProfile={onProfile} /></TabsContent>
           </div>
         </Tabs>
       )}

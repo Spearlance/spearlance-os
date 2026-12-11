@@ -270,7 +270,7 @@ SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM unnest(ARRAY[
     'public.fulfillment_save_expert_interview(uuid,uuid,uuid,text,date,boolean,text,text,text[],text,text,timestamptz)', 'public.fulfillment_get_expert_interview(uuid,uuid)',
     'public.fulfillment_list_expert_interviews(uuid,uuid)', 'public.fulfillment_set_interview_transcript(uuid,uuid,text,text,timestamptz)',
     'public.fulfillment_begin_interview_media_upload(uuid,uuid,text,bigint)', 'public.fulfillment_confirm_interview_media_upload(uuid,uuid,bigint,text)',
-    'public.fulfillment_remove_interview_media(uuid,uuid)', 'public.fulfillment_get_interview_media_path(uuid,uuid)', 'public.fulfillment_purge_expired_interview_media(uuid)',
+    'public.fulfillment_remove_interview_media(uuid,uuid)', 'public.fulfillment_get_interview_media_path(uuid,uuid)', 'public.fulfillment_get_interview_media_pending(uuid,uuid)', 'public.fulfillment_purge_expired_interview_media(uuid)',
     'public.fulfillment_propose_knowledge_items(uuid,uuid,jsonb,uuid)', 'public.fulfillment_update_knowledge_item(uuid,uuid,text,text,text,text,text,integer,timestamptz)',
     'public.fulfillment_review_knowledge_item(uuid,uuid,text,text,timestamptz)', 'public.fulfillment_list_expert_knowledge(uuid,uuid,jsonb)',
     'public.fulfillment_save_pitch_draft(uuid,uuid,text,timestamptz,uuid[])']) f
@@ -294,7 +294,7 @@ SELECT pg_temp.ok(pg_get_constraintdef((SELECT oid FROM pg_constraint WHERE conn
   'the permission types are a superset: interview_recording added, every earlier type kept');
 SELECT pg_temp.ok(pg_get_functiondef('public.fulfillment_audit()'::regprocedure) LIKE '%transcript_text%' AND pg_get_functiondef('public.fulfillment_audit()'::regprocedure) LIKE '%full_content%'
   AND pg_get_functiondef('public.fulfillment_audit()'::regprocedure) LIKE '%expert%',
-  'the audit function keeps its earlier hidden names and its expert actor kind, and now also hides transcript_text');
+  'the audit function keeps its earlier hidden names and its expert actor kind, and now also hides transcript_text and media_path');
 
 -- 1. Interviews: create, read, patch, who may and may not --------------------------------------------------------------------------------
 SELECT pg_temp.keep('ivA', pg_temp.save_iv('agent', 'A', 'Ann', 'ZZ Ann on kitchens', ', _interview_date => ''2026-12-01'', _topics => ARRAY[''kitchens'', '' permits '', ''''], _format => ''video'''));
@@ -420,6 +420,10 @@ SELECT pg_temp.ok(pg_temp.got('mb2') ->> 'storage_path' LIKE '%.mp4', 'with Bob'
 SELECT pg_temp.keep('mb3', pg_temp.mbegin('admin', 'A', (pg_temp.got('ivN') -> 'interview' ->> 'id')::uuid, 'audio/wav', 9000000));
 SELECT pg_temp.ok(pg_temp.got('mb3') ->> 'stale_path' = pg_temp.got('mb2') ->> 'storage_path' AND pg_temp.got('mb3') ->> 'storage_path' LIKE '%.wav',
   'starting again before confirming replaces the pending upload and reports the stale path so the file can be deleted');
+SELECT pg_temp.ok(pg_temp.as_(pg_temp.U('admin'), format('SELECT public.fulfillment_get_interview_media_pending(%L, %L)', pg_temp.U('A'), (pg_temp.got('ivN') -> 'interview' ->> 'id')::uuid)) ->> 'storage_path' = pg_temp.got('mb3') ->> 'storage_path'
+  AND pg_temp.err(pg_temp.as_(pg_temp.U('agent'), format('SELECT public.fulfillment_get_interview_media_pending(%L, %L)', pg_temp.U('A'), (pg_temp.got('ivN') -> 'interview' ->> 'id')::uuid))) = 'FORBIDDEN'
+  AND pg_temp.err(pg_temp.as_(pg_temp.U('admin'), format('SELECT public.fulfillment_get_interview_media_pending(%L, %L)', pg_temp.U('A'), (pg_temp.got('ivA') -> 'interview' ->> 'id')::uuid))) = 'INVALID_INPUT',
+  'the pending upload can be looked up by a person (for the API check of the stored file); an agent cannot, and an interview with nothing pending answers not found');
 SELECT pg_temp.keep('mc2', pg_temp.mconfirm('admin', 'A', (pg_temp.got('ivN') -> 'interview' ->> 'id')::uuid, 9000000, 'audio/wav'));
 SELECT pg_temp.ok((pg_temp.iv((pg_temp.got('ivN') -> 'interview' ->> 'id')::uuid)).transcript_status = 'awaiting_transcription' AND (pg_temp.iv((pg_temp.got('ivN') -> 'interview' ->> 'id')::uuid)).transcript_text IS NULL
   AND (pg_temp.iv((pg_temp.got('ivN') -> 'interview' ->> 'id')::uuid)).media_delete_after = CURRENT_DATE + 90,
@@ -466,6 +470,9 @@ SELECT pg_temp.ok(pg_temp.got('rm1') ->> 'storage_path' = pg_temp.got('mb1') ->>
   AND (pg_temp.iv((pg_temp.got('ivM') -> 'interview' ->> 'id')::uuid)).media_purged_at IS NOT NULL
   AND pg_temp.err(pg_temp.as_(pg_temp.U('agent'), format('SELECT public.fulfillment_remove_interview_media(%L, %L)', pg_temp.U('A'), (pg_temp.got('ivM') -> 'interview' ->> 'id')::uuid))) = 'FORBIDDEN',
   'a person can remove a recording at once (path returned for deletion); an agent cannot');
+SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM public.fulfillment_audit_log WHERE table_name = 'expert_interviews' AND (before ? 'media_path' OR after ? 'media_path'))
+  AND NOT EXISTS (SELECT 1 FROM public.fulfillment_audit_log WHERE table_name = 'expert_interviews' AND (COALESCE(before::text, '') || COALESCE(after::text, '')) LIKE '%' || (pg_temp.got('mb3') ->> 'storage_path') || '%'),
+  'the storage path of a recording is not copied into the audit log either');
 SELECT pg_temp.ok(pg_temp.code($c$UPDATE public.expert_interviews SET media_path = NULL, media_uploaded_at = now(), media_delete_after = CURRENT_DATE, media_purged_at = NULL WHERE client_id = '0fe00000-0000-4000-8000-00000000000a'$c$) <> 'OK'
   AND pg_temp.code($c$UPDATE public.expert_interviews SET media_path = 'not/a/valid/path.mp3', media_mime = 'audio/mpeg' WHERE client_id = '0fe00000-0000-4000-8000-00000000000a'$c$) <> 'OK'
   AND pg_temp.code($c$UPDATE public.expert_interviews SET media_mime = 'image/png' WHERE client_id = '0fe00000-0000-4000-8000-00000000000a'$c$) <> 'OK',
