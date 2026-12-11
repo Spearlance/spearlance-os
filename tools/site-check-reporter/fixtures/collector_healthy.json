@@ -1,0 +1,430 @@
+{
+ "_fixture_note": "SYNTHETIC FIXTURE. Invented sites on reserved names (.invalid / example.com). Not real client data.",
+ "checked_at": "2026-12-09T12:31:04Z",
+ "site_count": 7,
+ "rows": [
+  {
+   "site_name": "s-alpha001",
+   "domain": "www.alpha-client.invalid",
+   "bare": "alpha-client.invalid",
+   "is_subdomain": false,
+   "force_https": true,
+   "certificate_status": "ACTIVE",
+   "last_published": "2026-11-20T15:02:11Z",
+   "https_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.alpha-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "http_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.alpha-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "https_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.alpha-client.invalid/",
+    "hsts": true,
+    "hops": 0,
+    "error": null
+   },
+   "http_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.alpha-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "tls": {
+    "host": "www.alpha-client.invalid",
+    "issuer": "Synthetic CA",
+    "expires": "2027-03-01",
+    "days_remaining": 82,
+    "error": null
+   },
+   "final_host": "www.alpha-client.invalid"
+  },
+  {
+   "site_name": "s-bravo002",
+   "domain": "www.bravo-client.invalid",
+   "bare": "bravo-client.invalid",
+   "is_subdomain": false,
+   "force_https": true,
+   "certificate_status": "ACTIVE",
+   "last_published": "2026-11-20T15:02:11Z",
+   "https_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.bravo-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "http_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.bravo-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "https_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.bravo-client.invalid/",
+    "hsts": true,
+    "hops": 0,
+    "error": null
+   },
+   "http_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.bravo-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "tls": {
+    "host": "www.bravo-client.invalid",
+    "issuer": "Synthetic CA",
+    "expires": "2027-03-01",
+    "days_remaining": 82,
+    "error": null
+   },
+   "final_host": "www.bravo-client.invalid"
+  },
+  {
+   "site_name": "s-bravo003",
+   "domain": "hub.bravo-client.invalid",
+   "bare": "bravo-client.invalid",
+   "is_subdomain": true,
+   "force_https": true,
+   "certificate_status": "ACTIVE",
+   "last_published": "2026-11-21T09:00:00Z",
+   "https_apex": {
+    "ok": null,
+    "status": null,
+    "final_url": null,
+    "hsts": null,
+    "hops": 0,
+    "error": null,
+    "skipped": true
+   },
+   "http_apex": {
+    "ok": null,
+    "status": null,
+    "final_url": null,
+    "hsts": null,
+    "hops": 0,
+    "error": null,
+    "skipped": true
+   },
+   "https_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://hub.bravo-client.invalid/",
+    "hsts": true,
+    "hops": 0,
+    "error": null
+   },
+   "http_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://hub.bravo-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "tls": {
+    "host": "hub.bravo-client.invalid",
+    "issuer": "Synthetic CA",
+    "expires": "2027-02-14",
+    "days_remaining": 67,
+    "error": null
+   },
+   "final_host": "hub.bravo-client.invalid"
+  },
+  {
+   "site_name": "s-delta004",
+   "domain": "www.delta-client.invalid",
+   "bare": "delta-client.invalid",
+   "is_subdomain": false,
+   "force_https": true,
+   "certificate_status": "ACTIVE",
+   "last_published": "2026-11-20T15:02:11Z",
+   "https_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.delta-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "http_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.delta-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "https_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.delta-client.invalid/",
+    "hsts": true,
+    "hops": 0,
+    "error": null
+   },
+   "http_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.delta-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "tls": {
+    "host": "www.delta-client.invalid",
+    "issuer": "Synthetic CA",
+    "expires": "2027-03-01",
+    "days_remaining": 82,
+    "error": null
+   },
+   "final_host": "www.delta-client.invalid"
+  },
+  {
+   "site_name": "s-echo0005",
+   "domain": "www.echo-client.invalid",
+   "bare": "echo-client.invalid",
+   "is_subdomain": false,
+   "force_https": true,
+   "certificate_status": "ACTIVE",
+   "last_published": "2026-11-20T15:02:11Z",
+   "https_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.echo-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "http_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.echo-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "https_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.echo-client.invalid/",
+    "hsts": true,
+    "hops": 0,
+    "error": null
+   },
+   "http_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.echo-client.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "tls": {
+    "host": "www.echo-client.invalid",
+    "issuer": "Synthetic CA",
+    "expires": "2027-03-01",
+    "days_remaining": 82,
+    "error": null
+   },
+   "final_host": "www.echo-client.invalid"
+  },
+  {
+   "site_name": "s-fox00006",
+   "domain": "www.foxtrot-unmapped.invalid",
+   "bare": "foxtrot-unmapped.invalid",
+   "is_subdomain": false,
+   "force_https": true,
+   "certificate_status": "ACTIVE",
+   "last_published": "2026-11-20T15:02:11Z",
+   "https_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.foxtrot-unmapped.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "http_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.foxtrot-unmapped.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "https_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.foxtrot-unmapped.invalid/",
+    "hsts": true,
+    "hops": 0,
+    "error": null
+   },
+   "http_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.foxtrot-unmapped.invalid/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "tls": {
+    "host": "www.foxtrot-unmapped.invalid",
+    "issuer": "Synthetic CA",
+    "expires": "2027-03-01",
+    "days_remaining": 82,
+    "error": null
+   },
+   "final_host": "www.foxtrot-unmapped.invalid"
+  },
+  {
+   "site_name": "s-golf0007",
+   "domain": "www.example.com",
+   "bare": "example.com",
+   "is_subdomain": false,
+   "force_https": true,
+   "certificate_status": "ACTIVE",
+   "last_published": "2026-11-20T15:02:11Z",
+   "https_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.example.com/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "http_apex": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.example.com/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "https_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.example.com/",
+    "hsts": true,
+    "hops": 0,
+    "error": null
+   },
+   "http_www": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://www.example.com/",
+    "hsts": true,
+    "hops": 1,
+    "error": null
+   },
+   "tls": {
+    "host": "www.example.com",
+    "issuer": "Synthetic CA",
+    "expires": "2027-03-01",
+    "days_remaining": 82,
+    "error": null
+   },
+   "final_host": "www.example.com"
+  }
+ ],
+ "domains": {
+  "alpha-client.invalid": {
+   "host": "alpha-client.invalid",
+   "registrable": "alpha-client.invalid",
+   "nameservers": [
+    "ns1.dns.invalid",
+    "ns2.dns.invalid"
+   ],
+   "expiry": "2027-11-30",
+   "registered": "2019-04-02",
+   "days_remaining": 356,
+   "days_since_registration": 2808,
+   "error": null
+  },
+  "bravo-client.invalid": {
+   "host": "bravo-client.invalid",
+   "registrable": "bravo-client.invalid",
+   "nameservers": [
+    "ns1.dns.invalid",
+    "ns2.dns.invalid"
+   ],
+   "expiry": "2027-11-30",
+   "registered": "2019-04-02",
+   "days_remaining": 356,
+   "days_since_registration": 2808,
+   "error": null
+  },
+  "delta-client.invalid": {
+   "host": "delta-client.invalid",
+   "registrable": "delta-client.invalid",
+   "nameservers": [
+    "ns1.dns.invalid",
+    "ns2.dns.invalid"
+   ],
+   "expiry": "2027-11-30",
+   "registered": "2019-04-02",
+   "days_remaining": 356,
+   "days_since_registration": 2808,
+   "error": null
+  },
+  "echo-client.invalid": {
+   "host": "echo-client.invalid",
+   "registrable": "echo-client.invalid",
+   "nameservers": [],
+   "expiry": null,
+   "registered": null,
+   "days_remaining": null,
+   "days_since_registration": null,
+   "error": "RDAP unavailable for .co"
+  },
+  "foxtrot-unmapped.invalid": {
+   "host": "foxtrot-unmapped.invalid",
+   "registrable": "foxtrot-unmapped.invalid",
+   "nameservers": [
+    "ns1.dns.invalid",
+    "ns2.dns.invalid"
+   ],
+   "expiry": "2027-11-30",
+   "registered": "2019-04-02",
+   "days_remaining": 356,
+   "days_since_registration": 2808,
+   "error": null
+  },
+  "example.com": {
+   "host": "example.com",
+   "registrable": "example.com",
+   "nameservers": [
+    "ns1.dns.invalid",
+    "ns2.dns.invalid"
+   ],
+   "expiry": "2027-11-30",
+   "registered": "2019-04-02",
+   "days_remaining": 356,
+   "days_since_registration": 2808,
+   "error": null
+  }
+ },
+ "findings": []
+}

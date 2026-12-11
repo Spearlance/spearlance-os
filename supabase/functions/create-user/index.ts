@@ -119,6 +119,9 @@ serve(async (req) => {
         name,
         role,
       },
+      // The new-user trigger reads the role from app metadata, which only the
+      // service key can set. User metadata is browser-controlled at sign-up.
+      app_metadata: { role },
     });
 
     if (createError) {

@@ -1,0 +1,43 @@
+duda_site_id,domain,canonical_site_url,is_subdomain,result,client,match_basis,client_subscription,website_management_entitled,notes
+222a9c2e,www.nationalsigningservices.net,https://www.nationalsigningservices.net/,no,matched,National Signing Services,Duda site id and website address,trialing,not confirmed,
+8bc4a0d7,www.mpcengineers.com,https://www.mpcengineers.com/,no,matched,MPC Engineering,Duda site id,active,not confirmed,client record has no website address
+67188304,www.soleaaesthetics.com,https://www.soleaaesthetics.com/,no,matched,Solea Aesthetics,Duda site id,trialing,not confirmed,client record has no website address
+aa207fb7,www.horsepowerus.com,https://www.horsepowerus.com/,no,unmatched,,,,not confirmed,
+7df4857a,www.brookhavenlp.com,https://www.brookhavenlp.com/,no,unmatched,,,,not confirmed,
+7d85d179,www.ppt4vip.com,https://www.ppt4vip.com/,no,unmatched,,,,not confirmed,
+5517e1f7,www.marcuscondolaw.com,https://www.marcuscondolaw.com/,no,matched,Marcus Condo Law,Duda site id,trialing,not confirmed,client record has no website address
+18c07821,www.morsportsgroup.com,https://www.morsportsgroup.com/,no,matched,Mor Sports Group,Duda site id and website address,active,not confirmed,
+bacb352f,www.trophyexcavations.com,https://www.trophyexcavations.com/,no,matched,Trophy Excavation,Duda site id,trialing,not confirmed,client record has no website address
+53a37844,www.myhomevineyard.com,https://www.myhomevineyard.com/,no,matched,MyHomeVineyard.com,Duda site id and website address,trialing,not confirmed,
+fa8ffd18,www.trophyelectricllc.com,https://www.trophyelectricllc.com/,no,matched,Trophy Electric LLC,Duda site id and website address,active,not confirmed,
+1ab0e333,www.invictusnorthwestgroup.com,https://www.invictusnorthwestgroup.com/,no,conflict,Invictus Northwest Group,Duda site id,active,not confirmed,this domain is the website address on another client record: Invictus Snowfighters
+991d3a39,www.perrymgmt.com,https://www.perrymgmt.com/,no,review,Perry Construction Management,website address only,active,not confirmed,client record holds a different Duda site id (491a8408)
+0b1870c8,www.invictussnowfighters.com,https://www.invictussnowfighters.com/,no,matched,Invictus Snowfighters,Duda site id,active,not confirmed,"client record's website address is invictusnorthwestgroup.com, not this domain: correct the record"
+c06da799,www.corewellnesscollective.net,https://www.corewellnesscollective.net/,no,unmatched,,,,not confirmed,
+f2eef22e,www.empireworks.com,https://www.empireworks.com/,no,matched,EmpireWorks,Duda site id and website address,active,not confirmed,
+7a58f29d,www.tellmystory.org,https://www.tellmystory.org/,no,matched,Tell My Story,Duda site id,active,not confirmed,client record has no website address
+22c5b98e,hub.empireworks.com,https://hub.empireworks.com/,yes,unmatched,,,,not confirmed,subdomain: may be a second site of an existing client
+8fc8cfa4,www.baystatebuilder.com,https://www.baystatebuilder.com/,no,matched,Baystate Group Builders,Duda site id,active,not confirmed,client record has no website address
+0bc38c81,www.mor-pavingandgrading.com,https://www.mor-pavingandgrading.com/,no,matched,Mor-Paving & Grading,Duda site id and website address,active,not confirmed,
+c19d8483,www.ppt4kids.com,https://www.ppt4kids.com/,no,matched,PPT4kids,Duda site id and website address,active,not confirmed,
+029532b9,www.ppt4ed.org,https://www.ppt4ed.org/,no,unmatched,,,,not confirmed,
+7738b9cd,www.jnabuildsinc.com,https://www.jnabuildsinc.com/,no,matched,JNA Builds,Duda site id and website address,active,not confirmed,
+134b2cb1,www.ohanlonconstruction.us,https://www.ohanlonconstruction.us/,no,matched,O'Hanlon Construction,Duda site id and website address,trialing,not confirmed,
+ded8dd84,www.arkhamtechnology.com,https://www.arkhamtechnology.com/,no,matched,Arkham Technology,Duda site id,active,not confirmed,client record has no website address
+f682e8d7,www.perennialempire.com,https://www.perennialempire.com/,no,matched,Perennial Empire,Duda site id and website address,trialing,not confirmed,
+7676c9f3,www.cleremodelingco.com,https://www.cleremodelingco.com/,no,matched,CLE Remodeling,Duda site id and website address,active,not confirmed,
+4645f66f,www.luxedesignsde.com,https://www.luxedesignsde.com/,no,matched,Luxe Designs,Duda site id and website address,trialing,not confirmed,
+be0e9cc5,www.comfortadu.com,https://www.comfortadu.com/,no,unmatched,,,,not confirmed,
+1b3968dd,www.gamegen.com,https://www.gamegen.com/,no,matched,Game Gen,Duda site id and website address,active,not confirmed,
+1721648e,www.sunshinestatepro.net,https://www.sunshinestatepro.net/,no,matched,Sunshine State,Duda site id and website address,active,not confirmed,
+f27d7f01,www.nationalservicesgroup.com,https://www.nationalservicesgroup.com/,no,unmatched,,,,not confirmed,
+0df9deb8,www.salemmh.com,https://www.salemmh.com/,no,unmatched,,,,not confirmed,
+1383dbad,www.theestateatoakhollow.com,https://www.theestateatoakhollow.com/,no,matched,The Estate at Oak Hollow,Duda site id and website address,active,not confirmed,
+1cb2185f,www.kathleenthompson.net,https://www.kathleenthompson.net/,no,unmatched,,,,not confirmed,
+2b278a3f,www.gajraj-acq.com,https://www.gajraj-acq.com/,no,unmatched,,,,not confirmed,
+44f67189,www.becuriouskids.com,https://www.becuriouskids.com/,no,unmatched,,,,not confirmed,
+9190ed84,www.kassthetics.com,https://www.kassthetics.com/,no,matched,Kassthetics Studio,Duda site id and website address,active,not confirmed,
+e8531a5e,www.spearlance.com,https://www.spearlance.com/,no,matched,Spearlance Media,Duda site id and website address,active,not confirmed,
+c8b097ad,www.oliveirapaintingcarpentry.co,https://www.oliveirapaintingcarpentry.co/,no,matched,Oliveira Painting & Carpentry,Duda site id,trialing,not confirmed,client record has no website address
+e1316b41,www.trevieresearch.com,https://www.trevieresearch.com/,no,unmatched,,,,not confirmed,
+03b5aabc,www.garretthandley.com,https://www.garretthandley.com/,no,matched,www.garretthandley.com,Duda site id,trialing,not confirmed,client record has no website address

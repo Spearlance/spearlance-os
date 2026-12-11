@@ -1,0 +1,1181 @@
+{
+ "run": "20261210141516",
+ "sections": [
+  "edits",
+  "localads",
+  "monitoring"
+ ],
+ "passed": 290,
+ "total": 290,
+ "left_in_dev": [
+  "edits: domain record zzp5-edit-test.invalid on the demo client (domains have no archive state; the same record is reused by every run)",
+  "edits: archived, not deleted (nothing can be deleted): 2 pages 'zz p5 ... 20261210141516' (archived), keyword 'zz p5 keyword 20261210141516' (retired), question 'zz p5 synthetic question 20261210141516?' (archived) with 2 evaluations and 1 evidence entry, entity 'zz p5 Expert 20261210141516' (retired), opportunity 'zz p5 opportunity 20261210141516' (dismissed), tool 'zz p5 tool 20261210141516' (revoked); plus their audit and verification rows",
+  "localads: GBP post zz-p5-post-20261210141516 on the seeded profile, state rejected (posts cannot be deleted)",
+  "localads: rank run 'zz p5 rank test' dated 2026-12-01 (2 points) and profile figures for 2026-01 on the seeded profile; fixed keys, so every run reuses the same two records (no delete or archive operation exists)",
+  "localads: 3 ads change proposals zz-p5-change-20261210141516-a/-b/-c, all cancelled (proposals cannot be deleted); ads figures for campaign 9000000001 on 2026-10-01 (fixed day, reused by every run)",
+  "monitoring: monitored site https://www.zzp5-20261210141516900.invalid/ (platform duda, id zzp5-20261210141516900), retired, with its append-only health history: 5 day rows, 10 report rows, 1 weekly check row",
+  "monitoring: register entries zz-p5-agent-proposed-20261210141516900 and zz-p5-agent-documented-20261210141516900 (retired) and zz-p5-monitor (retired; fixed key, reused and re-activated by every run) with 1 run row per run"
+ ],
+ "results": [
+  {
+   "check": "edits: a module manager adds a website page",
+   "pass": true
+  },
+  {
+   "check": "edits: a page a person adds without saying so is not verified",
+   "pass": true
+  },
+  {
+   "check": "edits: the page is edited by id with the loaded updated_at",
+   "pass": true
+  },
+  {
+   "check": "edits: a page edit based on an old copy is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "edits: changing a page's address to another page's address is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a page save with an address that is not a URL is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a page save with an unknown page type is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a page save with an unknown field is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a page save with neither a page id nor an address is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a page save with a linked service that does not exist is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a staff member without Fulfillment access cannot edit the page",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent assigned to another client cannot edit the page",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot add a page to a client it is not assigned to",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot mark a page verified while editing",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot use the verify operation",
+   "pass": true
+  },
+  {
+   "check": "edits: a person verifies the page (who and when are recorded)",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent's edit to a verified page returns it to needs_review",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent adds a page through the MCP tool and it is not verified",
+   "pass": true
+  },
+  {
+   "check": "edits: the page history shows the person's and the agent's changes separately",
+   "pass": true
+  },
+  {
+   "check": "edits: the history names the fields the agent changed, with before and after",
+   "pass": true
+  },
+  {
+   "check": "edits: the history lists the verification decision with its note",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent reads the same history through the MCP tool",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent assigned to another client cannot read the history",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent adds a keyword (setup for the edits)",
+   "pass": true
+  },
+  {
+   "check": "edits: a person corrects the keyword by id",
+   "pass": true
+  },
+  {
+   "check": "edits: a keyword edit based on an old copy is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an unknown device is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an unknown keyword id is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot mark a keyword verified",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent assigned to another client cannot edit the keyword",
+   "pass": true
+  },
+  {
+   "check": "edits: a staff member without Fulfillment access cannot edit the keyword",
+   "pass": true
+  },
+  {
+   "check": "edits: a person verifies the keyword in the same call as an edit",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent's edit to the verified keyword returns it to needs_review",
+   "pass": true
+  },
+  {
+   "check": "edits: a person sets the keyword's target page",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot remove the target page a person set",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent's target page is added as a proposal, not verified",
+   "pass": true
+  },
+  {
+   "check": "edits: a target page that does not exist is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: the keyword history shows person and agent changes",
+   "pass": true
+  },
+  {
+   "check": "edits: a person adds a buyer question with one piece of evidence",
+   "pass": true
+  },
+  {
+   "check": "edits: the question is edited by id",
+   "pass": true
+  },
+  {
+   "check": "edits: a question edit based on an old copy is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an unknown journey stage is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent assigned to another client cannot edit the question",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot mark a question verified",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent records answer coverage and it is not verified",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot mark answer coverage verified",
+   "pass": true
+  },
+  {
+   "check": "edits: verifying an answered question without the answering page is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an answer score above 4 is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a person records verified coverage with the answering page",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent adds an authority entity (setup for the edits)",
+   "pass": true
+  },
+  {
+   "check": "edits: a person corrects and verifies the entity",
+   "pass": true
+  },
+  {
+   "check": "edits: an entity edit based on an old copy is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an unknown entity status is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent's edit to the verified entity returns it to needs_review",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent assigned to another client cannot edit the entity",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent adds an authority opportunity as a proposal",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot approve an opportunity",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot mark an opportunity won",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent edits the opportunity within its limits",
+   "pass": true
+  },
+  {
+   "check": "edits: a person approves the opportunity",
+   "pass": true
+  },
+  {
+   "check": "edits: an opportunity edit based on an old copy is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a deadline that is not a date is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot change business information",
+   "pass": true
+  },
+  {
+   "check": "edits: a staff member without Fulfillment access cannot change business information",
+   "pass": true
+  },
+  {
+   "check": "edits: a business information change without a reason is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an unknown time zone is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a business information change with nothing to change is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a business information change based on an old copy is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a person changes business information with a reason",
+   "pass": true
+  },
+  {
+   "check": "edits: the business information history shows who changed it and why",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot read the business information history",
+   "pass": true
+  },
+  {
+   "check": "edits: the original business information is put back",
+   "pass": true
+  },
+  {
+   "check": "edits: a person adds (or finds) a domain record",
+   "pass": true
+  },
+  {
+   "check": "edits: the domain is edited by id",
+   "pass": true
+  },
+  {
+   "check": "edits: a domain edit based on an old copy is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a domain name that is not a domain is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an expiry date in the wrong format is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: renaming a domain to one the client already has is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot move the primary-domain mark",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot mark a domain verified",
+   "pass": true
+  },
+  {
+   "check": "edits: a person verifies the domain",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent's edit to the verified domain returns it to needs_review",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot change which accounts hold a domain",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent assigned to another client cannot edit the domain",
+   "pass": true
+  },
+  {
+   "check": "edits: a person adds a tool record",
+   "pass": true
+  },
+  {
+   "check": "edits: the tool is edited by id",
+   "pass": true
+  },
+  {
+   "check": "edits: a tool edit based on an old copy is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a new tool without a category and address is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an unknown access state is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a tool save carrying a credentials_notes field is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a tool save carrying a password field is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: a tool save carrying a cost_per_month field is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent cannot mark a tool verified",
+   "pass": true
+  },
+  {
+   "check": "edits: a person verifies the tool",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent's edit to the verified tool returns it to needs_review",
+   "pass": true
+  },
+  {
+   "check": "edits: an agent assigned to another client cannot edit the tool",
+   "pass": true
+  },
+  {
+   "check": "edits: a staff member without Fulfillment access cannot edit the tool",
+   "pass": true
+  },
+  {
+   "check": "edits: the tool history shows person and agent changes and no hidden column",
+   "pass": true
+  },
+  {
+   "check": "edits: the people-only edit operations are not offered as agent tools",
+   "pass": true
+  },
+  {
+   "check": "edits: calling the verify operation as an MCP tool is refused",
+   "pass": true
+  },
+  {
+   "check": "edits: no credential-like field is returned by any call of this section (98 responses scanned)",
+   "pass": true
+  },
+  {
+   "check": "edits: everything this section created is archived through the API",
+   "pass": true
+  },
+  {
+   "check": "local seo: the summary counts the seeded records and says nothing is sent to Google",
+   "pass": true
+  },
+  {
+   "check": "local seo: the seeded profile is returned with its links",
+   "pass": true
+  },
+  {
+   "check": "local seo: the five seeded posts are returned, one in each state",
+   "pass": true
+  },
+  {
+   "check": "local seo: a seeded rank run is returned with its 25 grid points",
+   "pass": true
+  },
+  {
+   "check": "local seo: asking for the points of every run at once is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: the six seeded months of profile figures are returned through the MCP tool",
+   "pass": true
+  },
+  {
+   "check": "local seo: an agent records a rank run (3 of 4 points found, not verified)",
+   "pass": true
+  },
+  {
+   "check": "local seo: recording the same run again replaces its points, with no second run",
+   "pass": true
+  },
+  {
+   "check": "local seo: the recorded run reads back with exactly the points last sent",
+   "pass": true
+  },
+  {
+   "check": "local seo: a rank run with a point outside the grid is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: a rank run with a future date is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: a rank run with a rank of 0 is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: a rank run with no keyword is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: a rank run with a profile of nobody is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: an agent cannot mark a rank run verified",
+   "pass": true
+  },
+  {
+   "check": "local seo: an agent cannot mark profile figures verified",
+   "pass": true
+  },
+  {
+   "check": "local seo: an agent records a month of profile figures",
+   "pass": true
+  },
+  {
+   "check": "local seo: sending the month again replaces what was sent and keeps the rest",
+   "pass": true
+  },
+  {
+   "check": "local seo: profile figures with a date that is not the first of a month are refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: profile figures with a future month are refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: profile figures with no figure are refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: profile figures with a rating above 5 are refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: an agent drafts a post",
+   "pass": true
+  },
+  {
+   "check": "local seo: an agent sends the post for review (MCP tool)",
+   "pass": true
+  },
+  {
+   "check": "local seo: an agent cannot approve a post",
+   "pass": true
+  },
+  {
+   "check": "local seo: an agent cannot record a post as published",
+   "pass": true
+  },
+  {
+   "check": "local seo: the MCP tool refuses an approval as well",
+   "pass": true
+  },
+  {
+   "check": "local seo: recording 'published' without the live address is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: a post that is not approved cannot be recorded as published (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: a person approves the post; approved is not published",
+   "pass": true
+  },
+  {
+   "check": "local seo: an approved post can no longer be edited (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "local seo: an agent cannot pull an approved post back",
+   "pass": true
+  },
+  {
+   "check": "local seo: an agent assigned to another client cannot touch the post",
+   "pass": true
+  },
+  {
+   "check": "local seo: clean-up: the test post is rejected by a person",
+   "pass": true
+  },
+  {
+   "check": "local seo: an agent cannot mark a profile verified",
+   "pass": true
+  },
+  {
+   "check": "google ads: the summary counts the seeded records and says nothing is sent to Google",
+   "pass": true
+  },
+  {
+   "check": "google ads: the seeded account is returned (access only requested)",
+   "pass": true
+  },
+  {
+   "check": "google ads: the three seeded campaigns are returned with landing pages",
+   "pass": true
+  },
+  {
+   "check": "google ads: seeded daily figures are returned for a date range",
+   "pass": true
+  },
+  {
+   "check": "google ads: the four seeded change proposals are returned through the MCP tool",
+   "pass": true
+  },
+  {
+   "check": "google ads: an agent records a day of campaign figures",
+   "pass": true
+  },
+  {
+   "check": "google ads: the same day again replaces the figures instead of adding a row",
+   "pass": true
+  },
+  {
+   "check": "google ads: the day reads back once, with the latest figures, not verified",
+   "pass": true
+  },
+  {
+   "check": "google ads: figures with a campaign that is not in the account are refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: figures with a future date are refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: figures with a negative cost are refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: figures with the same campaign twice are refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: an agent cannot record that account access was given",
+   "pass": true
+  },
+  {
+   "check": "google ads: an agent proposes a budget change: it is only a proposal and is flagged as spend",
+   "pass": true
+  },
+  {
+   "check": "google ads: the same key again returns the existing proposal and changes nothing",
+   "pass": true
+  },
+  {
+   "check": "google ads: a proposal with an empty 'after' is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: a proposal with a nested payload is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: a proposal with an unknown change type is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: a proposal with a campaign that is not in the account is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: a proposal with a rationale of three letters is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: an agent cannot approve an ads change",
+   "pass": true
+  },
+  {
+   "check": "google ads: an agent cannot record an ads change as applied",
+   "pass": true
+  },
+  {
+   "check": "google ads: another agent of the same client cannot withdraw the proposal",
+   "pass": true
+  },
+  {
+   "check": "google ads: an agent assigned to another client cannot withdraw the proposal",
+   "pass": true
+  },
+  {
+   "check": "google ads: a change that is not approved cannot be recorded as applied (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: approving a spend change without confirming the spend is refused (APPROVAL_REQUIRED)",
+   "pass": true
+  },
+  {
+   "check": "google ads: a person approves it with the spend confirmed; approved is not applied",
+   "pass": true
+  },
+  {
+   "check": "google ads: the campaign record is unchanged by the approval (budget and status as before)",
+   "pass": true
+  },
+  {
+   "check": "google ads: recording a change as applied on a future date is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: an agent cannot withdraw a proposal once a person approved it (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: clean-up: a person cancels the approved test proposal",
+   "pass": true
+  },
+  {
+   "check": "google ads: a person cannot approve their own proposal (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: clean-up: the person's own test proposal is cancelled",
+   "pass": true
+  },
+  {
+   "check": "google ads: a spend-neutral proposal made through the MCP tool is not flagged as spend",
+   "pass": true
+  },
+  {
+   "check": "google ads: an agent withdraws its own proposal",
+   "pass": true
+  },
+  {
+   "check": "google ads: withdrawing it again changes nothing",
+   "pass": true
+  },
+  {
+   "check": "google ads: a cancelled proposal can no longer be decided (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "google ads: approving, deciding and 'applied' are not offered as agent tools",
+   "pass": true
+  },
+  {
+   "check": "google ads: no tool publishes, applies, syncs or collects anything live",
+   "pass": true
+  },
+  {
+   "check": "google ads: there is no operation 'publish_gbp_post' (UNKNOWN_OPERATION)",
+   "pass": true
+  },
+  {
+   "check": "google ads: there is no operation 'update_gbp_listing' (UNKNOWN_OPERATION)",
+   "pass": true
+  },
+  {
+   "check": "google ads: there is no operation 'apply_ads_change' (UNKNOWN_OPERATION)",
+   "pass": true
+  },
+  {
+   "check": "google ads: there is no operation 'update_ads_campaign_budget' (UNKNOWN_OPERATION)",
+   "pass": true
+  },
+  {
+   "check": "google ads: there is no operation 'set_campaign_status' (UNKNOWN_OPERATION)",
+   "pass": true
+  },
+  {
+   "check": "google ads: there is no operation 'collect_local_rank' (UNKNOWN_OPERATION)",
+   "pass": true
+  },
+  {
+   "check": "google ads: there is no operation 'sync_google_ads' (UNKNOWN_OPERATION)",
+   "pass": true
+  },
+  {
+   "check": "google ads: calling the decide operation as an MCP tool is refused",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: an agent assigned to another client is refused get_local_seo",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: an agent assigned to another client is refused get_google_ads",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: an agent assigned to another client is refused record_gbp_metrics",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: an agent assigned to another client is refused record_ads_metrics",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: an agent assigned to another client is refused propose_ads_change",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: an agent assigned to another client is refused record_local_rank_run",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: the demo client's agent cannot get_local_seo for another client",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: a staff member without Fulfillment access cannot get_local_seo",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: the demo client's agent cannot get_google_ads for another client",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: a staff member without Fulfillment access cannot get_google_ads",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: Google Ads is refused where the module is set up but not active (MODULE_DISABLED)",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: Local SEO is refused where the client does not have the module (MODULE_DISABLED)",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: the refused cross-client write changed nothing",
+   "pass": true
+  },
+  {
+   "check": "local seo and ads access: no credential-like field is returned by any call of this section (89 responses scanned)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an admin registers a synthetic routine; saving it starts nothing",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a health report for a site that is not mapped is refused (MAPPING_MISSING)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: looking up an unmapped platform site id finds nothing and is not an error",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent cannot record a site as active",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent cannot mark a site mapping verified",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent can propose a site; it is recorded as proposed",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a proposed site is found but does not accept reports",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a health report for a proposed site is refused (MAPPING_MISSING)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a site edit based on an old copy is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a person saves the site as active (platform duda, platform site id kept)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the site is found by its platform site id (MCP tool)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the apex host finds the www site as its twin",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent of another client gets no match for the same site id",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a lookup with both a site id and a host is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a lookup with neither is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a lookup with a site id without its platform is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent cannot change a site once it is active",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the apex twin cannot be recorded as a second site (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the same platform site id cannot be recorded for a second site (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an address that is not a site root is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the site is listed as accepting reports",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a report with all eight checks tested and healthy reads pass",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the result was worked out from the measurements for each check",
+   "pass": true
+  },
+  {
+   "check": "monitoring: re-using a submission id for different measurements changes nothing and is reported (same_content false)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a healthy report with three of eight checks reads partial_pass, never pass",
+   "pass": true
+  },
+  {
+   "check": "monitoring: untested checks are stored as unknown, not pass",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a stated 'pass' that the measurements contradict is overridden and listed",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an apex that does not answer fails the day even though www is healthy",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the failure time and the finding are recorded",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the same submission id again is a duplicate and is not counted",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the history holds one report row after the duplicate",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a healthy report later the same day shows recovery and keeps the earlier failure visible",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the earlier tested certificate result is kept (unknown never erases a result)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a redirect to another domain that answers 200 is flagged as a failure",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an untrusted collection is stored as collection_failed and changes no check",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an untrusted collection without a reason is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the day's history lists every accepted report, including the one not applied",
+   "pass": true
+  },
+  {
+   "check": "monitoring: one report is read back by its submission id (MCP tool)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an unknown submission id returns nothing, not an error",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an untrusted collection on its own records no outage",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a late delivery without observed_at is refused and says to send it",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the same late delivery with its original observed_at is accepted",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a check date more than 7 days back is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a report for an address that is not a site root is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a report with an unknown field is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the health log shows each day with its summary and coverage",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the catalogue lists 8 daily checks and 8 others, and schedules nothing",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a weekly check (broken links) is recorded for the site",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the same submission id again is a duplicate",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an untrusted weekly check replaces nothing",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a daily check is refused here (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a weekly check for an unmapped site is refused (MAPPING_MISSING)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the health read shows the weekly result and lists the checks never tested",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent reports a partial run of the registered routine",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the same run id again is a duplicate and changes nothing",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the same run reported as succeeded upgrades the same row",
+   "pass": true
+  },
+  {
+   "check": "monitoring: making a stored run worse without a later finish time is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a status and a succeeded flag that disagree are refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the run history holds exactly one row for the run id (MCP tool)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: reporting runs did not change the routine's registry status or verify it",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a run report for a routine that is not registered is refused (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a routine an agent writes down is recorded as proposed and is not active",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent's 'documented' entry is not active either",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent cannot record a new routine as verified_active",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent cannot record a new routine as paused",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent cannot record a new routine as running",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent cannot change the status of an existing entry",
+   "pass": true
+  },
+  {
+   "check": "monitoring: text that looks like a credential is refused in the register (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a register edit based on an old copy is refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a routine that is proposed cannot report runs (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a routine that is documented by an agent, not confirmed running cannot report runs (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a module manager cannot mark a routine verified active (admins only)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the register lists the entries with their status and says listing starts nothing",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a staff member without Fulfillment access cannot write to the register",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent of another client cannot report health for this client's site",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a health report for a client without an active Website module is refused (MODULE_DISABLED)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the demo client's agent cannot report health under another client",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a site cannot be proposed for a client without an active Website module (MODULE_DISABLED)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent of another client is refused list_monitored_sites",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent of another client is refused get_health_reports",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent of another client is refused get_website_health",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent of another client is refused record_site_check",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent of another client is refused save_monitored_site",
+   "pass": true
+  },
+  {
+   "check": "monitoring: an agent of another client is refused report_routine_run",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the unfiltered site list of another client's agent does not include this client's sites",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a staff member without Fulfillment access is refused record_health_check",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a staff member without Fulfillment access is refused find_monitored_site",
+   "pass": true
+  },
+  {
+   "check": "monitoring: a staff member without Fulfillment access is refused list_routines",
+   "pass": true
+  },
+  {
+   "check": "monitoring: the refused reports left no row behind (day 0 still has one report)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: no credential-like field is returned by any call of this section (84 responses scanned)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: clean-up: the site is retired and no longer accepts reports (MAPPING_MISSING)",
+   "pass": true
+  },
+  {
+   "check": "monitoring: clean-up: the three synthetic register entries are retired",
+   "pass": true
+  }
+ ]
+}

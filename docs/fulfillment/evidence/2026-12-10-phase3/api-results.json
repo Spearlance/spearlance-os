@@ -1,0 +1,328 @@
+{
+ "run": "20261210032109",
+ "environment": "dev zlljsdaxsggkasvympku",
+ "passed": 80,
+ "total": 80,
+ "results": [
+  {
+   "check": "agent access: an agent account can sign in and list clients",
+   "pass": true
+  },
+  {
+   "check": "agent access: agent sees only its assigned client",
+   "pass": true
+  },
+  {
+   "check": "agent access: client list carries id, name, website and modules only",
+   "pass": true
+  },
+  {
+   "check": "agent access: agent reads its client's context",
+   "pass": true
+  },
+  {
+   "check": "agent access: cross-client: agent refused another client's context",
+   "pass": true
+  },
+  {
+   "check": "agent access: agent reads its client's buyer questions",
+   "pass": true
+  },
+  {
+   "check": "agent access: agent reads its client's pages",
+   "pass": true
+  },
+  {
+   "check": "agent access: a second agent sees only its own client",
+   "pass": true
+  },
+  {
+   "check": "agent access: account manager still works (Phase 2 behaviour kept)",
+   "pass": true
+  },
+  {
+   "check": "agent access: web designer still refused",
+   "pass": true
+  },
+  {
+   "check": "agent access: no token is refused on a write (401)",
+   "pass": true
+  },
+  {
+   "check": "create task: agent creates a task for its client",
+   "pass": true
+  },
+  {
+   "check": "create task: new task is pending for ClickUp and open",
+   "pass": true
+  },
+  {
+   "check": "create task: internal ClickUp list and folder ids are not returned",
+   "pass": true
+  },
+  {
+   "check": "create task: duplicate: same key returns the same task",
+   "pass": true
+  },
+  {
+   "check": "create task: cross-client: agent cannot create a task for another client",
+   "pass": true
+  },
+  {
+   "check": "create task: a client that does not exist gives the same refusal",
+   "pass": true
+  },
+  {
+   "check": "create task: cross-client: another client's agent cannot create a task here",
+   "pass": true
+  },
+  {
+   "check": "create task: module not granted: refused with MODULE_DISABLED",
+   "pass": true
+  },
+  {
+   "check": "create task: paused module: refused with MODULE_DISABLED",
+   "pass": true
+  },
+  {
+   "check": "create task: wrong board guard: no list mapped for the module means no task (MAPPING_MISSING)",
+   "pass": true
+  },
+  {
+   "check": "create task: cross-client: a task cannot point at another client's record",
+   "pass": true
+  },
+  {
+   "check": "create task: high-risk work must name its action",
+   "pass": true
+  },
+  {
+   "check": "create task: caller cannot choose the ClickUp list (unknown field refused)",
+   "pass": true
+  },
+  {
+   "check": "create task: a too-short key is refused",
+   "pass": true
+  },
+  {
+   "check": "create task: web designer cannot create tasks",
+   "pass": true
+  },
+  {
+   "check": "create task: there is no generic update operation",
+   "pass": true
+  },
+  {
+   "check": "read tasks: agent lists its client's tasks",
+   "pass": true
+  },
+  {
+   "check": "read tasks: cross-client: another agent cannot list them",
+   "pass": true
+  },
+  {
+   "check": "read tasks: cross-client: another agent's status request is refused, same as a task that does not exist",
+   "pass": true
+  },
+  {
+   "check": "read tasks: run status shows the ClickUp create waiting in the outbox",
+   "pass": true
+  },
+  {
+   "check": "receipts: agent records a receipt",
+   "pass": true
+  },
+  {
+   "check": "receipts: replay: same key returns the first receipt unchanged",
+   "pass": true
+  },
+  {
+   "check": "receipts: cross-client: another agent cannot record work on this task",
+   "pass": true
+  },
+  {
+   "check": "receipts: an oversized receipt is refused",
+   "pass": true
+  },
+  {
+   "check": "receipts: an unknown result value is refused",
+   "pass": true
+  },
+  {
+   "check": "QA: work is submitted for QA",
+   "pass": true
+  },
+  {
+   "check": "QA: the maker cannot pass its own work",
+   "pass": true
+  },
+  {
+   "check": "QA: cross-client: another client's agent cannot decide it",
+   "pass": true
+  },
+  {
+   "check": "QA: failed QA sends the task back",
+   "pass": true
+  },
+  {
+   "check": "QA: failed QA: task is not complete and nothing is queued to close it",
+   "pass": true
+  },
+  {
+   "check": "QA: a pass by a second account completes standard work",
+   "pass": true
+  },
+  {
+   "check": "QA: no work can be recorded on a closed task",
+   "pass": true
+  },
+  {
+   "check": "QA: status shows two receipts, two QA requests and a queued close",
+   "pass": true
+  },
+  {
+   "check": "approvals: high-risk task is created",
+   "pass": true
+  },
+  {
+   "check": "approvals: no approval yet: the action is refused (APPROVAL_REQUIRED)",
+   "pass": true
+  },
+  {
+   "check": "approvals: agent asks for approval of the exact payload",
+   "pass": true
+  },
+  {
+   "check": "approvals: passing QA does not complete high-risk work",
+   "pass": true
+  },
+  {
+   "check": "approvals: the requesting agent cannot approve",
+   "pass": true
+  },
+  {
+   "check": "approvals: another agent cannot approve",
+   "pass": true
+  },
+  {
+   "check": "approvals: cross-client: another client's agent cannot approve",
+   "pass": true
+  },
+  {
+   "check": "approvals: task still waiting after the refused attempts",
+   "pass": true
+  },
+  {
+   "check": "approvals: the assigned account manager approves and the task completes",
+   "pass": true
+  },
+  {
+   "check": "approvals: a decided approval cannot be decided again",
+   "pass": true
+  },
+  {
+   "check": "approvals: the approved payload now passes the check",
+   "pass": true
+  },
+  {
+   "check": "approvals: the same payload with keys in another order still matches",
+   "pass": true
+  },
+  {
+   "check": "approvals: a changed payload is not covered",
+   "pass": true
+  },
+  {
+   "check": "approvals: a different target is not covered",
+   "pass": true
+  },
+  {
+   "check": "approvals: a different kind of action is not covered",
+   "pass": true
+  },
+  {
+   "check": "approvals: cross-client: another agent cannot even check",
+   "pass": true
+  },
+  {
+   "check": "mcp: offers exactly the twelve typed tools",
+   "pass": true
+  },
+  {
+   "check": "mcp: there is no approve tool and no generic update or SQL tool",
+   "pass": true
+  },
+  {
+   "check": "mcp: write tools are marked as writes, read tools as read-only, none destructive",
+   "pass": true
+  },
+  {
+   "check": "mcp: every tool refuses unknown fields",
+   "pass": true
+  },
+  {
+   "check": "mcp: duplicate across surfaces: MCP create with the API's key returns the same task",
+   "pass": true
+  },
+  {
+   "check": "mcp: agent reads run status through MCP",
+   "pass": true
+  },
+  {
+   "check": "mcp: approve is not callable through MCP",
+   "pass": true
+  },
+  {
+   "check": "mcp: cross-client refusal through MCP",
+   "pass": true
+  },
+  {
+   "check": "mcp: closed task refuses work through MCP",
+   "pass": true
+  },
+  {
+   "check": "mcp: web designer cannot list tools",
+   "pass": true
+  },
+  {
+   "check": "worker: viktor cannot run the worker",
+   "pass": true
+  },
+  {
+   "check": "worker: fmm cannot run the worker",
+   "pass": true
+  },
+  {
+   "check": "worker: designer cannot run the worker",
+   "pass": true
+  },
+  {
+   "check": "worker: no token cannot run the worker",
+   "pass": true
+  },
+  {
+   "check": "worker: admin run with ClickUp not connected: rows are held, nothing is sent",
+   "pass": true
+  },
+  {
+   "check": "worker: held rows keep state pending with no attempt used and say why",
+   "pass": true
+  },
+  {
+   "check": "worker: task still shows it has not reached ClickUp",
+   "pass": true
+  },
+  {
+   "check": "webhook: unsigned delivery is refused",
+   "pass": true
+  },
+  {
+   "check": "webhook: wrongly signed delivery is refused",
+   "pass": true
+  },
+  {
+   "check": "webhook: GET is refused",
+   "pass": true
+  }
+ ]
+}

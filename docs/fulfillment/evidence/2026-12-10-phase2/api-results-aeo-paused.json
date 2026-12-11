@@ -1,0 +1,328 @@
+{
+ "which": "all",
+ "mode": "aeo_paused",
+ "passed": 63,
+ "total": 64,
+ "results": [
+  {
+   "check": "api: no token is refused (401)",
+   "pass": true,
+   "detail": "401 {'ok': False, 'error': {'code': 'UNAUTHENTICATED', 'message': 'A bearer token is required.'}, 'meta': {'request_id': '8195a4b7-415e-4894-b878-03559d024c03', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: public (anon) key as token is refused (401)",
+   "pass": true,
+   "detail": "401 {'ok': False, 'error': {'code': 'UNAUTHENTICATED', 'message': 'The token is missing, invalid or expired.'}, 'meta': {'request_id': 'b72f48ac-932a-4b4a-824d-7c8efd8de097', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: tampered token is refused (401)",
+   "pass": true,
+   "detail": "401 {'code': 'UNAUTHORIZED_ASYMMETRIC_JWT', 'message': 'Invalid JWT'}"
+  },
+  {
+   "check": "api: designer (assigned to the client) is refused on list_clients",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': 'd6d7e22e-a221-482e-91ba-309da4cbab0b', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: designer (assigned to the client) is refused on get_client_context",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': '1615a6fe-2c04-4556-b8bf-01e5081d537f', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: designer (assigned to the client) is refused on list_buyer_questions",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': '77be5f5b-5be0-452d-b994-6e2f43817aae', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: designer (assigned to the client) is refused on list_website_pages",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': 'deef893e-2ca0-4cbf-bf72-753977fa6803', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: client (assigned to the client) is refused on list_clients",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': 'f5f8c065-dabf-4e14-a902-72cd7575a190', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: client (assigned to the client) is refused on get_client_context",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': '9389e7ec-0d3b-410e-87cf-dfe05455df0c', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: client (assigned to the client) is refused on list_buyer_questions",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': 'c0bd49d5-a895-41a8-9335-1dd349a6e744', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: client (assigned to the client) is refused on list_website_pages",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'This account cannot use Fulfillment.'}, 'meta': {'request_id': 'afbfcd90-73ee-4064-9fb2-8930c7c6d40d', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: fmm list_clients returns only the assigned client",
+   "pass": true,
+   "detail": "200 ['Demo Construction Co']"
+  },
+  {
+   "check": "api: response names the Dev environment",
+   "pass": true,
+   "detail": "{'request_id': '663c6487-1879-4c02-a933-b01845354b58', 'environment': 'zlljsdaxsggkasvympku'}"
+  },
+  {
+   "check": "api: AEO paused: context shows aeo not active and reports no question counts",
+   "pass": true,
+   "detail": "200 {'module_key': 'aeo', 'label': 'AEO Buyer Question Map', 'available': True, 'state': 'paused', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None} {'website_pages': 8, 'buyer_questions_by_coverage': None}"
+  },
+  {
+   "check": "api: AEO paused: fmm list_buyer_questions -> MODULE_DISABLED, no data",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'MODULE_DISABLED', 'message': 'This client does not have an active module for this request (needs one of: aeo).', 'details': {'required_any_of': ['aeo']}}, 'meta': {'request_id': '56e00d59-6dde-4b0a-b15e-b736b2177a35', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: AEO paused: pages still listed (SEO active) but buyer question links withheld",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "api: fmm asking for another client on get_client_context -> FORBIDDEN, no data",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}, 'meta': {'request_id': '6a8ba9da-55f9-4a2c-95f8-72da05395a94', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: fmm asking for another client on list_buyer_questions -> FORBIDDEN, no data",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}, 'meta': {'request_id': 'f88df359-0e65-4423-8027-8b9d676a2187', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: fmm asking for another client on list_website_pages -> FORBIDDEN, no data",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}, 'meta': {'request_id': 'd1f2d2b6-5eca-42ec-b79f-a7a7716ca5ec', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: a client that does not exist gets the same answer as one that is not yours",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "api: filtering by another client's record id returns nothing",
+   "pass": true,
+   "detail": "403"
+  },
+  {
+   "check": "api: admin context for Sunshine Dental: ai_visibility active, aeo not, question counts withheld",
+   "pass": true,
+   "detail": "200 {'website': {'module_key': 'website', 'label': 'Website Management', 'available': True, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'seo': {'module_key': 'seo', 'label': 'SEO Workbook', 'available': True, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'aeo': {'module_key': 'aeo', 'label': 'AEO Buyer Question Map', 'available': True, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'authority': {'module_key': 'authority', 'label': 'Business Authority Map', 'available': True, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'ai_visibility': {'module_key': 'ai_visibility', 'label': 'AI Visibility Tracking', 'available': True, 'state': 'active', 'active': True, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'local_seo': {'module_key': 'local_seo', 'label': 'Local SEO / Google Business Profile Management', 'available': False, 'state': 'not_configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}, 'google_ads': {'module_key': 'google_ads', 'label': 'Google Ads Management', 'available': False, 'state': 'configured', 'active': False, 'effective_from': None, 'effective_to': None, 'approved_cadence': None}}"
+  },
+  {
+   "check": "api: admin list_buyer_questions for a client without AEO -> MODULE_DISABLED, no data (a question row exists)",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'MODULE_DISABLED', 'message': 'This client does not have an active module for this request (needs one of: aeo).', 'details': {'required_any_of': ['aeo']}}, 'meta': {'request_id': '80fa88d8-ab63-4561-ab72-3adb81fde9fd', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: admin list_website_pages for a client without Website/SEO/AEO -> MODULE_DISABLED",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'MODULE_DISABLED', 'message': 'This client does not have an active module for this request (needs one of: website, seo, aeo).', 'details': {'required_any_of': ['website', 'seo', 'aeo']}}, 'meta': {'request_id': '1ed893a9-c402-4b5d-b70a-2ffeda088486', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: admin list_clients returns every client",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "api: unknown operation -> UNKNOWN_OPERATION",
+   "pass": true,
+   "detail": "404 {'ok': False, 'error': {'code': 'UNKNOWN_OPERATION', 'message': 'No such operation.', 'details': {'available': ['list_clients', 'get_client_context', 'list_website_pages', 'list_buyer_questions']}}, 'meta': {'request_id': '5d19223d-afd5-4195-a6b9-0a7366269f7b', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: raw SQL style operation -> UNKNOWN_OPERATION",
+   "pass": true,
+   "detail": "404 {'ok': False, 'error': {'code': 'UNKNOWN_OPERATION', 'message': 'No such operation.', 'details': {'available': ['list_clients', 'get_client_context', 'list_website_pages', 'list_buyer_questions']}}, 'meta': {'request_id': '747dba5c-a082-495e-95c6-220099afc799', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: prototype name as operation -> UNKNOWN_OPERATION",
+   "pass": true,
+   "detail": "404 {'ok': False, 'error': {'code': 'UNKNOWN_OPERATION', 'message': 'No such operation.', 'details': {'available': ['list_clients', 'get_client_context', 'list_website_pages', 'list_buyer_questions']}}, 'meta': {'request_id': 'c4aeb90b-61f6-4105-b83b-3377217b3ab4', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: extra field in input -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': '', 'message': \"Unrecognized key(s) in object: 'table'\"}]}, 'meta': {'request_id': 'c394740b-05aa-4e23-80f1-d9d6a7c4f933', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: extra top-level field -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'Unknown top-level fields.', 'details': {'fields': ['as_user']}}, 'meta': {'request_id': '9bc6c5d5-90f4-4fcf-bbd6-943627c6829b', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: client_id not a uuid -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': 'client_id', 'message': 'Invalid uuid'}]}, 'meta': {'request_id': '22d84466-186f-4d97-8399-5ecf23cd57f0', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: limit over the cap -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': 'limit', 'message': 'Number must be less than or equal to 200'}]}, 'meta': {'request_id': '3dbbd640-0904-48da-a99b-79d75f948718', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: made-up stage -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': 'stage_key', 'message': \"Invalid enum value. Expected 'problem_awareness' | 'solution_discovery' | 'provider_comparison' | 'purchase_decision' | 'post_purchase' | 'unstaged', received 'x'\"}]}, 'meta': {'request_id': '80cbb887-7bae-4d03-ab7d-6ea817fdeade', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: bad cursor -> INVALID_INPUT",
+   "pass": false,
+   "detail": "403 {'ok': False, 'error': {'code': 'MODULE_DISABLED', 'message': 'This client does not have an active module for this request (needs one of: aeo).', 'details': {'required_any_of': ['aeo']}}, 'meta': {'request_id': 'ff7517d3-aa34-438a-9b96-6865b114d4ce', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: missing client_id -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': 'client_id', 'message': 'Required'}]}, 'meta': {'request_id': 'b71f3219-472f-46e1-8e6f-902ae0042273', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: body that is not JSON -> INVALID_INPUT",
+   "pass": true,
+   "detail": "400 {'ok': False, 'error': {'code': 'INVALID_INPUT', 'message': 'The request body must be JSON.'}, 'meta': {'request_id': 'edb51968-04fd-45de-8a45-ba2054a80546', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: GET is refused (405)",
+   "pass": true,
+   "detail": "405"
+  },
+  {
+   "check": "api: filter syntax in the search text is treated as text",
+   "pass": true,
+   "detail": "403 {'ok': False, 'error': {'code': 'MODULE_DISABLED', 'message': 'This client does not have an active module for this request (needs one of: aeo).', 'details': {'required_any_of': ['aeo']}}, 'meta': {'request_id': 'd735a6bf-413c-419d-9820-241834125d6b', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "api: filter syntax in the page search is treated as text",
+   "pass": true,
+   "detail": "200 {'ok': True, 'data': {'pages': [], 'next_cursor': None}, 'meta': {'request_id': 'ac8e7eca-a1e8-414a-a0f4-f8343eae9bab', 'environment': 'zlljsdaxsggkasvympku'}}"
+  },
+  {
+   "check": "mcp: initialize returns server info, tools capability and names the Dev environment",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'protocolVersion': '2025-06-18', 'capabilities': {'tools': {'listChanged': False}}, 'serverInfo': {'name': 'spearlance-fulfillment', 'version': '0.2.0'}, 'instructions': \"SpearlanceOS Fulfillment, environment zlljsdaxsggkasvympku. Read-only tools. Start with list_clients, then get_client_context. A client_id only filters; access comes from your account. Coverage 'unknown' means not evaluated and is not a gap.\"}}"
+  },
+  {
+   "check": "mcp: notification gets 202 and no body",
+   "pass": true,
+   "detail": "202 None"
+  },
+  {
+   "check": "mcp: tools/list returns exactly the four read tools",
+   "pass": true,
+   "detail": "['get_client_context', 'list_buyer_questions', 'list_clients', 'list_website_pages']"
+  },
+  {
+   "check": "mcp: every tool is marked read-only and refuses unknown arguments",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "mcp: no tool name suggests writing or generic access",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "mcp: resources/list is not offered",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'error': {'code': -32601, 'message': 'Method not found.'}}"
+  },
+  {
+   "check": "mcp: prompts/list is not offered",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'error': {'code': -32601, 'message': 'Method not found.'}}"
+  },
+  {
+   "check": "mcp: tools/execute_sql is not offered",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'error': {'code': -32601, 'message': 'Method not found.'}}"
+  },
+  {
+   "check": "mcp: no token is refused (401)",
+   "pass": true,
+   "detail": "401 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'UNAUTHENTICATED: A bearer token is required.'}}"
+  },
+  {
+   "check": "mcp: public (anon) key as token is refused (401)",
+   "pass": true,
+   "detail": "401 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'UNAUTHENTICATED: The token is missing, invalid or expired.'}}"
+  },
+  {
+   "check": "mcp: designer cannot even list tools (403)",
+   "pass": true,
+   "detail": "403 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'FORBIDDEN: This account cannot use Fulfillment.'}}"
+  },
+  {
+   "check": "mcp: designer cannot call a tool (403)",
+   "pass": true,
+   "detail": "403 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'FORBIDDEN: This account cannot use Fulfillment.'}}"
+  },
+  {
+   "check": "mcp: client cannot even list tools (403)",
+   "pass": true,
+   "detail": "403 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'FORBIDDEN: This account cannot use Fulfillment.'}}"
+  },
+  {
+   "check": "mcp: client cannot call a tool (403)",
+   "pass": true,
+   "detail": "403 {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32001, 'message': 'FORBIDDEN: This account cannot use Fulfillment.'}}"
+  },
+  {
+   "check": "mcp: fmm list_clients returns only the assigned client",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"clients\":[{\"id\":\"00000000-0000-0000-0000-0000000000c2\",\"name\":\"Demo Construction Co\",\"website_url\":\"https://demo-construction.invalid\",\"modules\":[{\"module_key\":\"website\",\"state\":\"active\",\"effective_from\":null,\"effective_to\":null},{\"module_key\":\"seo\",\"state\":\"active\",\"effective_from\":null,\"effective_to\":null},{\"module_key\":\"authority\",\"state\":\"paused\",\"effective_from\":\"2026-12-01\",\"effective_to\":null},{\"module_key\":\"aeo\",\"state\":\"paused\",\"effective_from\":null,\"effective_to\":null}]}],\"note\":\"A module is usable only when its state is active and today is inside its effective dates. Use get_client_context for the checked answer.\"}'}], 'structuredContent': {'clients': [{'id': '00000000-0000-0000-0000-0000000000c2', 'name': 'Demo Construction Co', 'website_url': 'https://demo-construction.invalid', 'modules': [{'module_key': 'website', 'state': 'active', 'effective_from': None, 'effective_to': None}, {'module_key': 'seo', 'state': 'active', 'effective_from': None, 'effective_to': None}, {'module_key': 'authority', 'state': 'paused', 'effective_from': '2026-12-01', 'effective_to': None}, {'module_key': 'aeo', 'state': 'paused', 'effective_from': None, 'effective_to': None}]}], 'note': 'A module is usable only when its state is active and today is inside its effective dates. Use get_client_context for the checked answer.'}, 'isError': False}}"
+  },
+  {
+   "check": "mcp: text content is the same data as structured content",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "mcp: AEO paused: list_buyer_questions -> MODULE_DISABLED tool error",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"error\":{\"code\":\"MODULE_DISABLED\",\"message\":\"This client does not have an active module for this request (needs one of: aeo).\",\"details\":{\"required_any_of\":[\"aeo\"]}}}'}], 'structuredContent': {'error': {'code': 'MODULE_DISABLED', 'message': 'This client does not have an active module for this request (needs one of: aeo).', 'details': {'required_any_of': ['aeo']}}}, 'isError': True}}"
+  },
+  {
+   "check": "mcp: fmm calling get_client_context for another client -> FORBIDDEN tool error, no data",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"You do not have access to this client.\"}}'}], 'structuredContent': {'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}}, 'isError': True}}"
+  },
+  {
+   "check": "mcp: fmm calling list_buyer_questions for another client -> FORBIDDEN tool error, no data",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"You do not have access to this client.\"}}'}], 'structuredContent': {'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}}, 'isError': True}}"
+  },
+  {
+   "check": "mcp: fmm calling list_website_pages for another client -> FORBIDDEN tool error, no data",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"You do not have access to this client.\"}}'}], 'structuredContent': {'error': {'code': 'FORBIDDEN', 'message': 'You do not have access to this client.'}}, 'isError': True}}"
+  },
+  {
+   "check": "mcp: admin calling list_buyer_questions for a client without AEO -> MODULE_DISABLED",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"error\":{\"code\":\"MODULE_DISABLED\",\"message\":\"This client does not have an active module for this request (needs one of: aeo).\",\"details\":{\"required_any_of\":[\"aeo\"]}}}'}], 'structuredContent': {'error': {'code': 'MODULE_DISABLED', 'message': 'This client does not have an active module for this request (needs one of: aeo).', 'details': {'required_any_of': ['aeo']}}}, 'isError': True}}"
+  },
+  {
+   "check": "mcp: calling a tool that does not exist is refused",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'error': {'code': -32602, 'message': 'Unknown tool.'}}"
+  },
+  {
+   "check": "mcp: unknown argument -> INVALID_INPUT tool error",
+   "pass": true,
+   "detail": "200 {'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': '{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"The request did not match what this operation accepts.\",\"details\":[{\"path\":\"\",\"message\":\"Unrecognized key(s) in object: \\'sql\\'\"}]}}'}], 'structuredContent': {'error': {'code': 'INVALID_INPUT', 'message': 'The request did not match what this operation accepts.', 'details': [{'path': '', 'message': \"Unrecognized key(s) in object: 'sql'\"}]}}, 'isError': True}}"
+  },
+  {
+   "check": "mcp: GET is refused (405): no stream, no session",
+   "pass": true,
+   "detail": "405"
+  },
+  {
+   "check": "mcp: batch of two requests gets two replies",
+   "pass": true,
+   "detail": "200"
+  }
+ ]
+}
