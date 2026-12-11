@@ -229,14 +229,14 @@ function AppScreen({ profile, call, onProfile, onSignOut }: { profile: PortalPro
           <div className="sticky top-0 z-20 border-b border-stone-200 bg-[#f3f5f1]/95 backdrop-blur">
             <div className="mx-auto max-w-4xl px-2 sm:px-6">
               <div ref={listRef} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <TabsList aria-label="Your page" className="h-auto w-max min-w-full justify-start gap-1 rounded-none bg-transparent p-2 sm:justify-center">
+                <TabsList aria-label="Your page" className="h-auto w-max min-w-full justify-start gap-0.5 rounded-none bg-transparent p-2 sm:justify-center">
                   {TAB_ORDER.map((key) => {
                     const Icon = TAB_ICONS[key];
                     return (
                       <TabsTrigger
                         key={key}
                         value={key}
-                        className="h-11 shrink-0 gap-2 rounded-xl px-4 text-[0.95rem] text-stone-700 hover:bg-stone-200/60 data-[state=active]:bg-[#0d1f16] data-[state=active]:text-white data-[state=active]:shadow-none focus-visible:ring-[#0a7d3b]"
+                        className="h-11 shrink-0 gap-1.5 rounded-xl px-2.5 text-[0.875rem] text-stone-700 sm:px-2.5 hover:bg-stone-200/60 data-[state=active]:bg-[#0d1f16] data-[state=active]:text-white data-[state=active]:shadow-none focus-visible:ring-[#0a7d3b]"
                       >
                         <Icon className="h-4 w-4" aria-hidden="true" />
                         {TAB_LABELS[key]}

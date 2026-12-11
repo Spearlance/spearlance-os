@@ -108,7 +108,7 @@ function InterviewForm({ entityId, interview, onDone }: { entityId: string; inte
 /* One interview opened: transcript and recording                                                  */
 /* ---------------------------------------------------------------------------------------------- */
 
-function InterviewDetail({ interview, onClose }: { interview: InterviewRow; onClose: () => void }) {
+function InterviewDetail({ interview }: { interview: InterviewRow }) {
   const { clientId } = useEditScope();
   const queryClient = useQueryClient();
   const detail = useInterview(clientId, interview.id);
@@ -183,11 +183,6 @@ function InterviewDetail({ interview, onClose }: { interview: InterviewRow; onCl
 
   return (
     <div className="space-y-4 rounded-lg border p-3" role="region" aria-label={`Interview ${live.title}`}>
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 break-words text-sm font-semibold">{live.title}</p>
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>Close interview</Button>
-      </div>
-
       <Section title="Transcript">
         {detail.isLoading ? (
           <LoadingCard label="Loading the transcript" />
@@ -331,7 +326,7 @@ export function InterviewsTab({ clientId, entityId }: { clientId: string; entity
                   </p>
                 )}
                 {line && <p className={`text-sm ${i.media_expired ? "font-medium text-amber-800 dark:text-amber-300" : "text-muted-foreground"}`}>{line}</p>}
-                {opened?.id === i.id && <InterviewDetail interview={i} onClose={() => setOpenId(null)} />}
+                {opened?.id === i.id && <InterviewDetail interview={i} />}
               </li>
             );
           })}

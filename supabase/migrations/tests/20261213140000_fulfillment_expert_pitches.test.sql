@@ -249,7 +249,7 @@ SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM unnest(ARRAY[
    WHERE has_function_privilege('anon', f, 'EXECUTE') OR has_function_privilege('authenticated', f, 'EXECUTE') OR has_function_privilege('service_role', f, 'EXECUTE')),
   'the internal helpers (apply, view, log, caller, check, portal view and run, hash, transition table, guard) can be executed by nobody through the API');
 SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM unnest(ARRAY[
-    'public.fulfillment_propose_expert_match(uuid,uuid,uuid,integer,text)', 'public.fulfillment_save_pitch_draft(uuid,uuid,text,timestamptz)',
+    'public.fulfillment_propose_expert_match(uuid,uuid,uuid,integer,text)', 'public.fulfillment_save_pitch_draft(uuid,uuid,text,timestamptz,uuid[])',
     'public.fulfillment_request_pitch_approval(uuid,uuid,timestamptz)', 'public.fulfillment_approve_pitch_under_permission(uuid,uuid,timestamptz)',
     'public.fulfillment_record_pitch_submission(uuid,uuid,text,text,timestamptz)', 'public.fulfillment_record_pitch_outcome(uuid,uuid,text,text,date,text,text)',
     'public.fulfillment_withdraw_pitch(uuid,uuid,text)', 'public.fulfillment_link_pitch_task(uuid,uuid,uuid)', 'public.fulfillment_pitch_pipeline(uuid,jsonb)',

@@ -30,7 +30,7 @@ function Source({ item }: { item: PortalKnowledge }) {
     <div className="space-y-2">
       <p className="text-sm text-stone-600">
         {item.interview_title ? <>From your interview{when ? ` on ${when}` : ""}: {item.interview_title}</> : "Added by your Spearlance team"}
-        {item.topic ? <span> &middot; {item.topic}</span> : null}
+        {item.topic ? <span>. Topic: {item.topic}.</span> : null}
         <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700">{KNOWLEDGE_TYPE_LABELS[item.item_type] ?? item.item_type}</span>
       </p>
       {item.source_excerpt && (

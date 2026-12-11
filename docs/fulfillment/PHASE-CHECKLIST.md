@@ -130,6 +130,21 @@ Dev only. Evidence: `evidence/2026-12-10-phase10/README.md`. Design: `VERIFIED-E
 - [~] Not done: a browser check of the staff screens (no working Dev staff login; unit tests only); production; link delivery; provider connections
 - [ ] **Review gate: Garrett reviews Phase 10 before any production step**
 
+## Phase 11: expert interviews, transcripts and the verified knowledge base
+
+Dev only. Evidence: `evidence/2026-12-11-phase11/README.md`. Design: `VERIFIED-EXPERTS.md` (Phase 11).
+
+- [x] `interview_recording` permission type (superset); private bucket `expert-interviews`; recordings only with the permission, only by people (migration `20261213150000`, applied to Dev)
+- [x] `expert_interviews`: transcripts as text (pasted or read from .txt/.vtt/.srt/.md), kept; audio and video deleted after 90 days (`media_delete_after`, people-only purge function, no schedule, "Remove expired audio" button)
+- [x] `expert_knowledge_items`: usable only when the team AND the expert both confirmed; text edit clears both; agents propose and edit but never confirm; the expert confirms with a typed name, corrects the wording or rejects
+- [x] Pitch drafts can list the statements they rely on; staff see `unverified_knowledge_count` and a warning (a pitch is not blocked)
+- [x] Portal: `list_knowledge`, `review_knowledge`; waiting count = pitches plus statements
+- [x] API and MCP: seven tools; review, recordings and purge are people only and not tools
+- [x] Staff expert panel as tabs; Interviews and Knowledge tabs; expert page tab "Your knowledge"; checked in a browser at 1440 and 390 wide with a working Dev staff login and the synthetic expert Sam Sample
+- [x] Tests: database, rollback, chain, HTTP, unit; earlier suites re-run (see the evidence README for totals)
+- [~] Not done: automatic transcription (by instruction; the reuse path is documented); production; link delivery; provider connections
+- [ ] **Review gate: Garrett reviews Phase 11 before any production step**
+
 ## Phase 9: expert page redesign and photos
 
 Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-10-phase9/README.md`. Design and threat model: `VERIFIED-EXPERTS.md` (Photos).

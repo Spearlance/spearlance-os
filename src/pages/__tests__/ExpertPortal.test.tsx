@@ -263,12 +263,12 @@ describe("ExpertPortal: the header and the tabs", () => {
     expect(within(screen.getAllByRole("banner")[0]).getByRole("img", { name: "Ann smiling" })).toHaveAttribute("src", expect.stringContaining("signed/i1"));
   });
 
-  it("has the six tabs, opens on Overview, and switches content", async () => {
+  it("has the seven tabs, opens on Overview, and switches content", async () => {
     signedInHandlers();
     render(<ExpertPortal />);
     await signIn();
     const names = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(names).toEqual(["Overview", "Profile", "Photos", "Credentials", "Links & features", "Approvals"]);
+    expect(names).toEqual(["Overview", "Profile", "Photos", "Credentials", "Links & features", "Approvals", "Your knowledge"]);
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("data-state", "active");
     expect(screen.getByText("Your checklist")).toBeInTheDocument();
     openTab("Profile");

@@ -2,6 +2,22 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-11: Phase 11 built in Dev (expert interviews, transcripts and the verified knowledge base)
+
+Requested by Garrett. Dev only. Production not contacted. No transcription or AI provider, email, cron job or schedule.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261213150000_fulfillment_expert_interviews`: permission type `interview_recording` (superset; `fulfillment_record_expert_permission` re-created from its latest definition); private bucket `expert-interviews` (500 MB, audio and video, no policy for any client role); tables `expert_interviews` (notes and storage path not readable from the table) and `expert_knowledge_items` (generated `is_usable`, guard trigger, one writer `ff_knowledge_apply`); `expert_pitches.knowledge_item_ids`; typed functions for interviews, transcripts, recordings (people only), knowledge proposals, edits, review (people only), lists and purge of expired recordings (people only); `fulfillment_save_pitch_draft` gained an optional list of statements (one signature); `ff_pitch_view` and the pipeline return `knowledge_items` and `unverified_knowledge_count`; portal functions `expert_portal_list_knowledge` and `expert_portal_review_knowledge` (`service_role` only); `ff_portal_profile.waiting_count` now counts pitches plus statements (with `waiting_pitches` and `waiting_knowledge`); record types `expert_interview` and `expert_knowledge_item`; `fulfillment_audit()` no longer copies the transcript or the storage path.
+- Deployed `expert-portal` (`list_knowledge`, `review_knowledge`), `fulfillment-api` and `fulfillment-mcp` (seven new MCP tools; `save_pitch_draft` accepts `knowledge_item_ids`; six people-only operations that are not tools).
+- Seeded the synthetic interview and knowledge demo (`evidence/2026-12-11-phase11/seed_interviews.sql`). Neither expert's link or password was touched.
+
+**Repository:** migration, rollback and tests, `opsInterviews.ts`, the staff expert panel as tabs (Interviews and Knowledge tabs, wider detail for the Experts table), the pitch panel's statements and warning, the expert page tab "Your knowledge", HTTP tests, unit tests. Three earlier database tests were adjusted: portal (profile keys), images (counts only its own clients) and pitches (new function signature).
+
+**Found on the way:** the images database test and the standalone Phase 9 rollback assume Dev holds no real photo; Alex Example's own photo now exists in Dev (not touched). The standalone Phase 10 rollback is refused while Phase 11 is applied, by design (use the chain).
+
+**Not done:** production; transcription of recordings (the founder-story path is described in `VERIFIED-EXPERTS.md` but not wired up); a schedule for purging expired audio (a person presses the button).
+
 ## 2026-12-11: Phase 10 built in Dev (opportunities, pitches and expert approvals)
 
 Requested by Garrett. Dev only. Production not contacted. No external provider (no Featured.com connection of any kind), email, cron job or schedule.

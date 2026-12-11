@@ -1,8 +1,8 @@
 {
- "run": "20261211013135",
+ "run": "20261211015835",
  "environment": "Dev (zlljsdaxsggkasvympku)",
- "passed": 162,
- "failed": 1,
+ "passed": 163,
+ "failed": 0,
  "checks": [
   {
    "check": "tools: the seven interview and knowledge tools are MCP tools",
@@ -482,7 +482,7 @@
   },
   {
    "check": "usable: Ann's pitch list never mentions the statements a pitch relies on",
-   "pass": false
+   "pass": true
   },
   {
    "check": "usable: the waiting count now adds the pitch and statements: 1 pitch + 0 statements",

@@ -264,4 +264,77 @@ Staff (behind `fulfillment_experts`): Business Authority Map gets a Pitches view
 
 ## Rolling back
 
-`supabase/migrations/down/20261213140000_fulfillment_expert_pitches.down.sql`. Lost: every pitch, the new opportunity columns, `media_features.pitch_id` and `backlink_id`. Rewritten: opportunity stages discovered and qualified become proposed, closed becomes dismissed; a task sourced from a pitch becomes a task with no source. Kept: media features that placements created, the audit log. Roll back in reverse order: pitches (`...140000`), images (`...130000`), portal (`...110000`), expert records (`...100000`); the standalone rollback test of an earlier migration fails while a later one is still applied, by design. Tested on Dev inside rolled-back transactions, alone and as a chain.
+`supabase/migrations/down/20261213140000_fulfillment_expert_pitches.down.sql`. Lost: every pitch, the new opportunity columns, `media_features.pitch_id` and `backlink_id`. Rewritten: opportunity stages discovered and qualified become proposed, closed becomes dismissed; a task sourced from a pitch becomes a task with no source. Kept: media features that placements created, the audit log. Roll back in reverse order: interviews (`...150000`, Phase 11), pitches (`...140000`), images (`...130000`), portal (`...110000`), expert records (`...100000`); the standalone rollback test of an earlier migration fails while a later one is still applied, by design. Tested on Dev inside rolled-back transactions, alone and as a chain.
+
+# Expert interviews, transcripts and the verified knowledge base (Phase 11)
+
+Dev only. **No call to any transcription or AI provider is made anywhere.** A transcript is text that a person or an agent supplies. An audio or video file is only stored. Nothing here sends anything or runs on a schedule.
+
+## The idea
+
+A recording or a transcript from any tool is attached to the expert's record. Transcripts are kept. Audio and video are deleted after 90 days. Agents assigned to the client read the transcript and PROPOSE knowledge statements (facts, opinions, stories, statistics, processes, quotes). **A statement can be used in a pitch only when a person on the team (admin or FMM) AND the expert have both confirmed it.** Either side can reject. Any change to the words clears both confirmations. An agent can never confirm.
+
+## Records
+
+- `expert_interviews`: title, date, interviewer, format, topics, status, `transcript_text` (1 to 500,000 characters), `transcript_source` (pasted, uploaded_file, transcribed), `transcript_status` (none, awaiting_transcription, ready), the recording (`media_path` in the private bucket `expert-interviews`, type, size, upload time, `media_delete_after`, `media_purged_at`), `notes` (people only: not in the table grant, not returned to agents). Record type `expert_interview` (its history is people only because of the notes).
+- `expert_knowledge_items`: `statement` (up to 4,000), topic, `item_type`, `source_excerpt` and offset, `sensitivity` (public, ask_first, never), `team_status` and `expert_status` with who and when, the expert's typed name, a rejection reason, `proposed_by_kind`, a hash of the normalised statement (unique per expert, so the same words are never stored twice) and `is_usable`: a generated column, true only when both sides confirmed and sensitivity is not never. Record type `expert_knowledge_item`.
+- `expert_pitches.knowledge_item_ids`: the statements a draft relies on (up to 50, all of the pitch's own expert). The pitch view and the pipeline carry `knowledge_items` and `unverified_knowledge_count`. A pitch is NOT blocked from awaiting approval by an unusable statement; staff see the count and a warning.
+- Permission type `interview_recording` did not exist and was added as a superset of the list. A recording can be stored only while the expert has it active. Pasting notes or a transcript needs no permission.
+
+## Lifecycle of a statement: the one writer
+
+`ff_knowledge_apply` is the only writer; a guard trigger on the table enforces the same rules for any other writer.
+
+| Action | From | To | Who |
+|---|---|---|---|
+| propose (batch, deduplicated) | none | team proposed, expert not asked | agent, admin, FMM |
+| edit the words | any state | team proposed, expert not asked, both confirmations and any rejection cleared | agent, admin, FMM |
+| edit topic, type, passage | any state | confirmations unchanged | agent, admin, FMM (an agent can only make sensitivity stricter) |
+| confirm | team proposed | team confirmed (person and time recorded) | admin or FMM only |
+| reject | team proposed or confirmed | team rejected (reason); a question to the expert is withdrawn | admin or FMM only |
+| ask the expert | team confirmed; expert not asked or rejected | expert awaiting | admin or FMM only; refused for never-use |
+| confirm | expert awaiting | expert confirmed (typed name, time) | the expert, on their page only, with the exact words shown |
+| reject | expert awaiting or confirmed | expert rejected (optional reason) | the expert only |
+| correct the wording | expert awaiting or confirmed | the expert's words replace the statement; expert confirmed; team back to proposed | the expert only; the team must confirm the new words |
+
+Repeating an action that already happened changes nothing. A rejected statement comes back only by rewriting its words. Making a statement never-use withdraws any question to the expert.
+
+## Who can do what
+
+- **Agents** (assigned clients, Authority module): create interviews, set and read transcripts, propose and edit statements, list statements, link statements to a pitch draft. Never: confirm, reject, ask the expert, write or read notes, store or listen to a recording, purge, loosen sensitivity.
+- **People** (admin, FMM): all of the above plus confirm, reject, ask the expert, notes, recordings, purge.
+- **The expert**: sees only the statements put to them; confirms with a typed name, corrects the wording, rejects with a reason.
+
+## Retention of recordings
+
+`media_delete_after` is the interview date (or the upload date when there is none) plus 90 days; moving the interview date moves it. `fulfillment_purge_expired_interview_media(_client_id)` (people only) clears every recording of one client that is past its date, keeps the transcripts and returns the paths so the API layer deletes the stored files. **Nothing schedules it**: the screen says "Audio is deleted after 90 days (due ...)" and offers "Remove expired audio". If the file delete fails after the database was updated, the API answers `file_delete_failed` and the file stays in the private bucket until someone removes it through the Storage API; the database no longer points to it.
+
+## What the expert sees
+
+Only the statements put to them: the words, topic, type, the passage and the interview title and date it came from, whether they confirmed, and their own reason if they rejected one. Never: notes, who proposed it, sensitivity, status columns, ids of people, the team's own rejections, never-use statements, statements not yet asked, other experts' statements. `ff_portal_profile.waiting_count` is pitches plus statements waiting for the expert; `waiting_pitches` and `waiting_knowledge` give the parts. The Overview card says which kind.
+
+## API and MCP
+
+`opsInterviews.ts`. MCP tools (all need the Authority module): `list_expert_interviews`, `get_expert_interview` (with the transcript, no notes, no path), `save_expert_interview`, `set_interview_transcript`, `propose_knowledge_items`, `list_expert_knowledge`, `update_knowledge_item`. `save_pitch_draft` accepts `knowledge_item_ids`. People-only operations, NOT tools: `review_knowledge_item`, `begin_interview_media_upload`, `confirm_interview_media_upload`, `remove_interview_media`, `get_interview_media_url`, `purge_expired_interview_media`. The portal Edge Function gains `list_knowledge` and `review_knowledge` (409 `changed` when the words changed under the expert).
+A recording goes up by a one-time signed URL to a server-chosen path. Before the database activates it, the API layer checks that Storage holds an object of the announced type and a size up to 500 MB. Listening is a 10-minute signed URL, audited; the path itself is never returned.
+
+## Screens
+
+The staff expert panel is now tabs: Profile, Credentials and memberships, Permissions, Media and photos, Interviews, Knowledge, Pitches, Approvals link. The detail panel is wider for this view (`detailWidth` on the shared table). Interviews: list, add or edit, paste a transcript or read a .txt, .vtt, .srt or .md file in the browser (captions are cleaned), upload audio or video (blocked with a plain message when the recording permission is missing), the 90-day line and "Remove expired audio". Knowledge: four groups (Proposed; Confirmed by team, waiting for expert; Confirmed by both (usable); Rejected) with Confirm, Reject, Ask the expert and Edit, and the passage a statement came from. The pitch panel lists the statements a wording relies on with a warning when any is not confirmed by both. Expert page: a seventh tab "Your knowledge" (cards with the passage, This is right, Correct the wording, That's not right; then Confirmed and Not right).
+
+## Reusing the founder-story transcription later (not wired up)
+
+The founder story feature transcribes audio in the Edge Function `transcribe-story`: it downloads the file from a URL, refuses more than 25 MB and sends it to OpenAI Whisper (`whisper-1`, key `OPENAI_API_KEY`), returning the text. The interview feature could reuse that call: a people-only operation would create a short-lived signed URL for the stored recording, pass it to a function like that one, and then call `fulfillment_set_interview_transcript` with source `transcribed` (the database already accepts it, and the status `awaiting_transcription` marks exactly the recordings that need it). Open questions before doing that: the 25 MB limit is far below the 500 MB recordings allowed (they would need splitting or another provider); the existing function is unauthenticated and takes any URL; and sending an expert's voice to a provider needs the expert's permission and Garrett's approval.
+
+## Threat model additions
+
+- **Confirmation by an agent or by staff on the expert's behalf.** Closed at several layers: no tool; the operation refuses agents; the database function refuses agents; the engine refuses an agent actor; the guard trigger refuses a team confirmation unless a person on the team is the caller, and an expert confirmation unless the portal path set the expert marker; no API role can write the table or call the engine.
+- **Swapping the words after confirmation.** The guard clears both confirmations on any change of the words; the expert confirms the exact words shown (a mismatch confirms nothing).
+- **Invented provenance.** When a statement names an interview and a passage, the passage must appear in that transcript (whitespace and case ignored); otherwise it is skipped with a reason.
+- **Leaking transcripts and recordings.** The transcript and the storage path are not copied into the audit log; notes are not readable from the table; the bucket has no policy for any API role; listening is a short-lived signed URL, audited, people only. Agents read transcripts only for clients they are assigned to (the same scoping as every other authority record).
+- **Recording without permission.** The database refuses to start or confirm an upload without an active `interview_recording` permission.
+- **Residual risks.** (1) A recording the API could not delete from storage stays in the private bucket until removed by hand (the database no longer points to it). (2) The audio type is trusted from the announced type and Storage's own check; the first bytes are not sniffed. (3) The expert marker is a transaction setting only the portal functions and the owner role can set (same as pitches). (4) The demo seed runs as the owner with triggers off and records no person.
+
+## Rolling back
+
+`supabase/migrations/down/20261213150000_fulfillment_expert_interviews.down.sql`. Lost: every interview (transcripts, notes, recording metadata), every statement and its confirmations, `expert_pitches.knowledge_item_ids`. `interview_recording` permissions become "other" with a note (or are removed where the expert already has an active "other" one). The bucket is dropped only when empty. Order for the whole extension: interviews (`...150000`), pitches (`...140000`), images (`...130000`), portal (`...110000`), expert records (`...100000`). Tested on Dev inside rolled-back transactions, alone and as a chain.

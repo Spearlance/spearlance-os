@@ -174,7 +174,7 @@ SELECT pg_temp.ok(pg_temp.got('b_zero') = '{"ok": false, "code": "invalid", "fie
 SELECT pg_temp.ok(pg_temp.got('b_kind') = '{"ok": false, "code": "invalid", "fields": ["image_kind"]}'::jsonb
   AND pg_temp.got('b_null') = '{"ok": false, "code": "invalid", "fields": ["image_kind", "mime_type", "size_bytes"]}'::jsonb,
   'an unknown kind and missing values are refused');
-SELECT pg_temp.ok((SELECT count(*) FROM public.authority_expert_images) = 0, 'every refusal above left no row behind');
+SELECT pg_temp.ok((SELECT count(*) FROM public.authority_expert_images WHERE client_id IN ('0fb00000-0000-4000-8000-00000000000a', '0fb00000-0000-4000-8000-00000000000b')) = 0, 'every refusal above left no row behind (counted for this test''s own clients: Dev may hold real photos)');
 
 SET LOCAL ROLE service_role;
 SELECT pg_temp.keep('b1', public.expert_portal_begin_image_upload(pg_temp.S('tokAnn'), pg_temp.S('sesAnn'), 'image/jpeg', 2048, 'main'));

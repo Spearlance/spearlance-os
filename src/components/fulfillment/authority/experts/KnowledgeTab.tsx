@@ -10,16 +10,14 @@ import { useExpertKnowledge, useInterviews } from "@/hooks/useInterviews";
 import { editError } from "@/lib/fulfillment/edits";
 import {
   ITEM_TYPES, KNOWLEDGE_GROUP_LABELS, KNOWLEDGE_GROUP_ORDER, SENSITIVITIES, groupOf, knowledgeActionsFor, knowledgeStatusLine, labelIn,
-  type KnowledgeGroup, type KnowledgeRow,
+  type KnowledgeRow,
 } from "@/lib/fulfillment/interviews";
 import { formatDate } from "@/lib/fulfillment/records";
-import { TonePill, type Tone } from "../../shared/badges";
+import { TonePill } from "../../shared/badges";
 import { None } from "../../shared/DetailPanel";
 import { AddButton } from "../../shared/edit/RecordTools";
 import { useEditScope } from "../../shared/edit/scope";
 import { ErrorCard, LoadingCard } from "../../shared/states";
-
-const GROUP_TONE: Record<KnowledgeGroup, Tone> = { proposed: "neutral", waiting_expert: "amber", usable: "green", rejected: "dashed" };
 
 type Mode = "none" | "reject" | "edit";
 
@@ -51,7 +49,7 @@ function ItemCard({ item, canEdit }: { item: KnowledgeRow; canEdit: boolean }) {
     <li className="min-w-0 space-y-2 rounded-md border p-2.5" aria-label={`Statement: ${item.statement.slice(0, 80)}`}>
       <p className="max-w-prose whitespace-pre-line break-words text-sm font-medium">{item.statement}</p>
       <div className="flex flex-wrap items-center gap-1.5">
-        <TonePill tone={GROUP_TONE[group]}>{KNOWLEDGE_GROUP_LABELS[group].split(",")[0]}</TonePill>
+        {group === "usable" && <TonePill tone="green">Usable</TonePill>}
         {item.topic && <TonePill>{item.topic}</TonePill>}
         <TonePill>{labelIn(ITEM_TYPES, item.item_type)}</TonePill>
         {item.sensitivity !== "public" && <TonePill tone={item.sensitivity === "never" ? "red" : "amber"}>{labelIn(SENSITIVITIES, item.sensitivity)}</TonePill>}
