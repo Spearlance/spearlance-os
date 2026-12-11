@@ -2,6 +2,36 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-11: Spearlance agent hosted on Vercel; Agent chat page live for admins
+
+Requested by Garrett on 2026-12-11, step by step in one session: host the agent on Vercel as a preview wired to Dev with an Anthropic API key, build a chat page in SpearlanceOS, put the same connection secrets on production and deploy.
+
+**Vercel:** new project `spearlance-agent` (team Spearlance). Preview deployment of `tools/spearlance-agent/` with Preview-only variables: the Dev MCP URL, the three Dev `slos_` keys, an access secret, `ANTHROPIC_API_KEY`, and a `/tmp` feedback file (feedback does not persist). A protection-bypass secret was generated for the project. Vercel also promoted the first build to the project's production address; it has no variables and refuses every caller. Paid model use began (Sonnet 5.5, direct Anthropic key).
+
+**Dev Supabase (`zlljsdaxsggkasvympku`) and production (`chikljxwgiskyjsnjelf`):** new edge function `agent-chat` deployed to both, with secrets `EVE_AGENT_URL`, `EVE_AGENT_BEARER` and `EVE_AGENT_VERCEL_BYPASS`. It accepts signed-in admins only and relays four session routes to the agent. No schema change, no flag change.
+
+**Repository (PR #64, merged and deployed to os.spearlance.com):** page `/agent`, sidebar link for admins, the relay function and its stream reader with 12 unit tests. It does not depend on the `fulfillment` flag.
+
+**What it is not:** the agent reads the Dev Fulfillment server and synthetic clients only, in every environment. No real client data, no Slack, no lasting memory, no per-user ownership of conversations, no rate limit on the relay. The agent's address changes on each deploy, so `EVE_AGENT_URL` must be updated on both projects afterwards. The Dev agent keys expire about 2026-12-25.
+
+**Tested:** a full conversation in a browser against Dev (tool calls, table, reload, reopen). Production relay refuses callers without a valid token; Garrett confirmed the page on production. Not tested: a signed-in non-admin being refused.
+
+Next steps are ordered in `FINISH-PLAN.md`.
+
+## 2026-12-11: Worker's own ClickUp calls proven in Dev
+
+Requested by Garrett on 2026-12-11 (ClickUp key added to `.env`; approved storing it on Dev and running the worker against the synthetic folder). Dev only.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):** secret `CLICKUP_API_TOKEN` added (Garrett's personal ClickUp token; a dedicated integration user is still to come, D9). `fulfillment-worker` run by the synthetic admin `zz-ff-admin-tmp`; 28 of 36 queued rows confirmed. `fulfillment-worker` then redeployed with the reachability fix below. One synthetic task taken through receipt, QA request and QA pass (maker: synthetic Viktor account; verifier: synthetic admin), which queued its close; the worker sent it. Eight rows stay pending (six creates aimed at the fake Phase 3 list and folder IDs, and their two closes). No other function changed. No schedule added.
+
+**Repository:** `outboxWorker.ts` tells ClickUp's 401 "Team not authorized" (`OAUTH_027`: the token cannot see the item) apart from a bad token. On task creation it then checks the client's folder: reachable means a dead wrong-board row, unreachable means the row waits with a message that the token cannot reach the client's list. Four unit tests added (44 pass in the file).
+
+**ClickUp:** four synthetic tasks created, edited and commented on, and one of them closed, in the Website list of "ZZ SYNTHETIC | Demo Construction Co (SpearlanceOS test)" in Clients Sandbox. No assignee, so no notification. No real client folder touched. No webhook registered.
+
+**Production and Vercel:** not touched.
+
+Results and limits: `evidence/2026-12-11-clickup-worker/README.md`.
+
 ## 2026-12-10: Phase 6 built in Dev (verification rules for edits, AI Visibility Tracking)
 
 Requested by Garrett on 2026-12-10 (owner decisions on editing and verification; AI Visibility wanted before the AEO pilot). Dev only. Production not contacted. No external provider or AI platform called, no routine, schedule, cron job or webhook started, nothing activated.

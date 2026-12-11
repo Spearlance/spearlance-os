@@ -1,8 +1,8 @@
 {
   "manifest_version": 1,
-  "updated": "2026-12-10",
+  "updated": "2026-12-11",
   "status": "Draft for review. Nothing in this file activates a skill, a routine or a tool. An entry with approved_for_execution false must not be used to change a client's site, listing or account.",
-  "source": "docs/fulfillment/AUDIT.md (skills inventory) and the tool catalogue in supabase/functions/_shared/fulfillment/core.ts",
+  "source": "docs/fulfillment/AUDIT.md (skills inventory), the live tools/list of the Dev fulfillment-mcp server (92 tools, read 2026-12-11) and the shared Drive Skills folder (listed 2026-12-11)",
   "rules": [
     "Tools are the only way a skill reads or writes SpearlanceOS. There is no SQL, no generic update and no service key.",
     "A skill may only call tools of a module that is active for the client.",
@@ -11,76 +11,343 @@
     "The account that did the work never records its own QA result."
   ],
   "shared_tools": {
-    "read": ["list_clients", "get_client_context", "list_website_pages", "get_client_tasks", "get_run_status", "list_routines"],
-    "work": ["create_client_task", "record_execution", "submit_for_qa", "record_qa_result", "request_approval", "check_approval"]
+    "read": [
+      "list_clients",
+      "get_client_context",
+      "list_website_pages",
+      "get_client_tasks",
+      "get_run_status",
+      "get_task_history",
+      "list_task_assignees",
+      "get_record_history",
+      "list_routines",
+      "get_routine_history",
+      "check_approval"
+    ],
+    "work": [
+      "create_client_task",
+      "update_client_task",
+      "assign_client_task",
+      "add_task_comment",
+      "record_execution",
+      "submit_for_qa",
+      "record_qa_result",
+      "request_approval",
+      "save_routine",
+      "report_routine_run"
+    ]
   },
   "modules": {
     "website": {
       "label": "Website Management",
-      "tools": { "read": ["get_website_overview", "get_website_health"], "write": ["record_health_check", "report_routine_run"] },
+      "tools": {
+        "read": [
+          "get_website_overview",
+          "get_website_health",
+          "list_monitored_sites",
+          "find_monitored_site",
+          "get_health_reports",
+          "list_check_types"
+        ],
+        "write": [
+          "save_website_page",
+          "save_domain",
+          "save_tool",
+          "save_monitored_site",
+          "record_health_check",
+          "record_site_check"
+        ]
+      },
       "skills": [
-        { "name": "duda-site-editing", "version": "2.1.1", "state": "current", "approved_for_execution": true, "note": "Covers much of the planned website QA. Edits are drafts until published; publishing is a high-risk action." },
-        { "name": "website-health-monitor", "state": "not_written", "approved_for_execution": false, "note": "Named in the brief. The Daily Health Log and record_health_check now exist for it to report to. Prefer extending the existing daily Duda monitor." },
-        { "name": "website-orchestrator", "state": "not_written", "approved_for_execution": false },
-        { "name": "website-task-management", "state": "not_written", "approved_for_execution": false },
-        { "name": "website-qa", "state": "not_written", "approved_for_execution": false }
+        {
+          "name": "duda-site-editing",
+          "version": "2.1.1",
+          "state": "current",
+          "approved_for_execution": true,
+          "note": "Covers much of the planned website QA. Edits are drafts until published; publishing is a high-risk action."
+        },
+        {
+          "name": "website-health-monitor",
+          "state": "not_written",
+          "approved_for_execution": false,
+          "note": "Named in the brief. The Daily Health Log and record_health_check now exist for it to report to. Prefer extending the existing daily Duda monitor."
+        },
+        {
+          "name": "website-orchestrator",
+          "state": "not_written",
+          "approved_for_execution": false
+        },
+        {
+          "name": "website-task-management",
+          "state": "not_written",
+          "approved_for_execution": false
+        },
+        {
+          "name": "website-qa",
+          "state": "not_written",
+          "approved_for_execution": false
+        }
       ]
     },
     "seo": {
       "label": "SEO Workbook",
-      "tools": { "read": ["get_seo_workbook"], "write": ["upsert_keyword", "upsert_technical_issue"] },
+      "tools": {
+        "read": [
+          "get_seo_workbook"
+        ],
+        "write": [
+          "upsert_keyword",
+          "update_keyword",
+          "set_keyword_target_pages",
+          "upsert_technical_issue"
+        ]
+      },
       "skills": [
-        { "name": "seo-aeo-execution-protocol", "version": "1.1", "state": "in_force", "approved_for_execution": true, "note": "Sections 1 to 8 and section 9 disagree on staging; section 9 says it supersedes. Needs a ruling." },
-        { "name": "seo-site-audit", "state": "current", "approved_for_execution": true, "note": "Diagnosis. Findings can be recorded with upsert_technical_issue." },
-        { "name": "seo-worksheet", "state": "current", "approved_for_execution": true },
-        { "name": "dataforseo", "state": "current", "approved_for_execution": true, "note": "Endpoint selection. Paid calls: budget is a person's decision." },
-        { "name": "seo-doctrine", "state": "three_copies", "approved_for_execution": true, "note": "Repo copy, a June 2026 Drive copy and a November 2026 ClickUp doc. Which one is authoritative is unconfirmed." }
+        {
+          "name": "seo-aeo-execution-protocol",
+          "version": "1.1",
+          "state": "in_force",
+          "approved_for_execution": true,
+          "note": "Sections 1 to 8 and section 9 disagree on staging; section 9 says it supersedes. Needs a ruling. Drive copy now has sections 11 to 13 (Verified Expert addendum, AI retrieval, community authority gap analysis), added 2026-12-10 and 2026-12-11; the version line still reads 1.1.",
+          "drive_modified": "2026-12-11"
+        },
+        {
+          "name": "seo-site-audit",
+          "state": "current",
+          "approved_for_execution": true,
+          "note": "Diagnosis. Findings can be recorded with upsert_technical_issue.",
+          "drive_modified": "2026-12-11"
+        },
+        {
+          "name": "seo-worksheet",
+          "state": "current",
+          "approved_for_execution": true,
+          "drive_modified": "2026-12-11"
+        },
+        {
+          "name": "dataforseo",
+          "state": "current",
+          "approved_for_execution": true,
+          "note": "Endpoint selection. Paid calls: budget is a person's decision.",
+          "drive_modified": "2026-12-11"
+        },
+        {
+          "name": "seo-doctrine",
+          "state": "three_copies",
+          "approved_for_execution": true,
+          "note": "Repo copy, a June 2026 Drive copy and a November 2026 ClickUp doc. Which one is authoritative is unconfirmed. No copy is in the shared Drive Skills folder as of 2026-12-11."
+        }
       ]
     },
     "aeo": {
       "label": "AEO Buyer Questions Map",
-      "tools": { "read": ["list_buyer_questions"], "write": [] },
+      "tools": {
+        "read": [
+          "list_buyer_questions"
+        ],
+        "write": [
+          "save_buyer_question",
+          "set_answer_coverage"
+        ]
+      },
       "skills": [
-        { "name": "question-coverage-audit", "state": "current", "approved_for_execution": true },
-        { "name": "verified-answer-content-plan", "state": "current", "approved_for_execution": true }
+        {
+          "name": "question-coverage-audit",
+          "state": "current",
+          "approved_for_execution": true,
+          "drive_modified": "2026-12-11"
+        },
+        {
+          "name": "verified-answer-content-plan",
+          "state": "current",
+          "approved_for_execution": true,
+          "drive_modified": "2026-12-11"
+        }
       ],
-      "note": "No write tool yet: the buyer question registry is still a release candidate and imports are paused."
+      "note": "Write tools now exist (save_buyer_question, set_answer_coverage). The buyer question registry is still a release candidate and imports are paused."
     },
     "authority": {
       "label": "Business Authority Map",
       "tools": {
-        "read": ["get_authority_map", "list_authority_records"],
-        "write": ["upsert_authority_entity", "upsert_authority_profile", "upsert_authority_opportunity"]
+        "read": [
+          "get_authority_map",
+          "list_authority_records",
+          "list_experts",
+          "get_expert",
+          "list_pitch_pipeline",
+          "get_pitch",
+          "get_authority_building_summary",
+          "list_expert_interviews",
+          "get_expert_interview",
+          "list_expert_knowledge"
+        ],
+        "write": [
+          "upsert_authority_entity",
+          "update_authority_entity",
+          "upsert_authority_profile",
+          "update_authority_profile",
+          "upsert_authority_opportunity",
+          "update_authority_opportunity",
+          "save_expert_details",
+          "upsert_authority_credential",
+          "update_authority_credential",
+          "upsert_authority_membership",
+          "update_authority_membership",
+          "upsert_media_feature",
+          "update_media_feature",
+          "set_expert_services",
+          "propose_expert_match",
+          "save_pitch_draft",
+          "request_pitch_approval",
+          "record_pitch_submission",
+          "record_pitch_outcome",
+          "save_expert_interview",
+          "set_interview_transcript",
+          "propose_knowledge_items",
+          "update_knowledge_item"
+        ]
+      },
+      "skills": [
+        {
+          "name": "verified-expert-entity-authority",
+          "version": "1.0",
+          "state": "new_in_drive",
+          "approved_for_execution": false,
+          "drive_file_id": "1WzHkaYZn9iWG7cw3Zn8q1TxCaJBqDznAzKrtkru_1mw",
+          "note": "Added to Drive 2026-12-10. Not yet reviewed for this manifest. The skill itself says it authorizes no production writes, spending or public changes."
+        }
+      ],
+      "note": "Verified Expert tools are live on the Dev MCP server (from the verified-experts branch). Citations, listings, reviews, backlinks and baselines stay read-only through tools until a collector or import is approved."
+    },
+    "ai_visibility": {
+      "label": "AI Visibility",
+      "tools": {
+        "read": [
+          "get_ai_visibility"
+        ],
+        "write": [
+          "upsert_ai_prompt_set",
+          "upsert_ai_tracked_question",
+          "record_ai_run",
+          "record_ai_observation",
+          "compute_ai_visibility_report"
+        ]
       },
       "skills": [],
-      "note": "No authority skill is written. Citations, listings, reviews, backlinks and baselines are read-only through tools until a collector or import is approved."
+      "note": "Built in Dev. Nothing has been collected; paid AI collection needs approval (decision D17)."
     },
-    "ai_visibility": { "label": "AI Visibility", "tools": { "read": [], "write": [] }, "skills": [], "note": "Not built." },
     "local_seo": {
       "label": "Local SEO",
-      "tools": { "read": [], "write": [] },
-      "skills": [{ "name": "local-seo-management", "state": "draft_candidate", "approved_for_execution": false, "note": "Marked not authorized for production execution or import." }],
+      "tools": {
+        "read": [
+          "get_local_seo"
+        ],
+        "write": [
+          "upsert_gbp_profile",
+          "upsert_gbp_post",
+          "set_gbp_post_state",
+          "record_local_rank_run",
+          "record_gbp_metrics"
+        ]
+      },
+      "skills": [
+        {
+          "name": "local-seo-management",
+          "state": "draft_candidate",
+          "approved_for_execution": false,
+          "note": "Marked not authorized for production execution or import."
+        }
+      ],
       "note": "Gated: Google Business Profile API access and contract scope are not validated."
     },
     "google_ads": {
       "label": "Google Ads",
-      "tools": { "read": [], "write": [] },
+      "tools": {
+        "read": [
+          "get_google_ads"
+        ],
+        "write": [
+          "upsert_ads_account",
+          "upsert_ads_campaign",
+          "record_ads_metrics",
+          "propose_ads_change",
+          "cancel_ads_change"
+        ]
+      },
       "skills": [
-        { "name": "google-ads-management", "state": "draft_candidate", "approved_for_execution": false },
-        { "name": "google-ads-reporting", "state": "draft_candidate", "approved_for_execution": false },
-        { "name": "windsor-google-ads", "state": "current", "approved_for_execution": true, "note": "Read and analysis. People make every account change." },
-        { "name": "paid-search-lead-quality-audit", "state": "current", "approved_for_execution": true }
+        {
+          "name": "google-ads-management",
+          "state": "draft_candidate",
+          "approved_for_execution": false
+        },
+        {
+          "name": "google-ads-reporting",
+          "state": "draft_candidate",
+          "approved_for_execution": false
+        },
+        {
+          "name": "windsor-google-ads",
+          "state": "current",
+          "approved_for_execution": true,
+          "note": "Read and analysis. People make every account change."
+        },
+        {
+          "name": "paid-search-lead-quality-audit",
+          "state": "current",
+          "approved_for_execution": true
+        }
       ],
       "note": "Gated: Google Ads access and contract scope are not validated. Budget changes are always a person's decision."
     }
   },
   "cross_module_skills": [
-    { "name": "client-provisioning", "state": "draft_candidate", "approved_for_execution": false },
-    { "name": "client-operations", "state": "draft_candidate", "approved_for_execution": false },
-    { "name": "supabase-prod-guard", "state": "exists_not_reviewed", "approved_for_execution": false, "note": "Relevant to the Dev-first rule." }
+    {
+      "name": "client-provisioning",
+      "state": "draft_candidate",
+      "approved_for_execution": false
+    },
+    {
+      "name": "client-operations",
+      "state": "draft_candidate",
+      "approved_for_execution": false
+    },
+    {
+      "name": "supabase-prod-guard",
+      "state": "exists_not_reviewed",
+      "approved_for_execution": false,
+      "note": "Relevant to the Dev-first rule."
+    }
   ],
   "capabilities_without_a_skill": [
-    "project management", "task management", "delegation", "client context", "QA", "execution logging", "client communication", "exception management"
+    "project management",
+    "task management",
+    "delegation",
+    "client context",
+    "QA",
+    "execution logging",
+    "client communication",
+    "exception management"
   ],
-  "routine_register": "public.automation_routines (read with list_routines). The register records routines; it does not run them."
+  "routine_register": "public.automation_routines (read with list_routines). The register records routines; it does not run them.",
+  "reconciled": {
+    "date": "2026-12-11",
+    "drive_folder": "1RrESm8v1hf9H5Fk80bWZBpEOGxr9QmXO",
+    "note": "Tool lists now match the Dev MCP server. No approved_for_execution value was changed from false to true. Skills edited in Drive after 2026-12-10 are marked drive_modified so a person can re-review them."
+  },
+  "in_drive_not_in_manifest": [
+    "seo-case-study",
+    "spearlance-client-deck",
+    "spearlanceos-launchpad"
+  ],
+  "people_only_operations": [
+    "decide_approval",
+    "update_business_info",
+    "set_domain_accounts",
+    "save_client_contact",
+    "set_verification",
+    "decide_ads_change",
+    "record_ads_change_applied",
+    "set_ai_report_status",
+    "upsert_ai_platform"
+  ]
 }

@@ -98,6 +98,12 @@ class FakeClickUp implements ClickUpPort {
     if (!this.lists.has(listId)) return Promise.reject(new ClickUpError("not_found", "404"));
     return Promise.resolve({ id: listId, folderId: this.lists.get(listId)! });
   }
+  folderOk = true;
+  folderCalls = 0;
+  folderReachable() {
+    this.folderCalls += 1;
+    return Promise.resolve(this.folderOk);
+  }
   findTaskByMarker(listId: string, marker: string) {
     const t = this.tasks.find((x) => x.listId === listId && x.markdown.includes(marker));
     return Promise.resolve(t ? { id: t.id, url: `https://app.clickup.com/t/${t.id}` } : null);
@@ -342,6 +348,42 @@ describe("outbox worker", () => {
     expect(store.rows[0].attempts).toBe(0);
   });
 
+  it("a list the token cannot see is a dead wrong board when the client's folder is still reachable", async () => {
+    const store = new FakeStore();
+    const cu = new FakeClickUp();
+    cu.failGetList = new ClickUpError("unreachable", "401");
+    store.add("create_task", task());
+    const out = await processOutbox(store, cu);
+    expect(out.results[0].outcome).toBe("dead");
+    expect(out.results[0].detail).toMatch(/^Wrong board/);
+    expect(cu.createCalls).toBe(0);
+  });
+
+  it("a list and folder the token cannot see block the row: the token lost access", async () => {
+    const store = new FakeStore();
+    const cu = new FakeClickUp();
+    cu.failGetList = new ClickUpError("unreachable", "401");
+    cu.folderOk = false;
+    store.add("create_task", task());
+    const out = await processOutbox(store, cu);
+    expect(out.results[0].outcome).toBe("blocked");
+    expect(out.results[0].detail).toMatch(/cannot reach/);
+    expect(out.results[0].detail).not.toMatch(/refused the credential/);
+    expect(store.rows[0].attempts).toBe(0);
+    expect(cu.createCalls).toBe(0);
+  });
+
+  it("a task the token cannot see blocks an edit with a reachability message", async () => {
+    const store = new FakeStore();
+    const cu = new FakeClickUp();
+    cu.failNext = new ClickUpError("unreachable", "401");
+    store.add("update_task", task({ clickup_task_id: "cu-gone" }));
+    const out = await processOutbox(store, cu);
+    expect(out.results[0].outcome).toBe("blocked");
+    expect(out.results[0].detail).toMatch(/cannot reach/);
+    expect(cu.folderCalls).toBe(0);
+  });
+
   it("close waits for the create, then closes once", async () => {
     const store = new FakeStore();
     const cu = new FakeClickUp();
@@ -580,6 +622,19 @@ describe("ClickUp HTTP adapter", () => {
     }
     expect(kinds).toEqual(["auth", "not_found", "rate_limited", "server", "client"]);
     expect(calls).toBe(5);
+  });
+
+  it("tells a token that cannot see the item apart from a bad token", async () => {
+    const kinds: string[] = [];
+    for (const body of [{ err: "Team not authorized", ECODE: "OAUTH_027" }, { err: "Token invalid", ECODE: "OAUTH_025" }]) {
+      const cu = createClickUpHttp("tok", () => Promise.resolve(res(401, body)));
+      await cu.getList("1").catch((e: ClickUpError) => kinds.push(e.kind));
+    }
+    expect(kinds).toEqual(["unreachable", "auth"]);
+    const gone = createClickUpHttp("tok", () => Promise.resolve(res(401, { ECODE: "OAUTH_027" })));
+    expect(await gone.folderReachable("9")).toBe(false);
+    const bad = createClickUpHttp("tok", () => Promise.resolve(res(401, { ECODE: "OAUTH_025" })));
+    await expect(bad.folderReachable("9")).rejects.toMatchObject({ kind: "auth" });
   });
 
   it("turns a hung request into a timeout", async () => {

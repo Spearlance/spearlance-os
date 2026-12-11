@@ -1,0 +1,41 @@
+import { mockModel } from "eve/evals";
+import { anthropic } from "eve/models/anthropic";
+import { chatgpt } from "eve/models/openai";
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/**
+ * The model for a role. With POC_MODEL=mock the agent runs a fixed script, so
+ * the plumbing (sessions, restart recovery, the Fulfillment connection,
+ * delegation, usage events) can be proven without any model provider or spend.
+ * The script proves wiring only. It says nothing about reasoning or writing quality.
+ *
+ * Script commands (first word of the user message):
+ *   ctx <client_id>       read that client's context through the Fulfillment connection
+ *   delegate <text>       hand <text> to the content subagent
+ *   anything else         echo with the turn number, which shows history survived
+ */
+export function modelFor(role: "orchestrator" | "content" | "qa", realModelId: string) {
+  // POC_MODEL=chatgpt: the operator's own local ChatGPT login (eve dev only; eve refuses to deploy it).
+  if (process.env.POC_MODEL === "chatgpt") return chatgpt(process.env.POC_CHATGPT_MODEL || undefined);
+  if (process.env.POC_MODEL !== "mock") return anthropic(realModelId);
+  return mockModel({
+    modelId: `poc-script-${role}`,
+    provider: "spearlance-poc",
+    respond: ({ lastUserMessage, userMessages, userMessageCount, toolResults }) => {
+      const text = String(lastUserMessage ?? "");
+      if (role !== "orchestrator") return `[${role} script] received ${text.length} characters: ${text.slice(0, 80)}`;
+      const commands = userMessages.filter((m) => /^(ctx|delegate)\b/.test(String(m))).length;
+      const isCommand = /^(ctx|delegate)\b/.test(text);
+      if (isCommand && toolResults.length < commands) {
+        if (text.startsWith("ctx")) {
+          const id = text.match(UUID)?.[0] ?? "not-an-id";
+          return { toolCalls: [{ name: "eve__tool", input: { name: "fulfillment__get_client_context", input: { client_id: id } } }] };
+        }
+        return { toolCalls: [{ name: "content", input: { message: text.replace(/^delegate\s*/, "") } }] };
+      }
+      if (isCommand) return `Turn ${userMessageCount} result: ${JSON.stringify(toolResults.at(-1)?.output ?? null).slice(0, 600)}`;
+      return `Turn ${userMessageCount}: ${text} (history holds ${userMessageCount} user messages)`;
+    },
+  });
+}
