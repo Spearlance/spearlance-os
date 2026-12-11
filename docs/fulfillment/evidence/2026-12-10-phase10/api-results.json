@@ -1,0 +1,496 @@
+{
+ "run": "20261211000449",
+ "environment": "Dev (zlljsdaxsggkasvympku)",
+ "passed": 122,
+ "failed": 0,
+ "checks": [
+  {
+   "check": "tools: the eight pitch tools are MCP tools",
+   "pass": true
+  },
+  {
+   "check": "tools: approve_pitch_under_permission and withdraw_pitch are NOT MCP tools",
+   "pass": true
+  },
+  {
+   "check": "tools: there is no tool an agent could use to approve anything",
+   "pass": true
+  },
+  {
+   "check": "opportunity: the agent records an opportunity with provider, provider id, kind, outlet, summary, detail, internal notes and a learn-more link",
+   "pass": true
+  },
+  {
+   "check": "opportunity: the same provider and provider id again (another key) is refused as CONFLICT",
+   "pass": true
+  },
+  {
+   "check": "opportunity: an unknown provider is refused by the schema",
+   "pass": true
+  },
+  {
+   "check": "opportunity: an unknown field is refused",
+   "pass": true
+  },
+  {
+   "check": "opportunity: an agent still cannot mark an opportunity won",
+   "pass": true
+  },
+  {
+   "check": "opportunity: nor approve one, through update either",
+   "pass": true
+  },
+  {
+   "check": "opportunity: the new stage qualified is accepted",
+   "pass": true
+  },
+  {
+   "check": "opportunity: an agent cannot record an opportunity for a client it does not hold",
+   "pass": true
+  },
+  {
+   "check": "opportunity: the same provider id for another client is fine",
+   "pass": true
+  },
+  {
+   "check": "pipeline: the agent matches Ann: a pitch in stage matched",
+   "pass": true
+  },
+  {
+   "check": "pipeline: a score over 100 is refused",
+   "pass": true
+  },
+  {
+   "check": "pipeline: another client's expert cannot be matched",
+   "pass": true
+  },
+  {
+   "check": "pipeline: approval cannot be requested before a draft exists",
+   "pass": true
+  },
+  {
+   "check": "pipeline: the agent saves a draft: matched to drafting",
+   "pass": true
+  },
+  {
+   "check": "pipeline: the agent requests approval: awaiting_approval",
+   "pass": true
+  },
+  {
+   "check": "pipeline: with no ClickUp mapping the approval request still succeeds and says why no task was made",
+   "pass": true
+  },
+  {
+   "check": "portal: Ann lists her pitches: this one needs her approval, with the wording, outlet, kind, summary, rationale, link and deadline",
+   "pass": true
+  },
+  {
+   "check": "portal: the list says how many are waiting",
+   "pass": true
+  },
+  {
+   "check": "portal: the answer is Cache-Control no-store",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob sees his own pitch as 'preparing' (no wording) and nothing of Ann's",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob's list never contains Ann's wording",
+   "pass": true
+  },
+  {
+   "check": "portal: an expert of another client sees nothing",
+   "pass": true
+  },
+  {
+   "check": "portal: the expert's list never carries internal notes, the match score, a stored hash or staff fields",
+   "pass": true
+  },
+  {
+   "check": "portal: no session is 401 signin_required",
+   "pass": true
+  },
+  {
+   "check": "portal: no link token is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob's link with Ann's session is 401",
+   "pass": true
+  },
+  {
+   "check": "portal: the profile carries waiting_count 1",
+   "pass": true
+  },
+  {
+   "check": "portal: Ann saves her own notes",
+   "pass": true
+  },
+  {
+   "check": "portal: Ann edits the wording while it waits: it stays awaiting approval",
+   "pass": true
+  },
+  {
+   "check": "portal: the database marks the draft as edited by the expert",
+   "pass": true
+  },
+  {
+   "check": "portal: she cannot write a field of ours (match_score): refused by name",
+   "pass": true
+  },
+  {
+   "check": "portal: empty wording is refused",
+   "pass": true
+  },
+  {
+   "check": "portal: notes over 10,000 characters are refused",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob (same client) writing notes on Ann's pitch is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob (same client) approving Ann's pitch is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob (same client) declining Ann's pitch is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "portal: Bea (another client) writing notes on Ann's pitch is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "portal: Bea (another client) approving Ann's pitch is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "portal: Bea (another client) declining Ann's pitch is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "portal: none of that changed Ann's pitch",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob cannot approve a pitch that is still being prepared",
+   "pass": true
+  },
+  {
+   "check": "portal: approving wording that is not the current wording: 409 changed, nothing approved",
+   "pass": true
+  },
+  {
+   "check": "portal: a typed name of one character is refused (field typed_name)",
+   "pass": true
+  },
+  {
+   "check": "portal: a missing typed name is refused by name",
+   "pass": true
+  },
+  {
+   "check": "portal: an unknown field (approved_by) is refused by name",
+   "pass": true
+  },
+  {
+   "check": "portal: Ann approves with her typed name: approved, waiting count 0",
+   "pass": true
+  },
+  {
+   "check": "portal: the database holds: approved via expert_portal, no staff approver, the hash of exactly that wording",
+   "pass": true
+  },
+  {
+   "check": "portal: the stored hash is sha256 of the stored wording",
+   "pass": true
+  },
+  {
+   "check": "approval: submitting a pitch that is not approved is refused (APPROVAL_REQUIRED)",
+   "pass": true
+  },
+  {
+   "check": "approval: the agent changes the wording of the approved pitch: the approval is voided and it is back to awaiting approval",
+   "pass": true
+  },
+  {
+   "check": "approval: submitting after a text change is refused",
+   "pass": true
+  },
+  {
+   "check": "approval: Ann approves the new wording",
+   "pass": true
+  },
+  {
+   "check": "approval: the new approval carries a different hash",
+   "pass": true
+  },
+  {
+   "check": "approval: after approving, Ann can no longer change the wording through her page",
+   "pass": true
+  },
+  {
+   "check": "agent: approve_pitch_under_permission is refused for the agent (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "agent: also for a pitch that is waiting for approval",
+   "pass": true
+  },
+  {
+   "check": "agent: withdraw_pitch is refused for the agent",
+   "pass": true
+  },
+  {
+   "check": "agent: approve_pitch_under_permission through MCP is not a tool",
+   "pass": true
+  },
+  {
+   "check": "agent: withdraw_pitch through MCP is not a tool",
+   "pass": true
+  },
+  {
+   "check": "agent: there is no operation approve_pitch for anyone",
+   "pass": true
+  },
+  {
+   "check": "agent: the agent cannot update the pitch table directly",
+   "pass": true
+  },
+  {
+   "check": "agent: the agent cannot call ff_pitch_apply through the data API",
+   "pass": true
+  },
+  {
+   "check": "agent: nor can anyone with only the anon key call ff_pitch_apply",
+   "pass": true
+  },
+  {
+   "check": "agent: the agent cannot call expert_portal_approve_pitch through the data API",
+   "pass": true
+  },
+  {
+   "check": "agent: nor can anyone with only the anon key call expert_portal_approve_pitch",
+   "pass": true
+  },
+  {
+   "check": "agent: the agent cannot call expert_portal_list_pitches through the data API",
+   "pass": true
+  },
+  {
+   "check": "agent: nor can anyone with only the anon key call expert_portal_list_pitches",
+   "pass": true
+  },
+  {
+   "check": "agent: the anon key reads no pitch",
+   "pass": true
+  },
+  {
+   "check": "outcome: the agent records the submission of the approved pitch",
+   "pass": true
+  },
+  {
+   "check": "outcome: the wording is frozen once submitted",
+   "pass": true
+  },
+  {
+   "check": "outcome: published straight after submitted is refused (selected first)",
+   "pass": true
+  },
+  {
+   "check": "outcome: selected",
+   "pass": true
+  },
+  {
+   "check": "outcome: published without a placement address is refused",
+   "pass": true
+  },
+  {
+   "check": "outcome: published: a media feature exists, provider_reported, expert_quote, linked to the pitch and the expert, data source featured",
+   "pass": true
+  },
+  {
+   "check": "outcome: recording published again changes nothing: exactly one media feature",
+   "pass": true
+  },
+  {
+   "check": "outcome: the opportunity moved to won and nothing is 'verified'",
+   "pass": true
+  },
+  {
+   "check": "outcome: get_expert shows the placement as a media feature of Ann",
+   "pass": true
+  },
+  {
+   "check": "outcome: Ann's page shows it published with the link to the placement",
+   "pass": true
+  },
+  {
+   "check": "outcome: and it appears in her 'featured in' list",
+   "pass": true
+  },
+  {
+   "check": "outcome: an agent cannot verify the placement",
+   "pass": true
+  },
+  {
+   "check": "outcome: a person can, with the existing control",
+   "pass": true
+  },
+  {
+   "check": "outcome: the summary counts the opportunity, an approval by the expert, a submission, a placement and a verified placement",
+   "pass": true
+  },
+  {
+   "check": "read: the agent reads the pipeline: the opportunity, its three pitches with expert names and counts by stage, internal notes included for staff and agents",
+   "pass": true
+  },
+  {
+   "check": "read: filters work (stage and provider)",
+   "pass": true
+  },
+  {
+   "check": "read: get_pitch returns the pitch with its opportunity",
+   "pass": true
+  },
+  {
+   "check": "read: another client's FMM cannot read it",
+   "pass": true
+  },
+  {
+   "check": "read: nor the pipeline",
+   "pass": true
+  },
+  {
+   "check": "read: an agent cannot read a client it does not hold",
+   "pass": true
+  },
+  {
+   "check": "read: client Y with client X's pitch id is 'not found for this client'",
+   "pass": true
+  },
+  {
+   "check": "read: a reversed date range is refused",
+   "pass": true
+  },
+  {
+   "check": "read: the same read works through MCP",
+   "pass": true
+  },
+  {
+   "check": "read: and a write through MCP (propose again: the same pitch, unchanged because it is already published)",
+   "pass": true
+  },
+  {
+   "check": "permission: without a recorded permission even an admin cannot approve for the expert (APPROVAL_REQUIRED)",
+   "pass": true
+  },
+  {
+   "check": "permission: an admin records the standing permission",
+   "pass": true
+  },
+  {
+   "check": "permission: the agent is still refused with the permission in force",
+   "pass": true
+  },
+  {
+   "check": "permission: an FMM of another client is refused",
+   "pass": true
+  },
+  {
+   "check": "permission: an FMM of the client approves under the permission: approved via standing_permission, naming the permission and the person",
+   "pass": true
+  },
+  {
+   "check": "permission: once the permission is revoked the submission is refused",
+   "pass": true
+  },
+  {
+   "check": "permission: an FMM withdraws the pitch before submission",
+   "pass": true
+  },
+  {
+   "check": "permission: withdrawn pitches never show on an expert's page",
+   "pass": true
+  },
+  {
+   "check": "task: a withdrawn pitch stays withdrawn when proposed again (no new pitch, no change)",
+   "pass": true
+  },
+  {
+   "check": "task: with a verified mapping the approval request opens one task for the pitch, linked, with no wording in it",
+   "pass": true
+  },
+  {
+   "check": "task: the task has source expert_pitch, one dedupe key per pitch, one queued outbox row, and no pitch wording",
+   "pass": true
+  },
+  {
+   "check": "task: asking again does not open a second task",
+   "pass": true
+  },
+  {
+   "check": "state: flag off: the pitch list is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "state: Authority module paused: approving is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "state: Authority module paused: staff get MODULE_DISABLED",
+   "pass": true
+  },
+  {
+   "check": "state: everything restored: the page works",
+   "pass": true
+  },
+  {
+   "check": "decline: Bob declines with a reason",
+   "pass": true
+  },
+  {
+   "check": "decline: a declined pitch cannot be submitted",
+   "pass": true
+  },
+  {
+   "check": "decline: recorded as declined by the expert",
+   "pass": true
+  },
+  {
+   "check": "secrecy: no public response contained a link token, setup code or password",
+   "pass": true
+  },
+  {
+   "check": "secrecy: a session token appears only in the response that issued it",
+   "pass": true
+  },
+  {
+   "check": "secrecy: no public response mentioned the internal notes, match scores or the stored hash",
+   "pass": true
+  },
+  {
+   "check": "secrecy: no secret appears in the audit log",
+   "pass": true
+  },
+  {
+   "check": "secrecy: pitch changes are audited with the actor kinds expert, agent, fmm",
+   "pass": true
+  },
+  {
+   "check": "secrecy: the voiding of the approval is in the audit log",
+   "pass": true
+  },
+  {
+   "check": "secrecy: no audit row shows an agent moving a pitch to approved",
+   "pass": true
+  },
+  {
+   "check": "cleanup: no synthetic client, person, expert, link, opportunity, pitch, media feature, task, outbox row or audit row left, and the flag is back on",
+   "pass": true
+  }
+ ]
+}

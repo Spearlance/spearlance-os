@@ -78,6 +78,7 @@ const signedInHandlers = (p = profile()) => {
   handlers.check = () => ({ status: 200, body: { ok: true, state: "password_required" } });
   handlers.sign_in = () => ({ status: 200, body: { ok: true, session: SESSION, expires_at: "2026-12-14T00:00:00Z" } });
   handlers.get_profile = () => ({ status: 200, body: { ok: true, profile: p } });
+  handlers.list_pitches = () => ({ status: 200, body: { ok: true, pitches: [], waiting_count: 0 } });
 };
 async function signIn() {
   fireEvent.change(await screen.findByLabelText("Password"), { target: { value: "a long enough password" } });
@@ -280,7 +281,7 @@ describe("ExpertPortal: the header and the tabs", () => {
     expect(screen.getByText("Daily Gazette")).toBeInTheDocument();
   });
 
-  it("has an Approvals tab that is an empty state for now", async () => {
+  it("has an Approvals tab that is an empty state when nothing is waiting", async () => {
     signedInHandlers();
     render(<ExpertPortal />);
     await signIn();

@@ -4,7 +4,7 @@
 // The link token goes in the Authorization header (never in a URL), the session in x-expert-session.
 // Both live in memory only, in the caller (the page): nothing here stores anything.
 
-export type PortalFailure = "not_found" | "signin_required" | "invalid_credentials" | "locked" | "rate_limited" | "invalid" | "unavailable";
+export type PortalFailure = "not_found" | "signin_required" | "invalid_credentials" | "locked" | "rate_limited" | "invalid" | "changed" | "unavailable";
 
 export class PortalError extends Error {
   failure: PortalFailure;
@@ -86,7 +86,59 @@ export interface PortalProfile {
   media_features: PortalMediaFeature[];
   images: PortalImage[];
   approvals: unknown[];
+  /** How many pitches wait for this expert's approval. Older answers may not have it. */
+  waiting_count?: number;
 }
+
+export type PitchStage = "preparing" | "needs_approval" | "approved" | "submitted" | "selected" | "published" | "declined" | "expired";
+/** One of THIS expert's pitches, as the page may see it. Never internal notes, scores or staff names. */
+export interface PortalPitch {
+  id: string;
+  stage: PitchStage;
+  outlet: string | null;
+  kind: string | null;
+  request_summary: string | null;
+  request_detail: string | null;
+  source_link: string | null;
+  deadline: string | null;
+  is_overdue: boolean;
+  match_rationale: string | null;
+  draft_text: string | null;
+  expert_input: string | null;
+  approved_at: string | null;
+  approved_name: string | null;
+  approved_by_standing_permission: boolean;
+  declined_at: string | null;
+  declined_by: "expert" | "outlet" | null;
+  decline_reason: string | null;
+  submitted_at: string | null;
+  outcome_recorded_at: string | null;
+  placement_url: string | null;
+  updated_at: string;
+}
+
+export const KIND_LABELS: Record<string, string> = {
+  media_query: "Press request", podcast: "Podcast", byline: "Guest article", speaking: "Speaking", award: "Award", other: "Opportunity",
+};
+
+/** Whole days from today to a date (negative when past). Uses the local calendar day. */
+export function daysUntil(date: string | null | undefined, now: Date = new Date()): number | null {
+  if (!date || !/^\d{4}-\d{2}-\d{2}/.test(date)) return null;
+  const [y, m, d] = date.slice(0, 10).split("-").map(Number);
+  const a = Date.UTC(y, m - 1, d);
+  const b = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((a - b) / 86400000);
+}
+
+export function dueText(date: string | null | undefined, now: Date = new Date()): { text: string; tone: "overdue" | "soon" | "calm" } | null {
+  const n = daysUntil(date, now);
+  if (n === null) return null;
+  if (n < 0) return { text: n === -1 ? "Overdue by 1 day" : `Overdue by ${-n} days`, tone: "overdue" };
+  if (n === 0) return { text: "Due today", tone: "soon" };
+  if (n === 1) return { text: "Due tomorrow", tone: "soon" };
+  return { text: `Due in ${n} days`, tone: n <= 3 ? "soon" : "calm" };
+}
+
 
 export interface PortalSession {
   session: string;
@@ -98,7 +150,7 @@ export type Call = <T = Record<string, unknown>>(action: string, fields?: Record
 
 const ENDPOINT = () => `${import.meta.env.VITE_SUPABASE_URL ?? ""}/functions/v1/expert-portal`;
 
-const FAILURES: PortalFailure[] = ["not_found", "signin_required", "invalid_credentials", "locked", "rate_limited", "invalid", "unavailable"];
+const FAILURES: PortalFailure[] = ["not_found", "signin_required", "invalid_credentials", "locked", "rate_limited", "invalid", "changed", "unavailable"];
 
 /** One call. `token` is the link token, `session` the session token; both are sent as headers only. */
 export async function portalCall<T = Record<string, unknown>>(

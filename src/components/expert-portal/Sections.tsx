@@ -1,10 +1,11 @@
 import { ArrowRight, Check, ExternalLink, Inbox, Newspaper, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  COVERAGE_LABELS, PERMISSION_LABELS, PERMISSION_STATUS_LABELS, safeHref, type PortalProfile,
+  COVERAGE_LABELS, PERMISSION_LABELS, PERMISSION_STATUS_LABELS, safeHref, type Call, type PortalProfile,
 } from "@/lib/expertPortal";
 import { TAB_LABELS, buildChecklist, firstName, progressOf, type TabKey } from "@/lib/expertPortalProgress";
 import { Empty, Panel, primaryButton } from "./ui";
+import { ApprovalsPanel } from "./Approvals";
 
 /** A ring that fills as the profile is completed. Colour is not the only signal: the numbers are written beside it. */
 function ProgressRing({ done, total }: { done: number; total: number }) {
@@ -74,20 +75,12 @@ export function FeaturedIn({ profile }: { profile: PortalProfile }) {
   );
 }
 
-export function ApprovalsTab({ profile }: { profile: PortalProfile }) {
-  const count = profile.approvals.length;
-  return (
-    <Panel title="Approvals" description="Everything that needs your OK before it goes out in your name.">
-      {count === 0 ? (
-        <Empty icon={Inbox} title="Nothing is waiting for your approval">
-          When we find an opportunity that fits your expertise, it will appear here for your approval.
-        </Empty>
-      ) : (
-        <p className="text-base text-stone-800">You have {count} {count === 1 ? "item" : "items"} waiting.</p>
-      )}
-    </Panel>
-  );
+export function ApprovalsTab({ profile, call, onProfile }: { profile: PortalProfile; call: Call; onProfile: (p: PortalProfile) => void }) {
+  return <ApprovalsPanel profile={profile} call={call} onProfile={onProfile} />;
 }
+
+/** How many pitches wait for the expert. Older answers carried only the (always empty) approvals list. */
+export const waitingCount = (profile: PortalProfile): number => profile.waiting_count ?? profile.approvals.length;
 
 export function Overview({ profile, goTo }: { profile: PortalProfile; goTo: (t: TabKey) => void }) {
   const items = buildChecklist(profile);
@@ -95,7 +88,7 @@ export function Overview({ profile, goTo }: { profile: PortalProfile; goTo: (t: 
   const next = items.find((i) => !i.done);
   const confirmedCount = [...profile.credentials, ...profile.memberships, ...profile.profile_links, ...(profile.images ?? [])].filter((x) => x.review === "confirmed").length;
   const features = profile.media_features.slice(0, 3);
-  const waiting = profile.approvals.length;
+  const waiting = waitingCount(profile);
 
   return (
     <div className="space-y-6">
@@ -158,7 +151,10 @@ export function Overview({ profile, goTo }: { profile: PortalProfile; goTo: (t: 
             </Empty>
           ) : (
             <div className="space-y-3">
-              <p className="text-3xl font-semibold text-stone-900">{waiting}</p>
+              <p className="text-[0.95rem] text-stone-800">
+                <span className="text-3xl font-semibold text-stone-900">{waiting}</span>{" "}
+                {waiting === 1 ? "pitch needs" : "pitches need"} your approval.
+              </p>
               <Button type="button" className={primaryButton} onClick={() => goTo("approvals")}>See what is waiting</Button>
             </div>
           )}

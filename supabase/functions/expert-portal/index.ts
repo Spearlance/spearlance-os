@@ -28,6 +28,15 @@
 //                                 not a real JPEG, PNG or WebP of at most 10 MB; the client's type is never trusted.
 //   update_image                  link token + session + { image_id, caption?, alt_text?, make_main? }
 //   remove_image                  link token + session + { image_id }. Soft delete; the stored object is deleted.
+//   list_pitches                  link token + session. This expert's own pitches only (see below).
+//   save_pitch_input              link token + session + { pitch_id, expert_input?, draft_text? }. The expert's own notes, and/or
+//                                 their edit of the wording while it waits for approval.
+//   approve_pitch                 link token + session + { pitch_id, typed_name, shown_text }. shown_text is the exact wording the
+//                                 expert was looking at: if it is no longer the current wording nothing is approved (409 changed).
+//   decline_pitch                 link token + session + { pitch_id, reason? }.
+//   A pitch that is not this expert's is the generic 404. What the expert sees of a pitch: the outlet, kind, what is asked, the
+//   deadline, why we thought of them, the wording (not while it is still being prepared), their own notes, the dates and the
+//   placement address. NEVER internal notes, the match score, staff names, another expert's pitches or another opportunity.
 //   get_profile now carries `images`: id, kind, caption, alt_text, review, width, height and a 1-hour signed READ URL.
 //   The storage path and bucket name are never returned (only inside the signed URLs themselves).
 //
@@ -43,6 +52,7 @@
 //   401 {"error":"invalid_credentials"}    wrong password or wrong setup code (same answer for both)
 //   429 {"error":"locked"}                 sign-in locked for 15 minutes
 //   429 {"error":"rate_limited"}           over 120 reads or 30 writes in the rolling hour
+//   409 {"error":"changed"}                the wording changed since the expert opened it; nothing was approved
 //   400 {"error":"invalid","fields":[...]} field names only
 //   405/413/503 for method, size and outage.
 
@@ -125,6 +135,7 @@ const imageId = z.string().uuid();
 const dimension = z.number().int().min(1).max(20000).optional();
 const imageText = z.union([z.string().trim().max(300), z.null()]).optional();
 
+const pitchId = z.string().uuid();
 const password = z.string().min(1).max(200);
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("check") }).strict(),
@@ -141,6 +152,10 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("confirm_image_upload"), image_id: imageId, width: dimension, height: dimension }).strict(),
   z.object({ action: z.literal("update_image"), image_id: imageId, caption: imageText, alt_text: imageText, make_main: z.boolean().optional() }).strict(),
   z.object({ action: z.literal("remove_image"), image_id: imageId }).strict(),
+  z.object({ action: z.literal("list_pitches") }).strict(),
+  z.object({ action: z.literal("save_pitch_input"), pitch_id: pitchId, expert_input: z.union([z.string().max(10000), z.null()]).optional(), draft_text: z.string().min(1).max(10000).optional() }).strict(),
+  z.object({ action: z.literal("approve_pitch"), pitch_id: pitchId, typed_name: z.string().min(1).max(200), shown_text: z.string().min(1).max(10000) }).strict(),
+  z.object({ action: z.literal("decline_pitch"), pitch_id: pitchId, reason: z.union([z.string().max(2000), z.null()]).optional() }).strict(),
 ]);
 
 // Field names only. Never the offending value.
@@ -192,6 +207,7 @@ async function answer(env: Envelope | null, db: Db): Promise<Response> {
   switch (env.code) {
     case "not_found": return NOT_FOUND();
     case "rate_limited": return json(429, { error: "rate_limited" });
+    case "changed": return json(409, { error: "changed" });
     case "locked": return json(429, { error: "locked" });
     case "unauthorized": return json(401, { error: "signin_required" });
     case "invalid_credentials": return json(401, { error: "invalid_credentials" });
@@ -357,6 +373,17 @@ Deno.serve(async (req: Request) => {
         return answerOf(await rpc("expert_portal_update_image", {
           _token: token, _session: s, _image_id: input.image_id, _caption: input.caption ?? null, _alt_text: input.alt_text ?? null, _make_main: input.make_main ?? false,
         }));
+      case "list_pitches": return answerOf(await rpc("expert_portal_list_pitches", { _token: token, _session: s }));
+      case "save_pitch_input": {
+        const patch: Record<string, unknown> = {};
+        if (input.expert_input !== undefined) patch.expert_input = input.expert_input;
+        if (input.draft_text !== undefined) patch.draft_text = input.draft_text;
+        return answerOf(await rpc("expert_portal_save_pitch_input", { _token: token, _session: s, _pitch_id: input.pitch_id, _patch: patch }));
+      }
+      case "approve_pitch":
+        return answerOf(await rpc("expert_portal_approve_pitch", { _token: token, _session: s, _pitch_id: input.pitch_id, _typed_name: input.typed_name, _shown_text: input.shown_text }));
+      case "decline_pitch":
+        return answerOf(await rpc("expert_portal_decline_pitch", { _token: token, _session: s, _pitch_id: input.pitch_id, _reason: input.reason ?? null }));
       case "remove_image": {
         const out = await rpc("expert_portal_remove_image", { _token: token, _session: s, _image_id: input.image_id });
         if (out && out.ok === true && typeof out.storage_path === "string") await dropObjects(db, [out.storage_path]);

@@ -2338,15 +2338,22 @@ export type Database = {
           entity_id: string | null
           first_discovered_on: string | null
           id: string
+          internal_notes: string | null
           last_verified_at: string | null
           opportunity_deadline: string | null
+          opportunity_kind: string | null
           opportunity_rationale: string | null
           opportunity_stage: string
           opportunity_target: string | null
           opportunity_type: string
           organization: string | null
+          outlet: string | null
+          provider: string
           provider_result_id: string | null
           record_key: string
+          request_detail: string | null
+          request_summary: string | null
+          source_link: string | null
           source_url: string | null
           title: string
           updated_at: string
@@ -2362,15 +2369,22 @@ export type Database = {
           entity_id?: string | null
           first_discovered_on?: string | null
           id?: string
+          internal_notes?: string | null
           last_verified_at?: string | null
           opportunity_deadline?: string | null
+          opportunity_kind?: string | null
           opportunity_rationale?: string | null
           opportunity_stage?: string
           opportunity_target?: string | null
           opportunity_type: string
           organization?: string | null
+          outlet?: string | null
+          provider?: string
           provider_result_id?: string | null
           record_key: string
+          request_detail?: string | null
+          request_summary?: string | null
+          source_link?: string | null
           source_url?: string | null
           title: string
           updated_at?: string
@@ -2385,15 +2399,22 @@ export type Database = {
           entity_id?: string | null
           first_discovered_on?: string | null
           id?: string
+          internal_notes?: string | null
           last_verified_at?: string | null
           opportunity_deadline?: string | null
+          opportunity_kind?: string | null
           opportunity_rationale?: string | null
           opportunity_stage?: string
           opportunity_target?: string | null
           opportunity_type?: string
           organization?: string | null
+          outlet?: string | null
+          provider?: string
           provider_result_id?: string | null
           record_key?: string
+          request_detail?: string | null
+          request_summary?: string | null
+          source_link?: string | null
           source_url?: string | null
           title?: string
           updated_at?: string
@@ -7227,6 +7248,164 @@ export type Database = {
           },
         ]
       }
+      expert_pitches: {
+        Row: {
+          approval_permission_id: string | null
+          approved_at: string | null
+          approved_by: string | null
+          approved_name: string | null
+          approved_text_hash: string | null
+          approved_via: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          data_source: string | null
+          decline_reason: string | null
+          declined_at: string | null
+          declined_by: string | null
+          draft_edited_at: string | null
+          draft_last_edited_by: string | null
+          draft_text: string | null
+          entity_id: string
+          expert_input: string | null
+          id: string
+          match_rationale: string | null
+          match_score: number | null
+          media_feature_id: string | null
+          opportunity_id: string
+          outcome_recorded_at: string | null
+          placement_url: string | null
+          provider_submission_id: string | null
+          record_key: string | null
+          stage: string
+          submission_channel: string | null
+          submitted_at: string | null
+          submitted_by_kind: string | null
+          task_ref_id: string | null
+          updated_at: string
+          withdrawn_at: string | null
+          withdrawn_reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approval_permission_id?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_name?: string | null
+          approved_text_hash?: string | null
+          approved_via?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          decline_reason?: string | null
+          declined_at?: string | null
+          declined_by?: string | null
+          draft_edited_at?: string | null
+          draft_last_edited_by?: string | null
+          draft_text?: string | null
+          entity_id: string
+          expert_input?: string | null
+          id?: string
+          match_rationale?: string | null
+          match_score?: number | null
+          media_feature_id?: string | null
+          opportunity_id: string
+          outcome_recorded_at?: string | null
+          placement_url?: string | null
+          provider_submission_id?: string | null
+          record_key?: string | null
+          stage?: string
+          submission_channel?: string | null
+          submitted_at?: string | null
+          submitted_by_kind?: string | null
+          task_ref_id?: string | null
+          updated_at?: string
+          withdrawn_at?: string | null
+          withdrawn_reason?: string | null
+        }
+        Update: {
+          approval_permission_id?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_name?: string | null
+          approved_text_hash?: string | null
+          approved_via?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_source?: string | null
+          decline_reason?: string | null
+          declined_at?: string | null
+          declined_by?: string | null
+          draft_edited_at?: string | null
+          draft_last_edited_by?: string | null
+          draft_text?: string | null
+          entity_id?: string
+          expert_input?: string | null
+          id?: string
+          match_rationale?: string | null
+          match_score?: number | null
+          media_feature_id?: string | null
+          opportunity_id?: string
+          outcome_recorded_at?: string | null
+          placement_url?: string | null
+          provider_submission_id?: string | null
+          record_key?: string | null
+          stage?: string
+          submission_channel?: string | null
+          submitted_at?: string | null
+          submitted_by_kind?: string | null
+          task_ref_id?: string | null
+          updated_at?: string
+          withdrawn_at?: string | null
+          withdrawn_reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expert_pitches_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_pitches_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "expert_pitches_media_feature_fk"
+            columns: ["client_id", "media_feature_id"]
+            isOneToOne: false
+            referencedRelation: "media_features"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "expert_pitches_opportunity_fk"
+            columns: ["client_id", "opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_opportunities"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "expert_pitches_permission_fk"
+            columns: ["client_id", "approval_permission_id"]
+            isOneToOne: false
+            referencedRelation: "expert_permissions"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "expert_pitches_task_fk"
+            columns: ["client_id", "task_ref_id"]
+            isOneToOne: false
+            referencedRelation: "fulfillment_task_refs"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
       expert_portal_attempts: {
         Row: {
           at: string
@@ -10061,6 +10240,7 @@ export type Database = {
       }
       media_features: {
         Row: {
+          backlink_id: string | null
           client_id: string
           coverage_type: string
           created_at: string
@@ -10072,6 +10252,7 @@ export type Database = {
           id: string
           last_verified_at: string | null
           mentioned_entity: string | null
+          pitch_id: string | null
           publication: string
           published_date: string | null
           record_key: string | null
@@ -10082,6 +10263,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          backlink_id?: string | null
           client_id: string
           coverage_type?: string
           created_at?: string
@@ -10093,6 +10275,7 @@ export type Database = {
           id?: string
           last_verified_at?: string | null
           mentioned_entity?: string | null
+          pitch_id?: string | null
           publication: string
           published_date?: string | null
           record_key?: string | null
@@ -10102,6 +10285,7 @@ export type Database = {
           verified_by?: string | null
         }
         Update: {
+          backlink_id?: string | null
           client_id?: string
           coverage_type?: string
           created_at?: string
@@ -10113,6 +10297,7 @@ export type Database = {
           id?: string
           last_verified_at?: string | null
           mentioned_entity?: string | null
+          pitch_id?: string | null
           publication?: string
           published_date?: string | null
           record_key?: string | null
@@ -10122,6 +10307,13 @@ export type Database = {
           verified_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "media_features_backlink_fk"
+            columns: ["client_id", "backlink_id"]
+            isOneToOne: false
+            referencedRelation: "backlinks"
+            referencedColumns: ["client_id", "id"]
+          },
           {
             foreignKeyName: "media_features_client_id_fkey"
             columns: ["client_id"]
@@ -10134,6 +10326,13 @@ export type Database = {
             columns: ["client_id", "entity_id"]
             isOneToOne: false
             referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "media_features_pitch_fk"
+            columns: ["client_id", "pitch_id"]
+            isOneToOne: false
+            referencedRelation: "expert_pitches"
             referencedColumns: ["client_id", "id"]
           },
         ]
@@ -14389,6 +14588,16 @@ export type Database = {
         Args: { p_location: string }
         Returns: undefined
       }
+      expert_portal_approve_pitch: {
+        Args: {
+          _pitch_id: string
+          _session: string
+          _shown_text: string
+          _token: string
+          _typed_name: string
+        }
+        Returns: Json
+      }
       expert_portal_begin_image_upload: {
         Args: {
           _image_kind: string
@@ -14412,11 +14621,24 @@ export type Database = {
         }
         Returns: Json
       }
+      expert_portal_decline_pitch: {
+        Args: {
+          _pitch_id: string
+          _reason?: string
+          _session: string
+          _token: string
+        }
+        Returns: Json
+      }
       expert_portal_get_image_path: {
         Args: { _image_id: string; _session: string; _token: string }
         Returns: Json
       }
       expert_portal_get_profile: {
+        Args: { _session: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_list_pitches: {
         Args: { _session: string; _token: string }
         Returns: Json
       }
@@ -14430,6 +14652,15 @@ export type Database = {
       }
       expert_portal_save_membership: {
         Args: { _data: Json; _id: string; _session: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_save_pitch_input: {
+        Args: {
+          _patch: Json
+          _pitch_id: string
+          _session: string
+          _token: string
+        }
         Returns: Json
       }
       expert_portal_save_profile_url: {
@@ -14532,6 +14763,39 @@ export type Database = {
         Args: { _new: string; _old: string; _what: string }
         Returns: string
       }
+      ff_pitch_apply: {
+        Args: {
+          _action: string
+          _actor: string
+          _args?: Json
+          _client_id: string
+          _pitch_id: string
+        }
+        Returns: Json
+      }
+      ff_pitch_caller: { Args: { _client_id: string }; Returns: string }
+      ff_pitch_check: {
+        Args: { _client_id: string; _expected: string; _pitch_id: string }
+        Returns: undefined
+      }
+      ff_pitch_hash: { Args: { _text: string }; Returns: string }
+      ff_pitch_log: {
+        Args: {
+          _client_id: string
+          _event: string
+          _kind: string
+          _pitch_id: string
+        }
+        Returns: undefined
+      }
+      ff_pitch_stage_allowed: {
+        Args: { _from: string; _to: string }
+        Returns: boolean
+      }
+      ff_pitch_view: {
+        Args: { _client_id: string; _pitch_id: string }
+        Returns: Json
+      }
       ff_portal_create_link: {
         Args: { _client_id: string; _entity_id: string; _event?: string }
         Returns: string
@@ -14567,6 +14831,20 @@ export type Database = {
         Returns: string
       }
       ff_portal_new_token: { Args: Record<PropertyKey, never>; Returns: string }
+      ff_portal_pitch_run: {
+        Args: {
+          _action: string
+          _args: Json
+          _client_id: string
+          _entity_id: string
+          _pitch_id: string
+        }
+        Returns: Json
+      }
+      ff_portal_pitches: {
+        Args: { _client_id: string; _entity_id: string; _pitch_id?: string }
+        Returns: Json
+      }
       ff_portal_profile: {
         Args: { _client_id: string; _entity_id: string }
         Returns: Json
@@ -14770,8 +15048,20 @@ export type Database = {
         }
         Returns: Json
       }
+      fulfillment_approve_pitch_under_permission: {
+        Args: {
+          _client_id: string
+          _expected_updated_at?: string
+          _pitch_id: string
+        }
+        Returns: Json
+      }
       fulfillment_assign_task: {
         Args: { _assignee_ids: string[]; _task_ref_id: string }
+        Returns: Json
+      }
+      fulfillment_authority_building_summary: {
+        Args: { _client_id: string; _from?: string; _to?: string }
         Returns: Json
       }
       fulfillment_authority_graph: {
@@ -14901,6 +15191,10 @@ export type Database = {
         Args: { _client_id: string; _site_url?: string }
         Returns: Json
       }
+      fulfillment_link_pitch_task: {
+        Args: { _client_id: string; _pitch_id: string; _task_ref_id: string }
+        Returns: Json
+      }
       fulfillment_list_clients: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -14948,6 +15242,10 @@ export type Database = {
         }
         Returns: string
       }
+      fulfillment_pitch_pipeline: {
+        Args: { _client_id: string; _filters?: Json }
+        Returns: Json
+      }
       fulfillment_propose_ads_change: {
         Args: {
           _account_id: string
@@ -14962,6 +15260,16 @@ export type Database = {
           _record_key: string
           _source_url?: string
           _title: string
+        }
+        Returns: Json
+      }
+      fulfillment_propose_expert_match: {
+        Args: {
+          _client_id: string
+          _entity_id: string
+          _match_rationale?: string
+          _match_score?: number
+          _opportunity_id: string
         }
         Returns: Json
       }
@@ -15134,6 +15442,28 @@ export type Database = {
         }
         Returns: Json
       }
+      fulfillment_record_pitch_outcome: {
+        Args: {
+          _client_id: string
+          _coverage_type?: string
+          _note?: string
+          _outcome: string
+          _pitch_id: string
+          _placement_url?: string
+          _published_date?: string
+        }
+        Returns: Json
+      }
+      fulfillment_record_pitch_submission: {
+        Args: {
+          _client_id: string
+          _pitch_id: string
+          _provider_submission_id?: string
+          _submission_channel?: string
+          _submitted_at?: string
+        }
+        Returns: Json
+      }
       fulfillment_record_qa_result: {
         Args: {
           _checks?: Json
@@ -15197,6 +15527,14 @@ export type Database = {
           _payload: Json
           _target: string
           _task_ref_id: string
+        }
+        Returns: Json
+      }
+      fulfillment_request_pitch_approval: {
+        Args: {
+          _client_id: string
+          _expected_updated_at?: string
+          _pitch_id: string
         }
         Returns: Json
       }
@@ -15325,6 +15663,15 @@ export type Database = {
           _site_url?: string
           _source_url?: string
           _verification_status?: string
+        }
+        Returns: Json
+      }
+      fulfillment_save_pitch_draft: {
+        Args: {
+          _client_id: string
+          _draft_text: string
+          _expected_updated_at?: string
+          _pitch_id: string
         }
         Returns: Json
       }
@@ -15547,14 +15894,21 @@ export type Database = {
           _data_source?: string
           _entity_id?: string
           _expected_updated_at?: string
+          _internal_notes?: string
           _opportunity_deadline?: string
           _opportunity_id: string
+          _opportunity_kind?: string
           _opportunity_rationale?: string
           _opportunity_stage?: string
           _opportunity_target?: string
           _opportunity_type?: string
           _organization?: string
+          _outlet?: string
+          _provider?: string
+          _request_detail?: string
+          _request_summary?: string
           _service_ids?: string[]
+          _source_link?: string
           _source_url?: string
           _title?: string
         }
@@ -15789,14 +16143,22 @@ export type Database = {
           _client_id: string
           _data_source?: string
           _entity_id?: string
+          _internal_notes?: string
           _opportunity_deadline?: string
+          _opportunity_kind?: string
           _opportunity_rationale?: string
           _opportunity_stage?: string
           _opportunity_target?: string
           _opportunity_type: string
           _organization?: string
+          _outlet?: string
+          _provider?: string
+          _provider_result_id?: string
           _record_key: string
+          _request_detail?: string
+          _request_summary?: string
           _service_ids?: string[]
+          _source_link?: string
           _source_url?: string
           _title: string
         }
@@ -15912,6 +16274,10 @@ export type Database = {
           _source_url?: string
           _verification_status?: string
         }
+        Returns: Json
+      }
+      fulfillment_withdraw_pitch: {
+        Args: { _client_id: string; _pitch_id: string; _reason?: string }
         Returns: Json
       }
       get_public_tables: { Args: Record<PropertyKey, never>; Returns: string[] }

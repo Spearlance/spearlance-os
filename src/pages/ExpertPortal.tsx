@@ -14,7 +14,7 @@ import { Onboarding } from "@/components/expert-portal/Onboarding";
 import { MainPhoto } from "@/components/expert-portal/PhotoUploader";
 import { ProfileForm } from "@/components/expert-portal/ProfileFields";
 import { CredentialsList, LinksList, MembershipsList } from "@/components/expert-portal/Records";
-import { ApprovalsTab, FeaturedIn, Overview } from "@/components/expert-portal/Sections";
+import { ApprovalsTab, FeaturedIn, Overview, waitingCount } from "@/components/expert-portal/Sections";
 import {
   BAND, ExpertAvatar, Field, Panel, PasswordInput, ReviewBadge, describeError, fieldClass, primaryButton,
 } from "@/components/expert-portal/ui";
@@ -209,7 +209,7 @@ function AppScreen({ profile, call, onProfile, onSignOut }: { profile: PortalPro
   const listRef = useRef<HTMLDivElement>(null);
   const images = profile.images ?? [];
   const main = images.find((i) => i.kind === "main") ?? null;
-  const waiting = profile.approvals.length;
+  const waiting = waitingCount(profile);
 
   // Keep the chosen tab in view when the strip scrolls sideways on a phone.
   useEffect(() => {
@@ -273,7 +273,7 @@ function AppScreen({ profile, call, onProfile, onSignOut }: { profile: PortalPro
               <Panel title="Profile links" description="Your public profiles, bios and listings."><LinksList profile={profile} call={call} onProfile={onProfile} /></Panel>
               <FeaturedIn profile={profile} />
             </TabsContent>
-            <TabsContent value="approvals" className="mt-0 focus-visible:ring-0"><ApprovalsTab profile={profile} /></TabsContent>
+            <TabsContent value="approvals" className="mt-0 focus-visible:ring-0"><ApprovalsTab profile={profile} call={call} onProfile={onProfile} /></TabsContent>
           </div>
         </Tabs>
       )}
