@@ -63,7 +63,7 @@ END $$;
 -- Fixture: later seeds may have switched google_ads on in this database. The
 -- checks below need one unavailable module, so it is switched off for the
 -- length of this transaction (it rolls back).
-UPDATE public.fulfillment_modules SET is_available = false WHERE module_key = 'google_ads';
+UPDATE public.fulfillment_modules SET is_available = false WHERE key = 'google_ads';
 
 -- 1. Admin: full read, write, and the rules the triggers enforce ------------
 SELECT pg_temp.act_as('0f000000-0000-4000-8000-000000000001');
