@@ -63,7 +63,7 @@ const QUESTION_STATUS = ["active", "archived"] as const;
 const EVIDENCE = ["heard", "searched", "inferred"] as const;
 const COVERAGE = ["unknown", "unanswered", "partial", "adequate", "needs_review"] as const;
 const ENTITY_STATUS = ["active", "former", "retired"] as const;
-const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other"] as const;
+const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other", "author_bio", "official_bio", "podcast_profile", "expert_platform"] as const;
 const SAMEAS = ["eligible", "not_eligible", "unknown"] as const;
 const OPPORTUNITY_TYPES = ["backlink", "citation", "media_feature", "membership", "credential", "review", "profile", "other"] as const;
 const OPPORTUNITY_STAGES = ["proposed", "approved", "in_progress", "won", "lost", "dismissed"] as const;
@@ -79,10 +79,10 @@ const VERIFIABLE_TYPES = [
   "keyword", "keyword_target_page", "technical_seo_issue", "website_page", "buyer_question",
   "authority_entity", "authority_profile", "authority_membership", "authority_credential",
   "business_citation", "maps_listing", "media_feature", "authority_project", "authority_review",
-  "backlink", "authority_opportunity", "client_domain", "tool",
+  "backlink", "authority_opportunity", "client_domain", "tool", "expert_details",
 ] as const;
 // History also covers two record types that have no verification status.
-const HISTORY_TYPES = [...VERIFIABLE_TYPES, "client_contact", "business_info"] as const;
+const HISTORY_TYPES = [...VERIFIABLE_TYPES, "expert_permission", "client_contact", "business_info"] as const;
 
 const domainName = z.string().trim().min(3).max(300);
 const nameserver = z.string().trim().min(3).max(253);
@@ -576,7 +576,7 @@ const tools: OpsTool[] = [
       type: "object",
       properties: {
         client_id: clientIdProp,
-        record_type: { type: "string", enum: [...VERIFIABLE_TYPES] },
+        record_type: { type: "string", enum: [...VERIFIABLE_TYPES, "expert_permission"] },
         record_id: idProp("The record's id."),
         limit: { type: "integer", minimum: 1, maximum: 200, default: 50 },
       },

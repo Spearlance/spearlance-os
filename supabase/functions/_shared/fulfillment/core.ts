@@ -24,11 +24,12 @@ import { COLLECTION_STATUSES, ENTRY_POINT_LABELS, evaluateReport, HEALTH_CHECKS,
 import type { OpsFactory, OpsHelpers, OpsModule } from "./opsKit.ts";
 import { editOps } from "./opsEdits.ts";
 import { aiVisibilityOps } from "./opsAiVisibility.ts";
+import { expertOps } from "./opsExperts.ts";
 import { localAdsOps } from "./opsLocalAds.ts";
 import { monitoringOps } from "./opsMonitoring.ts";
 
 // Operation modules. Each file exports one factory (see opsKit.ts).
-const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps, monitoringOps, aiVisibilityOps];
+const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps, monitoringOps, aiVisibilityOps, expertOps];
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -258,7 +259,7 @@ const KEYWORD_STATUS = ["tracked", "candidate", "paused", "retired"] as const;
 const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 const ISSUE_STATES = ["open", "in_progress", "resolved", "ignored", "regressed"] as const;
 const AUTHORITY_TYPES = ["entities", "profiles", "memberships", "credentials", "citations", "maps_listings", "media_features", "projects", "reviews", "backlinks", "baselines", "opportunities"] as const;
-const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other"] as const;
+const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other", "author_bio", "official_bio", "podcast_profile", "expert_platform"] as const;
 const OPPORTUNITY_TYPES = ["backlink", "citation", "media_feature", "membership", "credential", "review", "profile", "other"] as const;
 const OPPORTUNITY_STAGES = ["proposed", "approved", "in_progress", "won", "lost", "dismissed"] as const;
 const CHECK_RESULTS = ["pass", "warn", "fail", "unknown"] as const;
