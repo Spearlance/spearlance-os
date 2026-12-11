@@ -252,6 +252,7 @@ const ACTORS: Record<string, string> = {
   admin: "An admin",
   fmm: "An account manager",
   agent: "An AI agent",
+  expert: "The expert (through their approvals link)",
   system: "The system",
   other: "Someone",
 };

@@ -26,6 +26,7 @@ import { TonePill, VerificationBadge, type Tone } from "../../shared/badges";
 import { DetailPanel, ExternalAddress, Field, Fields, None, Provenance, Section } from "../../shared/DetailPanel";
 import { AddButton, EditActions, EditButton, RecordTools } from "../../shared/edit/RecordTools";
 import { ProfileForm } from "../AuthorityForms";
+import { ApprovalsLinkCard } from "./ApprovalsLinkCard";
 import {
   CredentialForm,
   ExpertDetailsForm,
@@ -169,6 +170,8 @@ export function ExpertPanel({ expert, onClose }: { expert: ExpertRecord; onClose
           />
         )}
       </Section>
+
+      <ApprovalsLinkCard entityId={entity.id} expertName={entity.name} />
 
       <Section title={`Profiles (${expert.profiles.length})`}>
         <SectionHead>

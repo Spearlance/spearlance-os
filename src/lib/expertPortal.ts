@@ -1,0 +1,158 @@
+// Client for the public expert approvals page. Deliberately NOT the app's Supabase client: the
+// expert has no account, and the page must never carry a Supabase session. It is plain fetch.
+//
+// The link token goes in the Authorization header (never in a URL), the session in x-expert-session.
+// Both live in memory only, in the caller (the page): nothing here stores anything.
+
+export type PortalFailure = "not_found" | "signin_required" | "invalid_credentials" | "locked" | "rate_limited" | "invalid" | "unavailable";
+
+export class PortalError extends Error {
+  failure: PortalFailure;
+  fields: string[];
+  constructor(failure: PortalFailure, fields: string[] = []) {
+    // The message never carries the token, a session, a password or the server's text.
+    super(failure);
+    this.failure = failure;
+    this.fields = fields;
+  }
+}
+
+export interface PortalCredential {
+  id: string;
+  credential_name: string;
+  credential_type: string;
+  issuer: string;
+  credential_number: string | null;
+  credential_status: string;
+  issued_date: string | null;
+  expiry_date: string | null;
+  evidence_url: string | null;
+  review: "confirmed" | "awaiting_review";
+}
+export interface PortalMembership {
+  id: string;
+  organization: string;
+  relationship_type: string;
+  membership_status: string;
+  review: "confirmed" | "awaiting_review";
+}
+export interface PortalProfileLink {
+  id: string;
+  platform_name: string;
+  profile_type: string;
+  profile_url: string;
+  review: "confirmed" | "awaiting_review";
+}
+export interface PortalPermission {
+  permission_type: string;
+  status: "in_force" | "expired" | "revoked" | "not_started";
+  granted_on: string | null;
+  expires_on: string | null;
+}
+export interface PortalMediaFeature {
+  publication: string;
+  feature_url: string;
+  coverage_type: string;
+  published_date: string | null;
+}
+export interface PortalProfile {
+  business_name: string | null;
+  expert: { name: string; role_title: string | null; description: string | null; review: "confirmed" | "awaiting_review" };
+  details: {
+    short_bio: string | null;
+    long_bio: string | null;
+    headshot_url: string | null;
+    preferred_topics: string[];
+    availability_notes: string | null;
+    review: "confirmed" | "awaiting_review";
+  };
+  onboarding_submitted: boolean;
+  credentials: PortalCredential[];
+  memberships: PortalMembership[];
+  profile_links: PortalProfileLink[];
+  permissions: PortalPermission[];
+  media_features: PortalMediaFeature[];
+  approvals: unknown[];
+}
+
+export interface PortalSession {
+  session: string;
+  expires_at: string;
+}
+
+const ENDPOINT = () => `${import.meta.env.VITE_SUPABASE_URL ?? ""}/functions/v1/expert-portal`;
+
+const FAILURES: PortalFailure[] = ["not_found", "signin_required", "invalid_credentials", "locked", "rate_limited", "invalid", "unavailable"];
+
+/** One call. `token` is the link token, `session` the session token; both are sent as headers only. */
+export async function portalCall<T = Record<string, unknown>>(
+  action: string,
+  fields: Record<string, unknown>,
+  token: string,
+  session?: string | null,
+): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+  if (session) headers["x-expert-session"] = session;
+  let res: Response;
+  try {
+    res = await fetch(ENDPOINT(), {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action, ...fields }),
+      cache: "no-store",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+    });
+  } catch {
+    throw new PortalError("unavailable");
+  }
+  let body: { error?: string; fields?: unknown } & Record<string, unknown> = {};
+  try {
+    body = await res.json();
+  } catch {
+    body = {};
+  }
+  if (res.ok) return body as T;
+  const failure = FAILURES.includes(body.error as PortalFailure) ? (body.error as PortalFailure) : res.status === 404 ? "not_found" : "unavailable";
+  const names = Array.isArray(body.fields) ? body.fields.filter((f): f is string => typeof f === "string") : [];
+  throw new PortalError(failure, names);
+}
+
+export const PASSWORD_MIN = 12;
+export const PASSWORD_MAX = 200;
+
+/** Plain-language labels. */
+export const CREDENTIAL_TYPES = [
+  ["certification", "Certification"], ["licence", "Licence"], ["award", "Award"], ["accreditation", "Accreditation"], ["other", "Other"],
+] as const;
+export const CREDENTIAL_STATUSES = [
+  ["active", "Current"], ["pending", "Pending"], ["expired", "Expired"], ["revoked", "Revoked"], ["unknown", "Not sure"],
+] as const;
+export const RELATIONSHIPS = [
+  ["member", "Member"], ["board", "Board member"], ["partner", "Partner"], ["sponsor", "Sponsor"], ["accredited", "Accredited by"], ["supplier", "Supplier"], ["other", "Other"],
+] as const;
+export const MEMBERSHIP_STATUSES = [["active", "Current"], ["pending", "Pending"], ["lapsed", "Lapsed"], ["unknown", "Not sure"]] as const;
+export const PROFILE_LINK_TYPES = [
+  ["professional", "Professional profile"], ["social", "Social profile"], ["directory", "Directory listing"], ["author_bio", "Author page"],
+  ["podcast_profile", "Podcast profile"], ["expert_platform", "Expert platform"], ["licensing", "Licence lookup"], ["review_site", "Review site"], ["other", "Other"],
+] as const;
+export const PERMISSION_LABELS: Record<string, string> = {
+  name_and_likeness: "Use your name and likeness",
+  quote_without_per_pitch_approval: "Quote you without asking each time",
+  ghostwritten_byline: "Publish writing under your name",
+  headshot_use: "Use your headshot",
+  topics_off_limits: "Topics that are off limits",
+  other: "Other",
+};
+export const PERMISSION_STATUS_LABELS: Record<string, string> = {
+  in_force: "In effect", expired: "Expired", revoked: "Withdrawn", not_started: "Starts later",
+};
+export const COVERAGE_LABELS: Record<string, string> = {
+  feature: "Feature", mention: "Mention", interview: "Interview", guest_post: "Guest article", press_release: "Press release", podcast: "Podcast",
+  other: "Other", earned_editorial: "Editorial coverage", expert_quote: "Quote",
+};
+export const labelOf = (list: readonly (readonly [string, string])[], value: string) => list.find(([v]) => v === value)?.[1] ?? value;
+export const REVIEW_LABEL = { confirmed: "Confirmed by Spearlance", awaiting_review: "Awaiting review" } as const;
+
+/** Only ever put an address in a link when it is http or https. */
+export const safeHref = (url: string | null | undefined): string | undefined => (url && /^https?:\/\//i.test(url) ? url : undefined);
