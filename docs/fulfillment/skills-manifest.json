@@ -35,7 +35,21 @@
       "request_approval",
       "save_routine",
       "report_routine_run"
-    ]
+    ],
+    "memory": {
+      "read": [
+        "list_agent_conversations",
+        "get_agent_conversation",
+        "search_agent_messages",
+        "list_agent_feedback"
+      ],
+      "write": [
+        "record_agent_conversation",
+        "append_agent_messages",
+        "propose_agent_feedback"
+      ],
+      "note": "Agent memory (migration 20261214110000, Dev only). Not tied to a client module. Feedback an agent proposes has no effect until a person approves it."
+    }
   },
   "modules": {
     "website": {
@@ -348,6 +362,7 @@
     "decide_ads_change",
     "record_ads_change_applied",
     "set_ai_report_status",
-    "upsert_ai_platform"
+    "upsert_ai_platform",
+    "decide_agent_feedback"
   ]
 }

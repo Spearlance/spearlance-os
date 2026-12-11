@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   AlertCircle,
   ArrowUp,
+  Brain,
   Check,
   Copy,
   Loader2,
@@ -21,7 +22,9 @@ import { ArticleMarkdown } from "@/components/support-docs/ArticleMarkdown";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useAgentChat } from "@/hooks/useAgentChat";
 import type { ChatItem } from "@/lib/agentChat/conversation";
-import { type SavedConversation, loadConversations, removeConversation, titleFrom, touchConversation } from "@/lib/agentChat/store";
+import { type SavedConversation, loadConversations, mergeServerConversations, removeConversation, titleFrom, touchConversation } from "@/lib/agentChat/store";
+import { listMyConversations } from "@/lib/agentChat/memory";
+import { AgentMemoryDialog } from "@/components/agent/AgentMemoryDialog";
 import { cn } from "@/lib/utils";
 
 const SUGGESTIONS = [
@@ -333,7 +336,19 @@ function Workspace({ userId }: { userId: string }) {
     sessionId: null,
   });
   const [listOpen, setListOpen] = useState(true);
+  const [memoryOpen, setMemoryOpen] = useState(false);
   const counter = useRef(0);
+
+  // Conversations recorded on the server (started in another browser, say) join the list.
+  useEffect(() => {
+    let cancelled = false;
+    listMyConversations().then((rows) => {
+      if (!cancelled && rows.length) setConversations(mergeServerConversations(userId, rows));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   const newChat = () => {
     counter.current += 1;
@@ -394,9 +409,12 @@ function Workspace({ userId }: { userId: string }) {
               </div>
             ))}
           </nav>
-          <p className="border-t border-border px-3 py-2 text-[11px] leading-snug text-muted-foreground">
-            This list is kept in this browser only.
-          </p>
+          <div className="border-t border-border p-2">
+            <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => setMemoryOpen(true)}>
+              <Brain className="h-4 w-4" />
+              Memory
+            </Button>
+          </div>
         </aside>
       )}
       <section className="relative min-w-0 flex-1">
@@ -414,6 +432,7 @@ function Workspace({ userId }: { userId: string }) {
             <MessageSquarePlus className="h-4 w-4" />
           </Button>
         </div>
+        <AgentMemoryDialog open={memoryOpen} onOpenChange={setMemoryOpen} />
         <ChatView key={active.viewKey} initialSessionId={active.initialSessionId} onSessionCreated={onSessionCreated} onActivity={onActivity} />
       </section>
     </div>

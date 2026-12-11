@@ -2,6 +2,25 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-11: ClickUp webhook and worker schedule on Dev; agent memory tables on Dev
+
+Requested by Garrett on 2026-12-11: "make sure clickup is integrated (can be my account) and then agent memory table YES". No client work, and nothing on production.
+
+**ClickUp, Dev only.** Uses Garrett's personal token, as he allowed.
+- A ClickUp webhook is registered for the synthetic folder only (`1800230000017927`, seven task events), pointing at Dev's `clickup-webhook`. Its signing secret is stored as `CLICKUP_WEBHOOK_SECRET` on Dev. Tested: a status change made in ClickUp on a synthetic task arrived, passed the signature check, and the task's cached status in Dev changed to match.
+- Migration `20261214100000_fulfillment_worker_schedule`: pg_cron job `fulfillment-worker-run` calls `fulfillment-worker` every two minutes with the service role key from Vault. The worker now accepts that caller as well as admins. The first scheduled run was refused (the Vault key is not the same string as the function's own key); the check now proves the key by use. Runs since return 200.
+- Known noise: eight synthetic rows that point at a list that does not exist are retried on every run and stay pending. Harmless in Dev.
+
+**Agent memory, Dev only.** Migration `20261214110000_fulfillment_agent_memory`: tables `agent_conversations`, `agent_messages`, `agent_feedback`, and nine functions. No table is readable directly. A conversation belongs to the person who started it. An agent proposes feedback; only a person approves it; client feedback is returned only to a caller who holds that client. Database test: 60 checks pass.
+- API and MCP: eight operations (`opsAgentMemory.ts`). `decide_agent_feedback` is people-only.
+- Agent (`tools/spearlance-agent`): the file-backed stand-in is replaced. Approved feedback is recalled each turn, each finished turn is recorded, and the agent can propose feedback and search earlier conversations. Redeployed as a Vercel preview; Dev's `EVE_AGENT_URL` points at it.
+- Chat relay (`agent-chat`, Dev): a new session is recorded as the caller's conversation, and a session recorded for someone else is refused. Where the tables do not exist the relay behaves as before.
+- Agent page: a Memory panel to approve, reject or retire feedback, and the conversation list now includes conversations recorded on the server.
+
+**Tested on Dev with the hosted agent:** a code word given in one conversation was found and quoted in a second, new conversation after a redeploy. The agent proposed a preference; it stayed "proposed"; after the test admin approved it, a third conversation quoted it; it was then retired. Not tested: the Memory panel in a browser (its database calls were exercised directly), and a non-admin being refused by the relay.
+
+**Production is unchanged.** Its relay still points at the earlier agent deployment, which has no lasting memory. Left on Dev: four test conversations and two test feedback rows (one retired, one rejected), all synthetic.
+
 ## 2026-12-11: Spearlance agent hosted on Vercel; Agent chat page live for admins
 
 Requested by Garrett on 2026-12-11, step by step in one session: host the agent on Vercel as a preview wired to Dev with an Anthropic API key, build a chat page in SpearlanceOS, put the same connection secrets on production and deploy.

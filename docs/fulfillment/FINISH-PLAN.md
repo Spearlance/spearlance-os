@@ -10,8 +10,8 @@ Standing rule, unchanged: Dev first. Every production migration, flag change, li
 
 - **Fulfillment workspace:** Phases 0 to 5 are in `main` and on production, hidden (flag `fulfillment` off). Phase 6 (AI Visibility, verification rules) is in `main`; awaiting review.
 - **Verified Experts** (interviews, knowledge base, expert panel): built on Dev, on branch `feat/fulfillment-verified-experts`, not in `main`.
-- **ClickUp:** the worker's own calls are proven in Dev against the synthetic folder with a personal token. Worker not scheduled, webhook not registered, nothing on production.
-- **Spearlance agent:** hosted on Vercel (preview, wired to Dev, synthetic clients). Chat page `/agent` is live for admins on production. No lasting memory, no Slack, no real client data.
+- **ClickUp:** on Dev the full loop runs on its own against the synthetic folder with Garrett's token: the worker is scheduled every two minutes and the webhook is registered and proven. Nothing on production.
+- **Spearlance agent:** hosted on Vercel (preview, wired to Dev, synthetic clients). Chat page `/agent` is live for admins on production. Lasting memory (conversations and approved feedback) works on Dev; production's chat still uses the earlier agent without it. No Slack, no real client data.
 
 ## Track 1: catch the repository up
 
@@ -30,10 +30,10 @@ Exit: `main` holds everything that runs on Dev; the repo is `main` plus `dev` ag
 | # | Step | Waits on | Status |
 |---|---|---|---|
 | 2.1 | Review gates: Phase 6, the "needs the owner's call" fields in `VERIFICATION-RULES.md`, legacy task entry points | Garrett | `[!]` |
-| 2.2 | Dedicated ClickUp integration user and token (replaces the personal token; decision D9) | Garrett creates the user | `[!]` |
-| 2.3 | Pilot dry run for O'Hanlon Construction: import and reconciliation report. Read-only against production data, writes nothing | Approval to read the pilot client's production records | `[!]` |
+| 2.2 | Dedicated ClickUp integration user and token (replaces the personal token; decision D9) | Garrett creates the user | `[~]` Garrett's own account is used for now (his decision, 2026-12-11); a dedicated user can replace it later |
+| 2.3 | Pilot dry run for O'Hanlon Construction: import and reconciliation report. Read-only against production data, writes nothing | Approval to read the pilot client's production records | `[ ]` on hold: no client work until setup is finished (Garrett, 2026-12-11) |
 | 2.4 | Duda mapping review: 1 conflict, 1 to review, 13 unmatched of 42 sites | Garrett, with the dry-run report | `[ ]` |
-| 2.5 | Production: deploy `fulfillment-worker` and the changed `clickup-webhook`, store the token, register the webhook | 2.2, then approval | `[ ]` |
+| 2.5 | Production: deploy `fulfillment-worker` and the changed `clickup-webhook`, store the token, register the webhook | 2.2, then approval | `[~]` done on Dev (schedule and webhook, PR #67); production needs approval |
 | 2.6 | Pilot: parallel read-only comparison, then a bounded write pilot on O'Hanlon only | 2.3 to 2.5, then approval | `[ ]` |
 | 2.7 | Turn the `fulfillment` flag on in production | 2.6 passing, then approval | `[ ]` |
 | 2.8 | Per-client task cutover with a fallback flag and rollback runbook; then wider rollout | Approval per client | `[ ]` |
@@ -55,7 +55,7 @@ Exit: staff run the pilot client's fulfillment from SpearlanceOS and ClickUp, wi
 |---|---|---|---|
 | 4.1 | Renew the Dev agent keys (issued 2026-12-11 for 14 days) and give each role its own named account | Nothing; before 2026-12-25 | `[ ]` |
 | 4.2 | Agent can read brand voice, locations and preferences, and search client history (gaps G1, G2; no new tables) | Approval | `[!]` |
-| 4.3 | Conversation and feedback tables, and a Supabase-backed memory provider (gaps G3, G4). The chat page then lists conversations from the server and enforces per-user ownership | Approval of the new tables | `[!]` |
+| 4.3 | Conversation and feedback tables, and a Supabase-backed memory provider (gaps G3, G4). The chat page then lists conversations from the server and enforces per-user ownership | Approval of the new tables | `[~]` built and proven on Dev (PR #67); production needs the migration and a relay update |
 | 4.4 | Finish the proof: skill loading, a blog draft with independent QA, one record written and read back, measured token cost | 4.1 | `[ ]` |
 | 4.5 | Stable agent address (so the relay secret stops changing on every deploy) and a decision on the idle production deployment | Hosting decision | `[!]` |
 | 4.6 | Slack: app, private test channel, one thread per session | Garrett creates the Slack app | `[!]` |

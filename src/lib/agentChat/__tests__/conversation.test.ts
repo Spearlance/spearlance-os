@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type ChatState,
   addOutgoing,
@@ -156,5 +156,31 @@ describe("applyLine", () => {
     const s = fold([...started, { $eve: "stream.ended" }]);
     expect(s.ended).toBe(true);
     expect(shouldFollow(s)).toBe(false);
+  });
+});
+
+describe("mergeServerConversations", () => {
+  const store = new Map<string, string>();
+  beforeEach(() => {
+    store.clear();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+  });
+
+  it("adds server conversations this browser does not have, newest first, and keeps local titles", async () => {
+    const { mergeServerConversations, touchConversation, loadConversations } = await import("../store");
+    touchConversation("u1", "local-session-1", "My local title");
+    const merged = mergeServerConversations("u1", [
+      { session_key: "local-session-1", title: "Server title", last_message_at: "2020-01-01T00:00:00Z", created_at: "2020-01-01T00:00:00Z" },
+      { session_key: "server-session-2", title: "  From   another browser ", last_message_at: null, created_at: "2020-02-01T00:00:00Z" },
+    ]);
+    expect(merged.map((c) => c.sessionId)).toEqual(["local-session-1", "server-session-2"]);
+    expect(merged[0].title).toBe("My local title");
+    expect(merged[1].title).toBe("From another browser");
+    expect(loadConversations("u1")).toHaveLength(2);
+    expect(mergeServerConversations("u1", [])).toHaveLength(2);
   });
 });
