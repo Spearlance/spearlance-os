@@ -179,6 +179,13 @@ const schemas = {
     permission_id: uuid,
     reason: text(1000).optional(),
   }).strict(),
+
+  // The expert's private approvals link. PEOPLE ONLY (admin, or FMM for the client): the link and
+  // the one-time setup code let whoever holds them act as the expert. Never offered as an MCP tool.
+  get_expert_portal_link: z.object({ client_id: uuid, entity_id: uuid }).strict(),
+  regenerate_expert_portal_link: z.object({ client_id: uuid, entity_id: uuid }).strict(),
+  revoke_expert_portal_link: z.object({ client_id: uuid, entity_id: uuid }).strict(),
+  reset_expert_portal_password: z.object({ client_id: uuid, entity_id: uuid }).strict(),
 };
 
 type In<K extends keyof typeof schemas> = z.infer<(typeof schemas)[K]>;
@@ -214,6 +221,9 @@ export const expertOps: OpsFactory = (h: OpsHelpers) => {
       details_verification_status: details?.verification_status ?? null,
       has_details: details !== null,
       counts: expert.counts,
+      // Whether the expert has an approvals link and when it was last used. Never the link, the setup code or anything secret.
+      has_portal_link: expert.has_portal_link ?? false,
+      portal_last_used_at: expert.portal_last_used_at ?? null,
     };
   }
 
@@ -406,11 +416,32 @@ export const expertOps: OpsFactory = (h: OpsHelpers) => {
         _reason: i.reason ?? null,
       });
     },
+
+    // The approvals link. The agent check comes before anything is read, and the database refuses agents again.
+    async get_expert_portal_link(caller: OpsCaller, i: In<"get_expert_portal_link">) {
+      await peopleOnly(caller, i.client_id);
+      return h.call(caller, "fulfillment_get_expert_portal_link", { _client_id: i.client_id, _entity_id: i.entity_id });
+    },
+
+    async regenerate_expert_portal_link(caller: OpsCaller, i: In<"regenerate_expert_portal_link">) {
+      await peopleOnly(caller, i.client_id);
+      return h.call(caller, "fulfillment_regenerate_expert_portal_link", { _client_id: i.client_id, _entity_id: i.entity_id });
+    },
+
+    async revoke_expert_portal_link(caller: OpsCaller, i: In<"revoke_expert_portal_link">) {
+      await peopleOnly(caller, i.client_id);
+      return h.call(caller, "fulfillment_revoke_expert_portal_link", { _client_id: i.client_id, _entity_id: i.entity_id });
+    },
+
+    async reset_expert_portal_password(caller: OpsCaller, i: In<"reset_expert_portal_password">) {
+      await peopleOnly(caller, i.client_id);
+      return h.call(caller, "fulfillment_reset_expert_portal_password", { _client_id: i.client_id, _entity_id: i.entity_id });
+    },
   };
 
   // -------------------------------------------------------------------------
-  // Tool definitions (what an agent sees). The two permission operations are
-  // people only and are not listed.
+  // Tool definitions (what an agent sees). The permission operations and the four
+  // approvals-link operations are people only and are not listed.
   // -------------------------------------------------------------------------
   const clientIdProp = { type: "string", format: "uuid", description: "Client id from list_clients." };
   const idProp = (description: string) => ({ type: "string", format: "uuid", description });

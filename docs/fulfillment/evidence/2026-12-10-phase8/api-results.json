@@ -1,0 +1,380 @@
+{
+ "run": "20261210215507",
+ "environment": "Dev (zlljsdaxsggkasvympku)",
+ "passed": 93,
+ "failed": 0,
+ "checks": [
+  {
+   "check": "staff link: an admin gets the link, the setup code and 'password not set'",
+   "pass": true
+  },
+  {
+   "check": "staff link: an FMM of the client gets the same link",
+   "pass": true
+  },
+  {
+   "check": "staff link: the FMM of another client is refused (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "staff link: a client user is refused",
+   "pass": true
+  },
+  {
+   "check": "staff link: the business entity has no link (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "staff link: another client's expert cannot be asked for through this client (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "staff link: an AGENT is refused get_expert_portal_link",
+   "pass": true
+  },
+  {
+   "check": "staff link: an AGENT is refused regenerate_expert_portal_link",
+   "pass": true
+  },
+  {
+   "check": "staff link: an AGENT is refused revoke_expert_portal_link",
+   "pass": true
+  },
+  {
+   "check": "staff link: an AGENT is refused reset_expert_portal_password",
+   "pass": true
+  },
+  {
+   "check": "staff link: none of the four link operations is an MCP tool",
+   "pass": true
+  },
+  {
+   "check": "staff link: calling a link operation as an MCP tool is refused",
+   "pass": true
+  },
+  {
+   "check": "staff link: an agent's list_experts shows has_portal_link and portal_last_used_at but no secret",
+   "pass": true
+  },
+  {
+   "check": "staff link: an agent's get_expert carries no token, setup code, hash or password field",
+   "pass": true
+  },
+  {
+   "check": "transport: no Authorization header: the generic 404",
+   "pass": true
+  },
+  {
+   "check": "transport: responses are never cacheable",
+   "pass": true
+  },
+  {
+   "check": "transport: a malformed token: the same 404",
+   "pass": true
+  },
+  {
+   "check": "transport: an unknown token: the same 404 body",
+   "pass": true
+  },
+  {
+   "check": "transport: the token in the query string is ignored (404) and not echoed",
+   "pass": true
+  },
+  {
+   "check": "transport: the token in any header other than Authorization is not accepted (404)",
+   "pass": true
+  },
+  {
+   "check": "transport: a token in the body is refused (400, field name only) and not echoed",
+   "pass": true
+  },
+  {
+   "check": "transport: OPTIONS answers 204 with POST, OPTIONS and the session header allowed",
+   "pass": true
+  },
+  {
+   "check": "transport: GET is refused (405)",
+   "pass": true
+  },
+  {
+   "check": "transport: a body that is not JSON is a 400",
+   "pass": true
+  },
+  {
+   "check": "transport: an unknown action is a 400 with field names only",
+   "pass": true
+  },
+  {
+   "check": "two factors: a valid token says only that setup is needed",
+   "pass": true
+  },
+  {
+   "check": "two factors: token without a session: 401 signin_required, no names",
+   "pass": true
+  },
+  {
+   "check": "two factors: token with a made-up session: the same 401",
+   "pass": true
+  },
+  {
+   "check": "two factors: update_profile without a session is 401 and writes nothing",
+   "pass": true
+  },
+  {
+   "check": "two factors: save_credential without a session is 401 and writes nothing",
+   "pass": true
+  },
+  {
+   "check": "two factors: save_membership without a session is 401 and writes nothing",
+   "pass": true
+  },
+  {
+   "check": "two factors: save_profile_url without a session is 401 and writes nothing",
+   "pass": true
+  },
+  {
+   "check": "two factors: submit_onboarding without a session is 401 and writes nothing",
+   "pass": true
+  },
+  {
+   "check": "two factors: nothing was written by the refused data actions",
+   "pass": true
+  },
+  {
+   "check": "two factors: sign-in before setup and a wrong setup code are the same generic 401",
+   "pass": true
+  },
+  {
+   "check": "two factors: a password under 12 characters is a 400 naming only 'password'",
+   "pass": true
+  },
+  {
+   "check": "two factors: a password containing the expert's name is refused",
+   "pass": true
+  },
+  {
+   "check": "two factors: the right setup code and a good password sign the expert in (a session comes back)",
+   "pass": true
+  },
+  {
+   "check": "two factors: the setup code works once",
+   "pass": true
+  },
+  {
+   "check": "two factors: staff now see 'password set', a last sign-in and no setup code",
+   "pass": true
+  },
+  {
+   "check": "two factors: signing in with the password gives a fresh session",
+   "pass": true
+  },
+  {
+   "check": "profile: token + session returns the expert's profile and the client's business name",
+   "pass": true
+  },
+  {
+   "check": "profile: nothing about another expert, the contact, the business entity, or any id of another record",
+   "pass": true
+  },
+  {
+   "check": "profile: approvals is an empty list in this step",
+   "pass": true
+  },
+  {
+   "check": "profile: a session with a changed character is refused",
+   "pass": true
+  },
+  {
+   "check": "writes: the expert updates their own profile (normalized, de-duplicated)",
+   "pass": true
+  },
+  {
+   "check": "writes: stored as expert_portal / self_reported with no verifier or creator",
+   "pass": true
+  },
+  {
+   "check": "writes: an unknown field (onboarding_stage) is a 400 with field names only",
+   "pass": true
+  },
+  {
+   "check": "writes: a javascript: address is a 400 with field names only",
+   "pass": true
+  },
+  {
+   "check": "writes: a 601-character short bio is a 400 with field names only",
+   "pass": true
+  },
+  {
+   "check": "writes: 21 topics is a 400 with field names only",
+   "pass": true
+  },
+  {
+   "check": "writes: a credential is added",
+   "pass": true
+  },
+  {
+   "check": "writes: a credential can be marked expired (there is no delete)",
+   "pass": true
+  },
+  {
+   "check": "writes: editing another expert's credential is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "writes: editing another client's credential is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "writes: editing a credential that does not exist is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "writes: an id that is not a UUID is a 400",
+   "pass": true
+  },
+  {
+   "check": "writes: the other experts' credentials are untouched",
+   "pass": true
+  },
+  {
+   "check": "writes: a membership is added",
+   "pass": true
+  },
+  {
+   "check": "writes: a membership can be marked lapsed",
+   "pass": true
+  },
+  {
+   "check": "writes: a profile link is added, normalized",
+   "pass": true
+  },
+  {
+   "check": "writes: a non-http profile address is a 400 naming profile_url",
+   "pass": true
+  },
+  {
+   "check": "writes: submit for review moves the stage to intake_received",
+   "pass": true
+  },
+  {
+   "check": "writes: the changes are in the audit log with actor kind expert",
+   "pass": true
+  },
+  {
+   "check": "writes: no record the expert touched is, or became, verified",
+   "pass": true
+  },
+  {
+   "check": "lockout and sessions: sign out ends the session at once",
+   "pass": true
+  },
+  {
+   "check": "lockout and sessions: five wrong passwords are 401; the sixth, even with the right password, is 429 locked",
+   "pass": true
+  },
+  {
+   "check": "lockout and sessions: staff see the lock on the link",
+   "pass": true
+  },
+  {
+   "check": "lockout and sessions: after the lock ends, sign-in works",
+   "pass": true
+  },
+  {
+   "check": "staff actions: reset keeps the link and issues a new setup code",
+   "pass": true
+  },
+  {
+   "check": "staff actions: after a reset the old session and the old password are dead",
+   "pass": true
+  },
+  {
+   "check": "staff actions: the new setup code lets the expert choose a new password",
+   "pass": true
+  },
+  {
+   "check": "staff actions: regenerate returns a new token, a new setup code and no password",
+   "pass": true
+  },
+  {
+   "check": "staff actions: the old token, with its old session or password, is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "staff actions: the old session does not work on the new link",
+   "pass": true
+  },
+  {
+   "check": "staff actions: exactly one active link per expert",
+   "pass": true
+  },
+  {
+   "check": "staff actions: revoke ends the link: its token is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "staff actions: after a revoke staff see no active link",
+   "pass": true
+  },
+  {
+   "check": "staff actions: regenerate after a revoke creates one active link again",
+   "pass": true
+  },
+  {
+   "check": "rate limits: reads: 120 per rolling hour pass (the sign-in counted as one), then 429",
+   "pass": true
+  },
+  {
+   "check": "rate limits: the 429 body is {error: rate_limited}",
+   "pass": true
+  },
+  {
+   "check": "rate limits: writes: 30 per rolling hour pass, then 429",
+   "pass": true
+  },
+  {
+   "check": "rate limits: the refused writes changed nothing",
+   "pass": true
+  },
+  {
+   "check": "rate limits: use_count and last_used_at are kept",
+   "pass": true
+  },
+  {
+   "check": "state: flag off: the generic 404",
+   "pass": true
+  },
+  {
+   "check": "state: Authority module paused: the generic 404",
+   "pass": true
+  },
+  {
+   "check": "state: expert no longer active: the generic 404",
+   "pass": true
+  },
+  {
+   "check": "state: everything restored: the link works again",
+   "pass": true
+  },
+  {
+   "check": "secrecy: no public response ever contained a link token, setup code or password (nothing is echoed)",
+   "pass": true
+  },
+  {
+   "check": "secrecy: a session token appears only in the one response that issued it",
+   "pass": true
+  },
+  {
+   "check": "secrecy: no secret appears in the audit log",
+   "pass": true
+  },
+  {
+   "check": "secrecy: record history read by an agent holds no secret and shows the expert as the actor",
+   "pass": true
+  },
+  {
+   "check": "cleanup: no synthetic client, person, expert, link or audit row left, and the flag is back on",
+   "pass": true
+  }
+ ]
+}

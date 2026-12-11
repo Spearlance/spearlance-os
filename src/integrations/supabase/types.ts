@@ -7136,6 +7136,179 @@ export type Database = {
           },
         ]
       }
+      expert_portal_attempts: {
+        Row: {
+          at: string
+          id: number
+          link_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          id?: never
+          link_id: string
+        }
+        Update: {
+          at?: string
+          id?: never
+          link_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expert_portal_attempts_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "expert_portal_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      expert_portal_link_hits: {
+        Row: {
+          at: string
+          id: number
+          kind: string
+          link_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          id?: never
+          kind: string
+          link_id: string
+        }
+        Update: {
+          at?: string
+          id?: never
+          kind?: string
+          link_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expert_portal_link_hits_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "expert_portal_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      expert_portal_links: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          entity_id: string
+          failures_reset_at: string | null
+          id: string
+          last_signin_at: string | null
+          last_used_at: string | null
+          locked_until: string | null
+          password_hash: string | null
+          password_set_at: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          setup_code: string | null
+          status: string
+          token: string | null
+          token_hash: string
+          use_count: number
+          ff_portal_link_view: Json | null
+        }
+        ComputedFields: "ff_portal_link_view"
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          entity_id: string
+          failures_reset_at?: string | null
+          id?: string
+          last_signin_at?: string | null
+          last_used_at?: string | null
+          locked_until?: string | null
+          password_hash?: string | null
+          password_set_at?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          setup_code?: string | null
+          status?: string
+          token?: string | null
+          token_hash: string
+          use_count?: number
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          entity_id?: string
+          failures_reset_at?: string | null
+          id?: string
+          last_signin_at?: string | null
+          last_used_at?: string | null
+          locked_until?: string | null
+          password_hash?: string | null
+          password_set_at?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          setup_code?: string | null
+          status?: string
+          token?: string | null
+          token_hash?: string
+          use_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expert_portal_links_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_portal_links_entity_fk"
+            columns: ["client_id", "entity_id"]
+            isOneToOne: false
+            referencedRelation: "authority_entities"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      expert_portal_sessions: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          link_id: string
+          revoked_at: string | null
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          link_id: string
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          link_id?: string
+          revoked_at?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expert_portal_sessions_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "expert_portal_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       feature_flags: {
         Row: {
           category: string
@@ -14125,6 +14298,43 @@ export type Database = {
         Args: { p_location: string }
         Returns: undefined
       }
+      expert_portal_check: { Args: { _token: string }; Returns: Json }
+      expert_portal_get_profile: {
+        Args: { _session: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_save_credential: {
+        Args: { _data: Json; _id: string; _session: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_save_membership: {
+        Args: { _data: Json; _id: string; _session: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_save_profile_url: {
+        Args: { _data: Json; _id: string; _session: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_set_password: {
+        Args: { _password: string; _setup_code: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_sign_in: {
+        Args: { _password: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_sign_out: {
+        Args: { _session: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_submit_onboarding: {
+        Args: { _session: string; _token: string }
+        Returns: Json
+      }
+      expert_portal_update_profile: {
+        Args: { _patch: Json; _session: string; _token: string }
+        Returns: Json
+      }
       ff_ai_entity_shares: {
         Args: {
           _client_id: string
@@ -14190,6 +14400,70 @@ export type Database = {
         Args: { _new: string; _old: string; _what: string }
         Returns: string
       }
+      ff_portal_create_link: {
+        Args: { _client_id: string; _entity_id: string; _event?: string }
+        Returns: string
+      }
+      ff_portal_date: { Args: { _s: string }; Returns: string }
+      ff_portal_fail_attempt: {
+        Args: { _client_id: string; _entity_id: string; _link_id: string }
+        Returns: undefined
+      }
+      ff_portal_hash: { Args: { _token: string }; Returns: string }
+      ff_portal_link_view: {
+        Args: {
+          _l: Omit<
+            Database["public"]["Tables"]["expert_portal_links"]["Row"],
+            Database["public"]["Tables"]["expert_portal_links"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      ff_portal_log: {
+        Args: {
+          _action: string
+          _client_id: string
+          _entity_id: string
+          _event: string
+          _kind?: string
+          _link_id: string
+        }
+        Returns: undefined
+      }
+      ff_portal_new_setup_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      ff_portal_new_token: { Args: Record<PropertyKey, never>; Returns: string }
+      ff_portal_profile: {
+        Args: { _client_id: string; _entity_id: string }
+        Returns: Json
+      }
+      ff_portal_pw: { Args: { _pw: string }; Returns: string }
+      ff_portal_require_expert: {
+        Args: { _client_id: string; _entity_id: string }
+        Returns: undefined
+      }
+      ff_portal_resolve: {
+        Args: { _kind: string; _session: string; _token: string }
+        Returns: Record<string, unknown>
+      }
+      ff_portal_revoke_link: {
+        Args: { _client_id: string; _entity_id: string; _event?: string }
+        Returns: boolean
+      }
+      ff_portal_start_session: { Args: { _link_id: string }; Returns: Json }
+      ff_portal_str_ok: {
+        Args: {
+          _key: string
+          _max: number
+          _min: number
+          _nullable: boolean
+          _p: Json
+        }
+        Returns: boolean
+      }
+      ff_portal_url: { Args: { _s: string }; Returns: string }
       ff_record_type_for_table: {
         Args: { _table_name: string }
         Returns: string
@@ -14467,6 +14741,10 @@ export type Database = {
       }
       fulfillment_find_monitored_site: {
         Args: { _host?: string; _platform?: string; _platform_site_id?: string }
+        Returns: Json
+      }
+      fulfillment_get_expert_portal_link: {
+        Args: { _client_id: string; _entity_id: string }
         Returns: Json
       }
       fulfillment_health_reports: {
@@ -14752,6 +15030,10 @@ export type Database = {
         }
         Returns: Json
       }
+      fulfillment_regenerate_expert_portal_link: {
+        Args: { _client_id: string; _entity_id: string }
+        Returns: Json
+      }
       fulfillment_report_routine_run: {
         Args: {
           _client_id?: string
@@ -14782,6 +15064,10 @@ export type Database = {
         }
         Returns: Json
       }
+      fulfillment_reset_expert_portal_password: {
+        Args: { _client_id: string; _entity_id: string }
+        Returns: Json
+      }
       fulfillment_resolve_agent_key: {
         Args: { _key_hash: string }
         Returns: {
@@ -14793,6 +15079,10 @@ export type Database = {
       fulfillment_revoke_agent_key: { Args: { _key_id: string }; Returns: Json }
       fulfillment_revoke_expert_permission: {
         Args: { _client_id: string; _permission_id: string; _reason?: string }
+        Returns: Json
+      }
+      fulfillment_revoke_expert_portal_link: {
+        Args: { _client_id: string; _entity_id: string }
         Returns: Json
       }
       fulfillment_routine_history: {

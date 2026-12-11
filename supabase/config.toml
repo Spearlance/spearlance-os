@@ -328,6 +328,14 @@ verify_jwt = false
 [functions.fulfillment-mcp]
 verify_jwt = false
 
+# Expert approvals link (public, no login). The expert has no Supabase account: the
+# caller proves itself with the link token (Authorization: Bearer) plus, after sign-in,
+# a session token (x-expert-session). The gateway JWT check is off for that reason. The
+# function holds the service role key only to call the SECURITY DEFINER portal functions,
+# which do ALL authorization (link, password, session, module, flag, rate limits).
+[functions.expert-portal]
+verify_jwt = false
+
 [functions.fulfillment-worker]
 verify_jwt = true
 
