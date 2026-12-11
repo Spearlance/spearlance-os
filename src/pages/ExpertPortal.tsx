@@ -227,7 +227,7 @@ function AppScreen({ profile, call, onProfile, onSignOut }: { profile: PortalPro
       ) : (
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
           <div className="sticky top-0 z-20 border-b border-stone-200 bg-[#f3f5f1]/95 backdrop-blur">
-            <div className="mx-auto max-w-3xl px-2 sm:px-6">
+            <div className="mx-auto max-w-4xl px-2 sm:px-6">
               <div ref={listRef} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <TabsList aria-label="Your page" className="h-auto w-max min-w-full justify-start gap-1 rounded-none bg-transparent p-2 sm:justify-center">
                   {TAB_ORDER.map((key) => {
