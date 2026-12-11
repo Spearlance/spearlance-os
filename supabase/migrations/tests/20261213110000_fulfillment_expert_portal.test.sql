@@ -287,8 +287,8 @@ SET LOCAL ROLE service_role;
 SELECT pg_temp.keep('prof', public.expert_portal_get_profile(pg_temp.S('tokAnn'), pg_temp.S('sesAnn')));
 RESET ROLE;
 SELECT pg_temp.ok((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(pg_temp.got('prof')->'profile') k)
-  = ARRAY['approvals', 'business_name', 'credentials', 'details', 'expert', 'images', 'media_features', 'memberships', 'onboarding_submitted', 'permissions', 'profile_links'],
-  'the profile has exactly the agreed sections (images were added in 20261213130000)');
+  = ARRAY['approvals', 'business_name', 'credentials', 'details', 'expert', 'images', 'media_features', 'memberships', 'onboarding_submitted', 'permissions', 'profile_links', 'waiting_count'],
+  'the profile has exactly the agreed sections (images were added in 20261213130000, waiting_count in 20261213140000)');
 SELECT pg_temp.ok((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(pg_temp.got('prof')->'profile'->'details') k) = ARRAY['availability_notes', 'headshot_url', 'long_bio', 'preferred_topics', 'review', 'short_bio'],
   'the details carry bios, headshot, topics, availability and a plain review label: no onboarding stage, contact or verification fields');
 SELECT pg_temp.ok(pg_temp.got('prof')->'profile'->>'onboarding_submitted' = 'false' AND jsonb_array_length(pg_temp.got('prof')->'profile'->'approvals') = 0, 'onboarding is not submitted yet; approvals is an empty list');

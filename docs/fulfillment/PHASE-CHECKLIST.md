@@ -114,6 +114,22 @@ Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-
 - [~] Not done: editing AI Visibility records from the screen (read only); a separate verify control for AI records; production
 - [ ] **Review gate: Garrett reviews Phase 6 before any production step**
 
+## Phase 10: opportunities, pitches and expert approvals
+
+Dev only. Evidence: `evidence/2026-12-10-phase10/README.md`. Design: `VERIFIED-EXPERTS.md` (Pitches and approvals).
+
+- [x] Opportunity fields (provider, provider id, kind, outlet, request summary and detail, internal notes, learn-more link), unique provider id per client, stages discovered, qualified, closed (migration `20261213140000`, applied to Dev)
+- [x] `expert_pitches`: one stage machine (a transition table used by every writer and by a trigger on the table), approval for the exact text (hash), any text change voids it, submission needs a matching hash
+- [x] The expert approves on their page; an agent can never approve; staff approve only under an active standing permission (admin or FMM, people only)
+- [x] Published placements become media features (provider_reported by an agent, needs_review by a person, never verified), idempotent
+- [x] Portal: `list_pitches`, `save_pitch_input`, `approve_pitch` (typed name, exact text), `decline_pitch`; no internal notes, match score, staff names or other experts' pitches
+- [x] API and MCP: eight tools; approve-under-permission and withdraw are people only and not tools; approval request opens a linked task when the client has a verified ClickUp mapping (best effort)
+- [x] Expert Approvals tab (needs approval, in progress, published, not going ahead), checked in a browser at 1440 and 390 wide against Dev with the synthetic expert Sam Sample
+- [x] Staff: Pitches view with summary strip, opportunity columns and form fields, pitches on the expert page
+- [x] Tests: 154 database checks, rollback 14, chain 5, 122 HTTP checks, earlier suites re-run, unit tests
+- [~] Not done: a browser check of the staff screens (no working Dev staff login; unit tests only); production; link delivery; provider connections
+- [ ] **Review gate: Garrett reviews Phase 10 before any production step**
+
 ## Phase 9: expert page redesign and photos
 
 Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-10-phase9/README.md`. Design and threat model: `VERIFIED-EXPERTS.md` (Photos).

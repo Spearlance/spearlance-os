@@ -2,6 +2,22 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-11: Phase 10 built in Dev (opportunities, pitches and expert approvals)
+
+Requested by Garrett. Dev only. Production not contacted. No external provider (no Featured.com connection of any kind), email, cron job or schedule.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261213140000_fulfillment_expert_pitches`: new opportunity columns (provider, kind, outlet, request summary and detail, internal notes, learn-more link) with a partial unique index on (client, provider, provider id) and three new stages (discovered, qualified, closed); table `expert_pitches` with a stage guard trigger, audit, RLS read under Authority; `media_features.pitch_id` and `backlink_id`; task source type `expert_pitch`; the opportunity functions re-created with the new fields (earlier signatures dropped); typed functions to propose a match, save a draft, request approval, approve under a standing permission (people only), record submission and outcome, withdraw (people only), link a task, read the pipeline and read a summary; four portal functions (`service_role` only); `ff_portal_profile` gained `waiting_count`; record type `expert_pitch` for history.
+- Deployed `expert-portal` (actions `list_pitches`, `save_pitch_input`, `approve_pitch`, `decline_pitch`; new answer 409 `changed`), `fulfillment-api` and `fulfillment-mcp` (eight new MCP tools; `approve_pitch_under_permission` and `withdraw_pitch` are not tools).
+- Seeded the synthetic pitch demo for Demo Construction Co (`evidence/2026-12-10-phase10/seed_pitches.sql`). Neither expert's link or password was touched.
+
+**Repository:** migration, rollback and tests (154 checks; rollback 14; chain 5), `opsPitches.ts`, the expert Approvals tab (`src/components/expert-portal/Approvals.tsx`), the staff Pitches view and opportunity fields, HTTP tests (122 checks), unit tests. The earlier portal database test now expects `waiting_count` in the profile.
+
+**Found and fixed on the way:** the first draft of the migration re-created the edit-guard trigger function from an older definition and broke the people-edit rule of `20261212100000`; the verification-rules test caught it and the migration now extends the latest definition.
+
+**Not done:** production; a browser check of the staff screens (no working Dev staff login); delivery of the link to experts; any provider connection. Details and limits: `evidence/2026-12-10-phase10/README.md`.
+
 ## 2026-12-10: Phase 9 built in Dev (expert page redesign with tabs, and photo upload)
 
 Requested by Garrett on 2026-12-10 ("needs tabs, needs a main image and additional images, should look prettier"). Dev only. Production not contacted. No external provider, email, cron job or schedule.

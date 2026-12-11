@@ -176,18 +176,38 @@ SECURITY DEFINER
 SET search_path = 'public'
 AS $$
 DECLARE
-  -- updated_at and the verification columns are housekeeping. The two
-  -- generated columns are not yet computed in a BEFORE trigger.
+  -- Housekeeping for everyone. updated_at and the verification columns are
+  -- bookkeeping; the two generated columns are not yet computed in a BEFORE trigger.
   v_skip text[] := ARRAY['updated_at', 'last_verified_at', 'verification_status', 'verified_by',
                          'keyword_normalized', 'normalized_question'];
+  v_kind text;
+  v_admin text[];
+  v_changed text[];
 BEGIN
   -- Nested so the cheap checks come first: most writes stop at the first line.
   IF OLD.verification_status = 'verified' AND NEW.verification_status = 'verified' THEN
-    IF public.fulfillment_caller_kind() = 'agent' THEN
-      IF (to_jsonb(NEW) - v_skip) IS DISTINCT FROM (to_jsonb(OLD) - v_skip) THEN
-        NEW.verification_status := 'needs_review';
-        NEW.verified_by := NULL;
+    v_kind := public.fulfillment_caller_kind();
+    IF v_kind = 'agent' THEN
+      -- Unchanged rule: any change beyond housekeeping, including internal fields.
+      v_changed := ARRAY(SELECT k FROM jsonb_object_keys(to_jsonb(NEW)) AS k
+                          WHERE NOT (k = ANY (v_skip)) AND (to_jsonb(NEW) -> k) IS DISTINCT FROM (to_jsonb(OLD) -> k)
+                          ORDER BY k);
+    ELSIF v_kind IN ('admin', 'fmm') THEN
+      -- A save that moves last_verified_at is a person re-verifying: leave it verified.
+      IF NEW.last_verified_at IS NOT DISTINCT FROM OLD.last_verified_at THEN
+        v_admin := ARRAY(SELECT r.column_name FROM public.fulfillment_verification_rules r WHERE r.table_name = TG_TABLE_NAME);
+        v_changed := ARRAY(SELECT k FROM jsonb_object_keys(to_jsonb(NEW)) AS k
+                            WHERE NOT (k = ANY (v_skip)) AND NOT (k = ANY (v_admin))
+                              AND (to_jsonb(NEW) -> k) IS DISTINCT FROM (to_jsonb(OLD) -> k)
+                            ORDER BY k);
       END IF;
+    END IF;
+    IF COALESCE(cardinality(v_changed), 0) > 0 THEN
+      NEW.verification_status := 'needs_review';
+      NEW.verified_by := NULL;
+      -- last_verified_at is kept: it still says when a person last checked it.
+      PERFORM public.ff_log_verification(NEW.client_id, public.ff_record_type_for_table(TG_TABLE_NAME), NEW.id, 'needs_review', NULL,
+        'Reset by edit (' || v_kind || '). Changed: ' || array_to_string(v_changed, ', '));
     END IF;
   END IF;
   RETURN NEW;

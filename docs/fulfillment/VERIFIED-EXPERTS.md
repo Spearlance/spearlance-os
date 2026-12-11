@@ -191,3 +191,77 @@ The write counter: `begin` and `update`/`remove` count as writes (30 per hour); 
 ## Rolling back
 
 `supabase/migrations/down/20261213130000_fulfillment_expert_images.down.sql` (restores the earlier definitions of the portal profile, the overview and the record-type functions; drops the table and functions; removes the bucket only when it is empty). Roll back in reverse order: images, then the portal (`...110000`), then expert records (`...100000`), because each depends on objects of the one before. Tested on Dev inside a rolled-back transaction, alone and as a chain.
+
+# Opportunities, pitches and expert approvals (Phase 10)
+
+Dev only. No provider (Featured.com or any other) is connected: every opportunity is entered by an agent or a person through our own API, or seeded. Nothing here sends anything or runs on a schedule. "Submitted" means someone RECORDS that a pitch was sent.
+
+## The idea
+
+Agents run the pipeline through the SpearlanceOS API and MCP server: record an opportunity, match an expert, draft a pitch, ask for approval, record the submission, record the outcome. **The expert approves each pitch** on their private page. An agent can never approve. Staff cannot approve for the expert, except an admin or FMM (never an agent) under a recorded, active standing permission of type `quote_without_per_pitch_approval`.
+
+## Records
+
+- `authority_opportunities` gains `provider` (featured, manual, review_mining, other; default manual), `opportunity_kind` (media_query, podcast, byline, speaking, award, other), `outlet`, `request_summary` and `request_detail` (shared with the expert), `internal_notes` (staff and agents only, never shown to the expert), `source_link` (shared "learn more"). Unique per client on (provider, provider result id) where the id is set. Stages gain `discovered`, `qualified`, `closed`. An agent still cannot set an opportunity to approved or won.
+- `expert_pitches`: one pitch per (opportunity, expert). `match_score` (staff only), `match_rationale` (shown to the expert), `draft_text`, `expert_input` (written only by the expert), the approval evidence (`approved_at`, `approved_via`, `approved_text_hash`, `approved_name`, `approved_by`, `approval_permission_id`), submission, outcome, `placement_url`, `media_feature_id`, `task_ref_id`.
+- A published placement is a `media_features` row (`pitch_id` points back). A media feature can also point at a backlink (`backlink_id`).
+
+## Lifecycle: the one transition table
+
+`ff_pitch_stage_allowed(from, to)` is the single list. `ff_pitch_apply` (the only writer) and a guard trigger on the table both use it.
+
+| From | To | Who | Rule |
+|---|---|---|---|
+| matched | drafting | agent, admin, FMM | saving the first draft |
+| drafting | awaiting_approval | agent, admin, FMM | needs a saved draft |
+| awaiting_approval | approved | the expert (portal) | typed name; hash of the exact wording shown |
+| awaiting_approval | approved | admin or FMM only | under an active standing permission; records the permission and the person |
+| awaiting_approval | declined | the expert | optional reason |
+| approved | awaiting_approval | automatic | the wording changed: approval voided (audited "approval voided: text changed") |
+| approved | submitted | agent, admin, FMM | the approved hash must equal the hash of the current wording; for an approval under a standing permission the permission must still be active |
+| submitted | selected, declined (by the outlet), expired | agent, admin, FMM | |
+| selected | published | agent, admin, FMM | needs a placement address; creates or links one media feature |
+| matched, drafting, awaiting_approval, approved | withdrawn | admin or FMM only | before submission |
+
+Anything else is refused (76 illegal pairs are tested against the table itself). Repeating an action that already happened changes nothing. An unsubmitted pitch past its deadline READS as overdue; its stage is never changed automatically (there is no scheduler).
+
+## Approval rules
+
+1. **For the exact text.** The stored hash is sha256 of the stored wording. A change to the wording while approved clears the approval and returns the pitch to awaiting approval. Submission refuses a hash that does not match.
+2. **The expert's approval** is recorded only by the portal path, with the name they typed. The page sends back the exact wording it showed; if staff changed it meanwhile nothing is approved and the page says so (409 `changed`).
+3. **The expert may edit the wording** while it waits (it stays awaiting; their approval then covers their text) and may write their own notes while it is matched, drafting or awaiting.
+4. **Standing permission.** `fulfillment_approve_pitch_under_permission` is people only (admin or FMM). It needs `fulfillment_expert_has_permission(..., 'quote_without_per_pitch_approval')` at that moment, stores the permission id and the person, and is checked again at submission. Expired or revoked permissions block both.
+5. **An agent cannot approve by any path:** no tool; the API operation refuses agents; the database function refuses agents; the engine refuses an agent actor; the table guard refuses a stage change to approved unless it is the expert's own path or a person under an active permission; no API role can write the table or call the engine.
+6. **Published placements** are media features with data source = the opportunity's provider and status `provider_reported` when an agent records them, `needs_review` when a person does; never `verified` (a person verifies with the existing control). A verified feature that already exists at that address and expert is linked, not duplicated or demoted. Recording published twice changes nothing.
+
+## What the expert can and cannot see
+
+Sees (only their own pitches, never withdrawn ones): the outlet, kind, what is asked, the full request, the learn-more link, the deadline and whether it is overdue, why we thought of them, the wording (not while the pitch is still being prepared: it shows "We're preparing something for you"), their own notes, their typed name and dates, the placement address.
+Never sees: `internal_notes`, `match_score`, the stored hash, staff names, other experts' pitches, other opportunities, the opportunity title. A pitch id that is not theirs is the generic not-found.
+
+## Functions
+
+Typed (staff and agents; each checks the client, the Authority module and the role): `fulfillment_propose_expert_match`, `fulfillment_save_pitch_draft`, `fulfillment_request_pitch_approval`, `fulfillment_approve_pitch_under_permission` (people only), `fulfillment_record_pitch_submission`, `fulfillment_record_pitch_outcome`, `fulfillment_withdraw_pitch` (people only), `fulfillment_link_pitch_task`; reads `fulfillment_pitch_pipeline(_client_id, _filters)` and `fulfillment_authority_building_summary(_client_id, _from, _to)` (counts worked out when asked; nothing stored).
+Portal (`service_role` only): `expert_portal_list_pitches`, `_save_pitch_input`, `_approve_pitch`, `_decline_pitch`. `ff_portal_profile` carries `waiting_count`.
+Internal (nobody through the API): `ff_pitch_apply`, `ff_pitch_view`, `ff_pitch_log`, `ff_pitch_caller`, `ff_pitch_check`, `ff_portal_pitches`, `ff_portal_pitch_run`, `ff_pitch_hash`, `ff_pitch_stage_allowed`, `ff_pitch_guard`.
+
+## API and MCP
+
+New operations in `opsPitches.ts`, all needing the Authority module: `list_pitch_pipeline`, `get_pitch`, `propose_expert_match`, `save_pitch_draft`, `request_pitch_approval`, `record_pitch_submission`, `record_pitch_outcome`, `get_authority_building_summary` (all MCP tools); `approve_pitch_under_permission` and `withdraw_pitch` (people only, not MCP tools). `upsert_authority_opportunity` and `update_authority_opportunity` accept the new fields. `request_pitch_approval` also tries to open ONE task (source type `expert_pitch`, dedupe key `expert-pitch-approval:<pitch id>`, no wording in it) through `fulfillment_create_task`: best effort, needs the client's verified ClickUp mapping, queues an outbox row only (no worker has to run), and the answer says why when no task was made.
+
+## Screens
+
+Expert page, Approvals tab: Needs your approval (cards with outlet, kind, request, due indicator, why we thought of you, editable wording, notes, learn more, Approve with a confirm step that shows the exact words and asks for the typed name, Not for me), In progress (timeline), Published (link to the placement), Not going ahead. Overview shows the waiting count first; the tab trigger shows the count.
+Staff (behind `fulfillment_experts`): Business Authority Map gets a Pitches view (summary strip, table with stage and provider filters, panel with the request, internal notes, match, wording editor with the voiding warning, the expert's notes read only, approval evidence, actions by role and stage, linked placement, history); the Opportunities tab gains provider and outlet columns, a provider filter and the form fields; the expert page lists that expert's pitches.
+
+## Threat model additions
+
+- **Approval by an agent or staff on the expert's behalf.** Closed at five layers (above). The only staff path needs a recorded permission that is checked at approval and again at submission, and is recorded with the person's id.
+- **Switching the text after approval.** The hash binds the approval to the wording; the table itself voids the approval on any change and refuses submission on a mismatch. Direct writes are not possible for any API role.
+- **Stale approval screen.** The page returns what it showed; a mismatch approves nothing.
+- **Leaking internal fields.** The portal view is built from a fixed list; internal notes, scores and hashes are not in it. Tested by scanning every public response.
+- **Residual risks.** (1) The "expert" flag for the guard is a transaction setting only the portal functions and the owner role can set. (2) An expert can still forward their link and password (see Step 3). (3) A pitch approved under a standing permission relies on the permission record being true; recording it is a person's job. (4) Opportunity text written by an agent is shown to the expert: agents are told in the tool descriptions which fields the expert sees, but a careless agent could put something unfit there; staff review is the control.
+
+## Rolling back
+
+`supabase/migrations/down/20261213140000_fulfillment_expert_pitches.down.sql`. Lost: every pitch, the new opportunity columns, `media_features.pitch_id` and `backlink_id`. Rewritten: opportunity stages discovered and qualified become proposed, closed becomes dismissed; a task sourced from a pitch becomes a task with no source. Kept: media features that placements created, the audit log. Roll back in reverse order: pitches (`...140000`), images (`...130000`), portal (`...110000`), expert records (`...100000`); the standalone rollback test of an earlier migration fails while a later one is still applied, by design. Tested on Dev inside rolled-back transactions, alone and as a chain.
