@@ -26,6 +26,7 @@ import {
   receiptResultLabel,
   workStateLabel,
 } from "@/lib/fulfillment/work";
+import { ApprovalAction } from "./ApprovalAction";
 import { ApprovalDecision } from "./ApprovalDecision";
 import { ClickUpTaskLink, HighRiskBadge, InlineError, SyncStateBadge, WorkStateBadge } from "./badges";
 import { QaDecision } from "./QaDecision";
@@ -219,6 +220,7 @@ export function WorkTaskDetail({ clientId, task, onClose }: Props) {
                         <span className="text-muted-foreground">Target: </span>
                         {approval.target}
                       </p>
+                      <ApprovalAction payload={approval.payload} executedAt={approval.executed_at} />
                       <p className={metaClass}>
                         Asked {formatDateTime(approval.created_at)} ·{" "}
                         {approval.state === "pending" ? "Expires" : "Expiry"} {formatDateTime(approval.expires_at)}

@@ -42,12 +42,16 @@ export const READ_TOOLS = [
   "get_routine_history",
   "check_approval",
 ];
+// get_run_status (above) is how an agent sees whether an approval was given and carried out.
 
 // Task coordination through the existing task operations (outbox, worker, webhook).
 // Dev only: on production the orchestrator stays read-only until a release is approved.
 // Create and edit draft records across SpearlanceOS (blog drafts, internal ticket notes, leads, meetings...).
 // The database refuses anything that publishes, schedules, sends to a client or deletes. Dev only for now.
 export const APP_WRITE_TOOLS = ["write_app_record"];
+
+// Ask a person to approve one exact publish or client-facing action. The system carries it out when they approve.
+export const APP_APPROVAL_TOOLS = ["request_app_approval"];
 
 export const TASK_COORDINATION_TOOLS = ["create_client_task", "update_client_task", "assign_client_task", "add_task_comment", "request_approval"];
 

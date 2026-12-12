@@ -1471,8 +1471,11 @@ export type Database = {
           created_at: string
           decided_at: string | null
           decided_by: string | null
+          executed_at: string | null
+          execution: Json | null
           expires_at: string
           id: string
+          payload: Json | null
           payload_hash: string
           reason: string | null
           requested_by: string | null

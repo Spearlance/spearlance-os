@@ -30,6 +30,8 @@ INSERT INTO public.fulfillment_agents (user_id, agent_key, label) VALUES
   ('0f300000-0000-4000-8000-000000000005', 'zz-agent-1', 'Test agent 1'),
   ('0f300000-0000-4000-8000-000000000006', 'zz-agent-2', 'Test agent 2'),
   ('0f300000-0000-4000-8000-000000000007', 'zz-agent-3', 'Test agent 3');
+-- Since 20261218100000 only an agent with the verifier role records a QA result. Agent 2 is the QA agent here.
+UPDATE public.fulfillment_agents SET role = 'verifier' WHERE agent_key = 'zz-agent-2';
 INSERT INTO public.fulfillment_agent_clients (agent_user_id, client_id) VALUES
   ('0f300000-0000-4000-8000-000000000005', '0f300000-0000-4000-8000-00000000000a'),
   ('0f300000-0000-4000-8000-000000000006', '0f300000-0000-4000-8000-00000000000a'),
@@ -155,7 +157,7 @@ SELECT pg_temp.ok(pg_temp.code(format($q$SELECT public.fulfillment_record_execut
 SELECT pg_temp.ok(pg_temp.code($q$SELECT public.fulfillment_submit_for_qa(pg_temp.id('t1'), gen_random_uuid())$q$) = 'INVALID_INPUT', 'QA needs a receipt from this task');
 INSERT INTO wc_ids SELECT 'q1', (public.fulfillment_submit_for_qa(pg_temp.id('t1'), pg_temp.id('r1'))->'qa_request'->>'id')::uuid;
 SELECT pg_temp.ok((public.fulfillment_submit_for_qa(pg_temp.id('t1'), pg_temp.id('r1'))->>'duplicate')::boolean, 'submitting twice returns the open QA request');
-SELECT pg_temp.ok(pg_temp.code($q$SELECT public.fulfillment_record_qa_result(pg_temp.id('q1'), true, 'looks fine to me')$q$) = 'CONFLICT', 'the maker cannot pass its own work');
+SELECT pg_temp.ok(pg_temp.code($q$SELECT public.fulfillment_record_qa_result(pg_temp.id('q1'), true, 'looks fine to me')$q$) = 'FORBIDDEN', 'the maker cannot pass its own work: a maker agent records no QA results');
 SELECT pg_temp.act_as('0f300000-0000-4000-8000-000000000007');
 SELECT pg_temp.ok(pg_temp.code($q$SELECT public.fulfillment_record_qa_result(pg_temp.id('q1'), true, 'x')$q$) = 'FORBIDDEN', 'cross-client: agent 3 cannot decide client A''s QA');
 SELECT pg_temp.act_as('0f300000-0000-4000-8000-000000000006');
