@@ -1,80 +1,116 @@
 # Finishing the Fulfillment setup: game plan
 
-Written 2026-12-11. This is the working list for getting from "built and hidden" to "in use". `PHASE-CHECKLIST.md` stays the evidence record; this file is the order of work and who each step waits on.
+Last updated 2026-12-12 (afternoon). This is the working list: where things stand, what is next, and who each step waits on. `CHANGELOG.md` is the record of what changed; `PHASE-CHECKLIST.md` is the evidence record; `GAMEPLAN.md` is the original brief.
 
-Status key: `[x]` done, `[~]` in progress, `[ ]` not started, `[!]` waiting on a decision from Garrett.
+Status key: `[x]` done, `[~]` partly done, `[ ]` not started, `[!]` waiting on Garrett.
 
-Standing rule, unchanged: Dev first. Every production migration, flag change, live-client import, schedule and credential change needs its own yes.
+Standing rule: anything with the access already on hand gets done, not listed. A write to the production database is staged in full and asked for once.
 
 ## Where things stand
 
-- **Fulfillment workspace:** Phases 0 to 5 are in `main` and on production, hidden (flag `fulfillment` off). Phase 6 (AI Visibility, verification rules) is in `main`; awaiting review.
-- **Verified Experts** (interviews, knowledge base, expert panel): built on Dev, on branch `feat/fulfillment-verified-experts`, not in `main`.
-- **ClickUp:** on Dev the full loop runs on its own against the synthetic folder with Garrett's token: the worker is scheduled every two minutes and the webhook is registered and proven. Nothing on production.
-- **Spearlance agent:** hosted on Vercel (preview, wired to Dev, synthetic clients). Chat page `/agent` is live for admins on production. Since 2026-12-11 production's chat talks to a production agent with lasting memory; its orchestrator can read every client, its writer and QA accounts are assigned none. Dev and previews keep the synthetic clients. No Slack.
+**Production (os.spearlance.com)**
 
-## Track 1: catch the repository up
+- **Fulfillment workspace:** Phases 0 to 6 live. Flag `fulfillment` is on.
+- **Verified Experts (Phases 7 to 11):** live since 2026-12-12, hidden. Flag `fulfillment_experts` is off.
+- **Agent:** the `/agent` chat talks to the production agent, which has lasting memory.
+  - The orchestrator reads all 43 areas of the app and saves drafts in 20 of them, for its 48 clients.
+  - The writer and QA accounts have 45 clients each (everyone except Creekmore Marketing, Solea Aesthetics and Lyon Brand, who are no longer clients).
+  - QA is a verifier by database rule: it cannot write, and a maker cannot pass its own work.
+  - The approval loop is in place: a person's approval carries out the stored change, and publish actions need a QA pass first.
+- **Duda:** editing is on for the production writer. 27 client sites are recorded, so those are the sites it can edit as drafts. Each edit is backed up first and logged permanently. Publishing stays with a person.
+- **ClickUp:** all 39 current client folders are mapped (28 from the rollout plus 11 created 2026-12-12). Every mapping is unverified. The token is stored. The worker, its schedule and the webhook are not deployed.
 
-| # | Step | Status |
-|---|---|---|
-| 1.1 | Commit the worker fix, manifest reconciliation, eve report, agent project and evidence; PR to `main` | `[~]` PR #65, awaiting merge |
-| 1.2 | PR for `feat/fulfillment-verified-experts`; Garrett reviews before merge | `[~]` draft PR #66 (five migrations, a public `/expert` route) |
-| 1.3 | Delete merged branches `feat/fulfillment-ai-visibility` and `claude/adoring-fermi-qtfo7a` | `[ ]` |
-| 1.4 | Bring `dev` level with `main` (merge, never force-push) | `[x]` 2026-12-11; repeat after #65 and #66 merge |
-| 1.5 | Redeploy the production front end after 1.1 and 1.2 merge | `[ ]` |
+**Dev**
 
-Exit: `main` holds everything that runs on Dev; the repo is `main` plus `dev` again.
+- Everything above, plus the full ClickUp loop running every two minutes against the synthetic folder, and task tools for the agent.
 
-## Track 2: make Fulfillment live
+**Does not work yet in production, and why**
 
-| # | Step | Waits on | Status |
-|---|---|---|---|
-| 2.1 | Review gates: Phase 6, the "needs the owner's call" fields in `VERIFICATION-RULES.md`, legacy task entry points | Garrett | `[!]` |
-| 2.2 | Dedicated ClickUp integration user and token (replaces the personal token; decision D9) | Garrett creates the user | `[~]` Garrett's own account is used for now (his decision, 2026-12-11); a dedicated user can replace it later |
-| 2.3 | Pilot dry run for O'Hanlon Construction: import and reconciliation report. Read-only against production data, writes nothing | Approval to read the pilot client's production records | `[ ]` on hold: no client work until setup is finished (Garrett, 2026-12-11) |
-| 2.4 | Duda mapping review: 1 conflict, 1 to review, 13 unmatched of 42 sites | Garrett, with the dry-run report | `[ ]` |
-| 2.5 | Production: deploy `fulfillment-worker` and the changed `clickup-webhook`, store the token, register the webhook | 2.2, then approval | `[~]` done on Dev (schedule and webhook, PR #67); production needs approval |
-| 2.6 | Pilot: parallel read-only comparison, then a bounded write pilot on O'Hanlon only | 2.3 to 2.5, then approval | `[ ]` |
-| 2.7 | Turn the `fulfillment` flag on in production | 2.6 passing, then approval | `[ ]` |
-| 2.8 | Per-client task cutover with a fallback flag and rollback runbook; then wider rollout | Approval per client | `[ ]` |
+| What | Why |
+|---|---|
+| Creating a task for a client | Only one client has active modules; no mapping is verified; the worker is not deployed |
+| Approval requests from the agent | An approval hangs off a task, so it waits on the row above |
+| The agent's task tools | Switched off in the production build until tasks can be created |
+| Anyone seeing Verified Experts | Flag off |
 
-Exit: staff run the pilot client's fulfillment from SpearlanceOS and ClickUp, with a tested way back.
+## Next, in order
 
-## Track 3: collection and monitoring (can run alongside Track 2)
+### 1. Make tasks work in production
+
+This is the one chain that unblocks approvals, QA requests and real client work.
 
 | # | Step | Waits on | Status |
 |---|---|---|---|
-| 3.1 | Connect the existing Daily Client Site Check to the health log (reporting step is written and proven on mocks) | Viktor's answers on collector output and key storage | `[!]` |
-| 3.2 | AI Visibility collection: choose provider, platforms, frequency, monthly cost ceiling | Garrett | `[!]` |
-| 3.3 | Local SEO and Google Ads live collection | Validated API access and contract scope | `[!]` |
-| 3.4 | Execution Engine Phase 1: cost ledger, rate card, kill switches | Allocation rule; dollar value of a Viktor credit | `[!]` |
+| 1.1 | Record which modules each client has bought (website, SEO, AEO, local, ads, AI visibility, authority) | Garrett: the list, or a rule such as "everyone on a retainer gets website and SEO" | `[!]` |
+| 1.2 | Verify the 39 ClickUp mappings | Garrett: one yes to mark them verified in his name, or he clicks through them in the client dialog | `[!]` |
+| 1.3 | Deploy `fulfillment-worker` and the changed `clickup-webhook` to production; apply the schedule migration `20261214100000`; register the webhook on the Clients space | A yes for the production database change | `[ ]` staged in the repo |
+| 1.4 | Turn the task tools on in the production agent and redeploy it | 1.1 to 1.3 | `[ ]` |
+| 1.5 | First real task end to end on O'Hanlon Construction: created by the agent, appears in ClickUp, status read back, one approval carried out | 1.4 | `[ ]` |
 
-## Track 4: make the agent useful
+### 2. Prove the agent on real work
 
 | # | Step | Waits on | Status |
 |---|---|---|---|
-| 4.1 | Renew the Dev agent keys (issued 2026-12-11 for 14 days) and give each role its own named account | Nothing; before 2026-12-25 | `[ ]` |
-| 4.2 | Agent can read brand voice, locations and preferences, and search client history (gaps G1, G2; no new tables) | Approval | `[!]` |
-| 4.3 | Conversation and feedback tables, and a Supabase-backed memory provider (gaps G3, G4). The chat page then lists conversations from the server and enforces per-user ownership | Approval of the new tables | `[~]` built and proven on Dev (PR #67); production needs the migration and a relay update |
-| 4.4 | Finish the proof: skill loading, a blog draft with independent QA, one record written and read back, measured token cost | 4.1 | `[ ]` |
-| 4.5 | Stable agent address (so the relay secret stops changing on every deploy) and a decision on the idle production deployment | Hosting decision | `[!]` |
-| 4.6 | Slack: app, private test channel, one thread per session | Garrett creates the Slack app | `[!]` |
-| 4.7 | Real client data for the agent | Track 2 pilot | `[ ]` |
+| 2.1 | One draft edit by the production writer on a real site, checked by QA with screenshots, then restored | Nothing | `[ ]` |
+| 2.2 | One blog draft with the `blog-writing` skill and an independent `blog-qa` pass, with the token cost measured | Nothing | `[ ]` |
+| 2.3 | A screen in SpearlanceOS to read the site edit log | Nothing | `[ ]` |
+| 2.4 | Renew the Dev agent keys (issued 2026-12-11 for 14 days) | Nothing; before 2026-12-25 | `[ ]` |
 
-## Suggested order
+### 3. Clean up the client list
 
-1. Track 1, all of it. Nothing else is safe to build on until `main` matches Dev.
-2. Step 2.3, the O'Hanlon dry run. It writes nothing and shows how clean the real data is.
-3. Steps 4.1 and 4.4. They need no decisions and prove the agent can do real work.
-4. Then the decision-gated steps, in the order Garrett answers them.
+| # | Step | Waits on | Status |
+|---|---|---|---|
+| 3.1 | Mark Creekmore Marketing, Solea Aesthetics and Lyon Brand as former clients and take them off the orchestrator | A yes for the production change | `[!]` |
+| 3.2 | Kassthetics Studio and MPC Engineering: confirm they belong to the existing folders "Kassthetics / Soléa Aesthetics & Wellness" and "M&P Consulting Engineers, PLLC" | Garrett | `[!]` |
+| 3.3 | Perry Construction Management: its client record holds a different Duda site id from the live site | Garrett: which is right | `[!]` |
+| 3.4 | 13 published Duda sites with no client record (list in `evidence/2026-12-11-phase5/DUDA-SITE-MAPPING-DRY-RUN.md`) | Garrett: former client, second site of a client, or missing client | `[!]` |
+| 3.5 | Five ClickUp folders with no client in the app: CC Evans-Puglise, Comfort ADU, Kathleen Thompson, Michael Tougias, Trevie Research | Garrett: add the client, or leave | `[!]` |
 
-## Decisions needed from Garrett
+### 4. Switch on what is built
 
-1. Review and merge Verified Experts (1.2).
-2. Approve reading O'Hanlon's production records for the dry run (2.3).
-3. Create the ClickUp integration user (2.2).
-4. Approve the agent's new tables and read operations (4.2, 4.3).
-5. AI Visibility: provider, platforms, frequency, cost ceiling (3.2).
-6. Hosting for the agent: keep the Vercel preview, or give it a stable address (4.5).
-7. Slack app (4.6).
-8. The open fields in `VERIFICATION-RULES.md` and the legacy task entry points (2.1).
+| # | Step | Waits on | Status |
+|---|---|---|---|
+| 4.1 | Verified Experts: turn `fulfillment_experts` on in production | Garrett says when; test the expert page with one real link first | `[!]` |
+| 4.2 | Phase 6 review, including the "needs the owner's call" fields in `VERIFICATION-RULES.md` | Garrett | `[!]` |
+| 4.3 | Confirm the agent may read leads and form submissions with name, email and phone | Garrett | `[!]` |
+
+### 5. Collection and monitoring
+
+| # | Step | Waits on | Status |
+|---|---|---|---|
+| 5.1 | Connect the Daily Client Site Check to the health log (reporting step written, proven on mocks) | Viktor's answers on collector output and key storage | `[!]` |
+| 5.2 | AI Visibility collection: provider, platforms, frequency, monthly cost ceiling | Garrett | `[!]` |
+| 5.3 | Local SEO and Google Ads live collection | Validated API access and contract scope | `[!]` |
+| 5.4 | Execution Engine Phase 1: cost ledger, rate card, kill switches | Allocation rule; dollar value of a Viktor credit | `[!]` |
+
+### 6. Later
+
+- Slack for the agent: app, private test channel, one thread per session. Waits on Garrett creating the Slack app.
+- A dedicated ClickUp integration user to replace Garrett's own token.
+- Per-client cutover from the old task board, with a way back. The old board is read-only for the agent already.
+
+## Housekeeping (no decision needed)
+
+- [ ] Merge `main` into `dev` (never force-push).
+- [ ] Delete the squash-merged remote branches from 2026-12-11 and 2026-12-12.
+- [ ] Draft PR #60 (Fairs comment events to Viktor), open since October: finish or close.
+- [ ] Replace `.claude/tmp/applymig_prod.sh`, which fails on large migration files.
+
+## Decisions needed from Garrett, shortest first
+
+1. Mark the 39 ClickUp mappings verified? (1.2)
+2. Mark the three former clients inactive in production? (3.1)
+3. Kassthetics Studio and MPC Engineering: are those their folders? (3.2)
+4. May the agent read lead contact details? (4.3)
+5. Which modules does each client have? (1.1)
+6. Perry's Duda site, the 13 unmatched sites, the five unmatched folders. (3.3 to 3.5)
+7. When to show Verified Experts. (4.1)
+8. AI Visibility provider and cost ceiling. (5.2)
+
+## Done since the last version of this plan (2026-12-11)
+
+- `main` holds everything that runs on Dev, including Verified Experts (PR #66).
+- Agent: identity and client scope, Duda read, draft edit, styling and screenshot tools, the permanent site edit log with guarded restore, blog writing and QA skills (PRs #70 to #77).
+- Agent across the whole app: read of 43 areas, draft writes in 20, the approval loop, QA as a database rule (PRs #78 to #82), all promoted to production.
+- ClickUp: 28 rollout mappings loaded (PR #83); 11 client folders created and mapped (PR #84).
+- Production: writer and QA accounts given clients; 27 Duda sites recorded; Duda editing on (PR #84).
