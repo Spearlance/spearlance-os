@@ -10,14 +10,24 @@ Background, findings and results: `docs/fulfillment/SPEARLANCE-AGENT-EVE.md`.
 
 | Path | Purpose |
 |---|---|
-| `agent/agent.ts`, `agent/instructions.md` | Orchestrator |
-| `agent/subagents/content/` | Writer: maker key, SEO Doctrine and `verified-answer-content-plan` skills |
+| `agent/instructions.md` | The agent's permanent identity (Soul, version 1.0). The one canonical copy |
+| `agent/instructions/capabilities.md` | What is actually connected today. Edit this, not the Soul, when a capability is added or removed |
+| `agent/agent.ts` | Orchestrator. No shell or file tools (`defaultTools: false`); web fetch and web search only |
+| `agent/tools/resolve_client.ts` | Resolves a name, partial name or domain to an assigned client ID and sets the conversation's client scope |
+| `agent/lib/client-match.ts` | Client matching, pure functions. Tested by `npm test` |
+| `agent/subagents/content/` | Writer: maker key, SEO Doctrine and `verified-answer-content-plan` skills. Website rules do not apply to email |
 | `agent/subagents/qa/` | Verifier: a different agent key and a different model |
-| `agent/lib/fulfillment.ts` | One Dev-only MCP connection per role, with a tool allow list. Refuses any URL that is not the Dev project |
-| `agent/lib/feedback-memory.ts` | Approval-gated feedback memory. **Backed by a local file as a stand-in; not client-isolated; no real client data** |
+| `agent/lib/fulfillment.ts` | One MCP connection per role with a tool allow list. Read tools for every role; task coordination for the orchestrator on Dev only |
+| `agent/lib/environment.ts` | Chooses Dev or production. Production is reachable only from the production deployment |
+| `agent/lib/feedback-memory.ts` | Memory in SpearlanceOS through the Fulfillment API: recalls the client scope and approved feedback each turn, records finished turns, proposes feedback |
 | `agent/lib/model.ts` | Real model per role, or a fixed script when `POC_MODEL=mock` |
 | `agent/channels/eve.ts` | HTTP access: shared bearer secret (`POC_BEARER`) for a built server, open on localhost for `eve dev` |
-| `poc/plumbing_test.mjs` | The 15 wiring checks |
+| `poc/plumbing_test.mjs` | Wiring checks against a built server in mock mode: `phase1`, `phase2` (after a restart) and `v2` (client scope by name) |
+| `tests/` | Unit tests, no model and no network: `npm test` |
+
+## How a client is resolved
+
+Nobody has to type a client ID. Each turn the memory provider lists the clients the agent's key is assigned, finds the latest message from a person that names one (by name, distinctive word, domain or ID), and recalls that client's approved feedback together with a `[client scope]` note. A follow-up that names nobody keeps the scope. A nickname or partial name goes through `resolve_client`. A client the key is not assigned can never match, and no other client's feedback is requested. Subagents do not see the conversation: a delegation must carry the client ID.
 
 ## Setup
 
@@ -37,9 +47,11 @@ node poc/plumbing_test.mjs phase1
 node poc/plumbing_test.mjs phase2
 ```
 
+After `phase2`, `node poc/plumbing_test.mjs v2` checks client scope by name.
+
 ## Run with a real model
 
-Not done yet and not free: it needs an approved credential. Unset `POC_MODEL`, then either set `ANTHROPIC_API_KEY`, or run `npx eve dev` and use `/login` (local development only).
+Not free: it needs an approved credential. Unset `POC_MODEL`, then either set `ANTHROPIC_API_KEY`, or run `npx eve dev` and use `/login` (local development only).
 
 ## Rules
 

@@ -2,6 +2,20 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-11: Agent V2, first slice (repository only, branch `feat/agent-v2-operator`)
+
+Requested by Garrett on 2026-12-11 (Soul.md and the Agent V2 implementation brief). Repository only. Nothing deployed, no production contact, no paid model run. Dev was read with the three Dev agent keys (`tools/list`, `list_clients`) and used by the mock-mode wiring test.
+
+**Agent (`tools/spearlance-agent`):**
+- Identity: `agent/instructions.md` is now the Soul (version 1.0), the one canonical copy. `agent/instructions/capabilities.md` states what is connected today, so the Soul never claims a tool that does not exist (Duda, ClickUp direct, Slack and Drive are listed as not connected).
+- Client scope without an ID: the memory provider resolves the client from what the person wrote (name, distinctive word, domain or ID) against the clients the agent's own key is assigned, recalls that client's approved feedback, and tells the model the scope. Follow-ups keep it; naming another client switches it. New tool `resolve_client` handles partial names and aliases. No model call, no new table, no wider memory read.
+- Tools: default shell and file tools are off for all three agents; web fetch and web search remain (QA: web fetch only). Read allow list widened from 8 to 24 operations for every role. Orchestrator gains task create, update, assign, comment and approval request **on Dev only**; production stays read-only.
+- Content and QA instructions separate website pages, blog posts, email and strategy notes. QA no longer applies website SEO rules to an email.
+
+**Found while checking:** Dev's `fulfillment-mcp` offers 74 tools, not the 92 the manifest records (the Verified Experts tools are on a branch, not on `main`). The README still described file-backed memory and Dev-only connections; corrected.
+
+**Not done:** Duda tools, brand voice and history reads (gaps G1, G2), skills from the Drive folder, evals with a real model, Slack. See the PR description for the order.
+
 ## 2026-12-11: Agent memory and the agent itself on production
 
 Approved by Garrett on 2026-12-11 ("do what you gotta do", "make all the Dev keys work on Prod"), after being shown the steps.

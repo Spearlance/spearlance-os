@@ -1,16 +1,46 @@
 import { defineMcpClientConnection } from "eve/connections";
 import { fulfillmentTarget } from "./environment";
 
+export const isProduction = () => fulfillmentTarget().isProduction;
+
+// Read-only operations, checked against the Dev server's tools/list on 2026-12-11.
+// Every one is refused by the Fulfillment API for a client the key is not assigned
+// to, and for a module that is not active for that client. A name the server does
+// not offer is simply never available.
 export const READ_TOOLS = [
+  // Clients and their records
   "list_clients",
   "get_client_context",
   "list_website_pages",
   "list_buyer_questions",
-  "get_client_tasks",
-  "get_run_status",
   "get_seo_workbook",
+  "get_authority_map",
+  "list_authority_records",
+  "get_record_history",
+  // Website Management
+  "get_website_overview",
+  "get_website_health",
+  "list_monitored_sites",
+  "find_monitored_site",
+  "get_health_reports",
+  "list_check_types",
+  // Local SEO, Google Ads, AI Visibility (summaries; no account or spend operations)
+  "get_local_seo",
+  "get_google_ads",
+  "get_ai_visibility",
+  // Tasks, runs, routines, approvals
+  "get_client_tasks",
+  "get_task_history",
+  "list_task_assignees",
+  "get_run_status",
   "list_routines",
+  "get_routine_history",
+  "check_approval",
 ];
+
+// Task coordination through the existing task operations (outbox, worker, webhook).
+// Dev only: on production the orchestrator stays read-only until a release is approved.
+export const TASK_COORDINATION_TOOLS = ["create_client_task", "update_client_task", "assign_client_task", "add_task_comment", "request_approval"];
 
 /**
  * One Fulfillment MCP connection for one agent identity.

@@ -132,7 +132,36 @@ if (phase === "phase1") {
   console.log(`\n${passed}/${results.length} checks passed`);
   if (process.env.POC_OUT) writeFileSync(process.env.POC_OUT, JSON.stringify({ ran: new Date().toISOString(), eve: "1.11.0", model: "scripted (no provider)", passed, total: results.length, results }, null, 1));
   process.exit(passed === results.length ? 0 : 1);
+} else if (phase === "v2") {
+  // Client scope by name, with no client ID typed. Needs the built server in mock mode, as above.
+  const open = async (message) => {
+    const created = await post("/eve/v1/session", { message });
+    const facts = await waitFor(created.json.sessionId, created.json.deliveryId);
+    return { sessionId: created.json.sessionId, reply: replyText(facts, turnOf(facts, created.json.deliveryId)) };
+  };
+  const named = await open("scope what is open for Demo Construction?");
+  check("a client named without its ID is resolved into the conversation's scope", named.reply.includes(`client_id ${ASSIGNED}`), named.reply);
+  const follow = await say(named.sessionId, "scope and what about the tasks?");
+  check("a follow-up that names no client keeps the scope", follow.reply.includes(`client_id ${ASSIGNED}`), follow.reply);
+
+  const none = await open("scope hello there");
+  check("a conversation that names no client has no scope", /No client resolved/.test(none.reply), none.reply);
+  const other = await say(none.sessionId, "scope what about Sunshine Dental?");
+  check("a client this agent is not assigned never enters the scope", /No client resolved/.test(other.reply) && !other.reply.includes(NOT_ASSIGNED), other.reply);
+
+  const partial = await say(none.sessionId, "resolve constr");
+  const partialText = JSON.stringify(partial.turnFacts);
+  check("resolve_client resolves a partial name to the assigned client", /"resolved":true/.test(partialText) && partialText.includes(ASSIGNED), partial.reply);
+  const pinned = await say(none.sessionId, "scope now carry on");
+  check("the resolved client stays in scope on the next turn", pinned.reply.includes(`client_id ${ASSIGNED}`), pinned.reply);
+  const refused = await say(none.sessionId, "resolve sunshine");
+  const refusedText = JSON.stringify(refused.turnFacts);
+  check("resolve_client finds nothing for a client this agent is not assigned", /"resolved":false/.test(refusedText) && !/Sunshine Dental/.test(refusedText), refused.reply);
+
+  const passed = results.filter((r) => r.pass).length;
+  console.log(`\n${passed}/${results.length} checks passed`);
+  process.exit(passed === results.length ? 0 : 1);
 } else {
-  console.error("usage: node poc/plumbing_test.mjs phase1|phase2");
+  console.error("usage: node poc/plumbing_test.mjs phase1|phase2|v2");
   process.exit(2);
 }

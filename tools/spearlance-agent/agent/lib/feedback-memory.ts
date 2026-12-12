@@ -2,40 +2,44 @@ import { createHash } from "node:crypto";
 import { defineMemoryProvider } from "eve/memory";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { fulfillmentTarget } from "./environment";
+import { resolveScope } from "./client-match";
+import { readPinnedScope, visibleClients } from "./client-scope";
+import { api } from "./fulfillment-api";
 
 // Memory backed by SpearlanceOS (docs/fulfillment/SPEARLANCE-AGENT-EVE.md, section 6).
 // The record lives in Supabase tables agent_conversations, agent_messages and
 // agent_feedback; this provider only calls the Fulfillment API with the agent's
 // own key, so client isolation and "only a person approves" are enforced there.
 //
-//   recall   approved feedback: agency-wide, plus any client whose ID is in the turn's input
+//   recall   the conversation's client scope, and approved feedback: agency-wide plus the clients in scope
 //   capture  the finished conversation, appended to the record after each turn
 //   tools    propose (store feedback as 'proposed'; a person approves it in SpearlanceOS)
 
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-
-const apiUrl = () => fulfillmentTarget().apiUrl;
-
 const HARNESS_NOTES = ["Your connections have more tools than are loaded here."];
 
-type ApiResult = { ok: true; data: Record<string, unknown> } | { ok: false; code: string; message: string };
-
-async function api(keyEnv: string, operation: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<ApiResult> {
-  const token = process.env[keyEnv];
-  if (!token) throw new Error(`${keyEnv} is not set.`);
-  const res = await fetch(apiUrl(), {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ operation, input }),
-    signal,
-  });
-  const json = (await res.json().catch(() => null)) as { ok?: boolean; data?: Record<string, unknown>; error?: { code?: string; message?: string } } | null;
-  if (json?.ok && json.data) return { ok: true, data: json.data };
-  return { ok: false, code: json?.error?.code ?? `HTTP_${res.status}`, message: json?.error?.message ?? "The memory store did not answer." };
-}
+// Text this provider itself puts in front of the model. It is not something a person said.
+const RECALL_MARKS = ["[approved ", "[client scope]"];
 
 type Feedback = { id: string; client_id: string | null; kind: string; text: string; reason: string };
+
+/** What people wrote in a conversation, oldest first: user-role text, without harness notes or this provider's own recall. */
+function personTexts(messages: readonly { role: string; content: unknown }[] | undefined): string[] {
+  const out: string[] = [];
+  for (const m of messages ?? []) {
+    if (m?.role !== "user") continue;
+    let text = "";
+    if (typeof m.content === "string") text = m.content;
+    else if (Array.isArray(m.content)) {
+      for (const part of m.content as Array<Record<string, unknown>>) {
+        if (part?.type === "text" && typeof part.text === "string") text += (text ? "\n" : "") + part.text;
+      }
+    }
+    if (!text.trim()) continue;
+    if (HARNESS_NOTES.some((p) => text.startsWith(p)) || RECALL_MARKS.some((p) => text.trimStart().startsWith(p))) continue;
+    out.push(text);
+  }
+  return out;
+}
 
 /** One stored message from a model message: text, plus the names of any tools it used. */
 function flatten(message: { role: string; content: unknown }): { role: string; content: string; tool_refs: { tool: string }[] } | null {
@@ -82,29 +86,36 @@ export function feedbackMemory(options: { keyEnv: string; canPropose: boolean; r
   return defineMemoryProvider({
     recall: {
       async "turn.started"(ctx) {
-        // Client feedback is recalled only for client IDs that appear in this turn's
-        // input, and only if this agent's key may read that client.
-        const mentioned = [...new Set((JSON.stringify(ctx.turn.input).match(UUID) ?? []).map((id) => id.toLowerCase()))].slice(0, 3);
+        // The scope is the clients named in the latest message from a person that names any:
+        // by name, domain or ID, matched only against the clients this agent's key may read.
+        // A follow-up that names nobody keeps the earlier scope. No model call, and no
+        // other client's feedback is ever requested.
+        const said = personTexts(ctx.messages);
+        const clients = await visibleClients(options.keyEnv, ctx.abortSignal);
+        // A scope pinned by `resolve_client` (an alias or partial name) is weighed in by resolveScope.
+        const scope = resolveScope(said.length ? said : [JSON.stringify(ctx.turn.input ?? "")], clients, readPinnedScope());
+
         const rows = new Map<string, Feedback>();
-        const calls = mentioned.length ? mentioned.map((client_id) => ({ client_id })) : [{}];
-        for (const input of calls) {
-          const out = await api(options.keyEnv, "list_agent_feedback", { ...input, limit: 20 }, ctx.abortSignal);
-          if (!out.ok) {
-            if (out.code === "FORBIDDEN" && "client_id" in input) {
-              // Not a client this agent holds (or not a client ID at all): agency-wide feedback still applies.
-              const agency = await api(options.keyEnv, "list_agent_feedback", { limit: 20 }, ctx.abortSignal);
-              if (agency.ok) for (const f of agency.data.feedback as Feedback[]) rows.set(f.id, f);
-              continue;
-            }
-            throw new Error(`Feedback not recalled: ${out.code} ${out.message}`);
-          }
+        const calls = scope.length ? scope.map((c) => ({ client_id: c.id })) : [{}];
+        for (const call of calls) {
+          const out = await api(options.keyEnv, "list_agent_feedback", { ...call, limit: 20 }, ctx.abortSignal);
+          if (!out.ok) throw new Error(`Feedback not recalled: ${out.code} ${out.message}`);
           for (const f of out.data.feedback as Feedback[]) rows.set(f.id, f);
         }
+        const names = new Map(scope.map((c) => [c.id, c.name]));
         return {
-          messages: [...rows.values()].map((f) => ({
-            id: `feedback:${f.id}`,
-            content: `[approved ${f.kind}${f.client_id ? ` for client ${f.client_id}` : ", agency-wide"}] ${f.text} Reason: ${f.reason}`,
-          })),
+          messages: [
+            {
+              id: "client-scope",
+              content: scope.length
+                ? `[client scope] This conversation is about: ${scope.map((c) => `${c.name} (client_id ${c.id})`).join("; ")}. Resolved from what the person wrote, against the clients you are assigned. Use these IDs. Client feedback applies only to the client it names.`
+                : "[client scope] No client resolved from the conversation. If the request concerns a client, resolve it before reading or writing its records, and never guess an ID.",
+            },
+            ...[...rows.values()].map((f) => ({
+              id: `feedback:${f.id}`,
+              content: `[approved ${f.kind}${f.client_id ? ` for client ${names.get(f.client_id) ?? ""} ${f.client_id}`.replace("  ", " ") : ", agency-wide"}] ${f.text} Reason: ${f.reason}`,
+            })),
+          ],
         };
       },
     },
