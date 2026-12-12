@@ -2,6 +2,17 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-11: Duda draft editing built and tested on the test site (not deployed)
+
+Asked for by Garrett on 2026-12-11 ("know the Duda API inside and out").
+
+- Full Duda developer docs read into `docs/duda-api/` (five reference files plus a README of what the live API actually does).
+- Live write tests on `widget-test` (`9e0e44f4`) only: insert, update, batch, duplicate, move, delete, page SEO fields. Every test element was removed; the test page is back to its original 8 elements. The site was not published.
+- Key finding: Duda's REST update replaces an element's props. A partial body erases the rest. The new tool always reads, merges, writes and reads back.
+- New: `duda_edit` (content agent only) and `duda_schema` (content and QA). Refused on production, refused on any site not in `DUDA_WRITE_SITES`, dry run by default, no publish, no delete, no theme, no custom code, scripts and event handlers refused.
+- Not changed: no Vercel variable, no deployment, no Supabase change. `DUDA_WRITE_SITES` is not set anywhere, so no deployed agent can edit.
+- Open: the approval records only cover publish, spend, dns and public_reply. A recorded approval for draft edits needs a new scope (Dev first). Until then the edit list is the gate and holds only the test site.
+
 ## 2026-12-11: Duda read tool live on the Dev agent
 
 Approved by Garrett on 2026-12-11 (merge PR #71, Preview-only Duda key, redeploy the Dev preview; `widget-test` as the disposable site).

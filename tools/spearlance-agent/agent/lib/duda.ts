@@ -14,13 +14,13 @@ import { api } from "./fulfillment-api";
 //     returned, logged or put in state.
 //   - Output is trimmed: a whole page of element JSON is about 90 KB.
 
-const DUDA_BASE = "https://api.duda.co/api/sites/multiscreen";
-const SITE_ID = /^[A-Za-z0-9_-]{4,64}$/;
-const PAGE_UUID = /^[a-f0-9]{32}$/;
+export const DUDA_BASE = "https://api.duda.co/api/sites/multiscreen";
+export const SITE_ID = /^[A-Za-z0-9_-]{4,64}$/;
+export const PAGE_UUID = /^[a-f0-9]{32}$/;
 const MAX_OUTPUT = 60_000;
 
 type Site = { site_url: string; platform: string; platform_site_id: string | null; monitoring_state: string };
-type Element = {
+export type Element = {
   element_id: string;
   element_type: string;
   name?: string | null;
@@ -31,7 +31,7 @@ type Element = {
   children?: Element[];
 };
 
-async function dudaGet(path: string, signal?: AbortSignal): Promise<unknown> {
+export async function dudaGet(path: string, signal?: AbortSignal): Promise<unknown> {
   const key = process.env.DUDA_API_KEY;
   if (!key) throw new Error("Duda is not connected in this environment (no credential is configured).");
   const res = await fetch(`${DUDA_BASE}${path}`, { method: "GET", headers: { Authorization: `Bearer ${key}`, Accept: "application/json" }, signal });
@@ -48,7 +48,7 @@ async function dudaGet(path: string, signal?: AbortSignal): Promise<unknown> {
  * Only ACTIVE sites count: an agent can propose a monitored site, but only a person can make
  * one active, so an agent cannot map itself onto a site by proposing it.
  */
-async function dudaSitesFor(keyEnv: string, clientId: string, signal?: AbortSignal): Promise<{ site_id: string; site_url: string }[]> {
+export async function dudaSitesFor(keyEnv: string, clientId: string, signal?: AbortSignal): Promise<{ site_id: string; site_url: string }[]> {
   const out = await api(keyEnv, "list_monitored_sites", { client_id: clientId }, signal);
   if (!out.ok) throw new Error(`Client's sites not read: ${out.code} ${out.message}`);
   return ((out.data.sites as Site[] | undefined) ?? [])
@@ -56,7 +56,7 @@ async function dudaSitesFor(keyEnv: string, clientId: string, signal?: AbortSign
     .map((s) => ({ site_id: s.platform_site_id as string, site_url: s.site_url }));
 }
 
-const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+export const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 
 /** Every string in an element's data with its path, e.g. ["props.data.content", "<h1>..."]. */
 function strings(value: unknown, path: string, out: [string, string][] = []): [string, string][] {
@@ -97,7 +97,7 @@ function outline(els: Element[], depth = 0, out: Record<string, unknown>[] = [])
   return out;
 }
 
-function find(els: Element[], id: string): Element | null {
+export function find(els: Element[], id: string): Element | null {
   for (const el of els) {
     if (el.element_id === id) return el;
     const hit = find(el.children ?? [], id);
@@ -117,13 +117,13 @@ const withoutStyle = (el: Element): unknown => ({
   children: (el.children ?? []).map(withoutStyle),
 });
 
-function capped(value: Record<string, unknown>): Record<string, unknown> {
+export function capped(value: Record<string, unknown>): Record<string, unknown> {
   const text = JSON.stringify(value);
   if (text.length <= MAX_OUTPUT) return value;
   return { truncated: true, note: `Result was ${text.length} characters; narrow the read (one element, or a search).`, partial: text.slice(0, MAX_OUTPUT) };
 }
 
-const areaPath = (site: string, area: string) => (area === "header" || area === "footer" ? `/v2/${site}/${area}/elements` : `/v2/${site}/pages/${area}/elements`);
+export const areaPath = (site: string, area: string) => (area === "header" || area === "footer" ? `/v2/${site}/${area}/elements` : `/v2/${site}/pages/${area}/elements`);
 
 /** The read tool for one agent identity. Mount it as agent/tools/duda_read.ts. */
 export function dudaReadTool(keyEnv: string) {

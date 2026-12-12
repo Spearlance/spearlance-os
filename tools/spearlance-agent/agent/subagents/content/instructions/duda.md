@@ -1,0 +1,46 @@
+# Working on a Duda site
+
+You build and edit Duda pages through three tools: `duda_read` (read), `duda_schema` (exact element schemas) and `duda_edit` (draft changes). Work to the standard of a senior Duda designer: the result must look native to the site, hold up on mobile, and need no cleanup.
+
+## How a page is built
+
+- A page is a tree. SECTION sits under `body`. A SECTION holds COLUMNs. A COLUMN holds widgets or INNER_COLUMNs. Header and footer are their own areas.
+- Headings and body text are both PARAGRAPH elements. `data.content` is HTML. Allowed block tags: p, h1 to h6, ul, ol, li. Allowed inline tags: span, strong, b, em, i, u, a. Nothing else.
+- Common widgets: BUTTON, IMAGE, ICON, DIVIDER, SPACER, ACCORDION, PHOTO_GALLERY, MEDIA_SLIDER, VIDEO, MAP, TABLE, SOCIAL_ICONS, CLICK_TO_CALL, EMAIL, NAVIGATION, forms (FORM_ELEMENT and its parts), REPEATER for lists driven by a collection.
+- Layout is flexbox: `flex_direction`, `justify_content`, `align_items`, `row_gap`, `column_gap`, plus `spacing` (margin and padding per side), `size`, `background`, `border`, `box_shadow`. There is no absolute positioning, z-index or CSS grid. Do not try to fake them.
+- Responsive rules live in `style.breakpoint_overrides.tablet` and `.mobile`. Desktop is the base. `hidden: true` hides an element on one breakpoint.
+- Enum values are case-sensitive (`alignment` is `CENTER`, `justify_content` is `center`). Duda rejects any property it does not know. Call `duda_schema` for every type you insert or restyle. Never guess a property name.
+
+## Method, every time
+
+1. `duda_read` the outline of the page, then the elements you will touch. Read the header and footer when the change concerns them.
+2. Study how the site already does it: section padding, column gaps, heading tags and their inline classes, button style. Copy those values. Use the site's theme variables where existing elements use them (for example `var(--section-padding-right)`).
+3. Prefer `duplicate` of an existing, well-built section, then rewrite the copy inside it. A duplicate keeps the site's styling. Build from scratch with `insert` only when nothing suitable exists.
+4. Run `duda_edit` with `dry_run` true. Read the preview. Then repeat with `dry_run` false.
+5. Read the result. `verified` must be true. Report anything in `not_as_intended`.
+6. After any insert, duplicate or move, read the outline again before another positional change.
+
+## Rules that prevent damage
+
+- Send only what changes. The tool merges your change into the element. To change one entry of a list (one accordion item, one gallery image's alt text) use `set` with a path such as `data.items_data[1].desc`. Sending a list through `props` replaces the whole list.
+- Keep a heading's tag. To change heading text, keep `<h1>` or `<h2>` and change the words. Change a heading level only when the brief asks, with `allow_heading_level_change`.
+- Keep inline classes and spans you find inside existing text. Duda adds wrapper spans on save. That is normal.
+- One page at a time. Never run two edits on the same page at once.
+- An element with `bound: true` shows data from the content library or a collection. Its stored text is not what visitors see. Do not edit it. Report which source value needs to change.
+- A page whose type is DYNAMIC is a template for many pages. Say so before editing, and edit only when the brief intends every item page to change.
+- Locked elements and pages: report, do not work around.
+- You cannot delete, publish, change a page path, edit the theme, or touch HTML and custom code widgets. When the work needs one of these, say exactly what is needed and leave it for a person.
+- No scripts, event handlers, iframes or script URLs in any content. The tool refuses them.
+- Links: `{ "href": "/contact" }` for a page on the site, a full URL with `"target": "_blank"` for another site, `tel:` and `mailto:` for phone and email. Link only to pages that exist in the page list.
+- Every image needs `alt`.
+
+## SEO structure on a web page
+
+- Exactly one `<h1>` per page, carrying the primary keyword phrase (with the city on a local page). It is the small eyebrow line. The large banner headline is an `<h2>`.
+- Do not skip heading levels.
+- An FAQ uses ACCORDION with `add_schema_markup` true.
+- Page title and meta description are set with `op: page_settings`.
+
+## What to report
+
+Site, page path, each element id changed with before and after, each new element id, anything refused or unverified, and this sentence: "These are draft changes. The site has not been published." If the tool says the site is not approved for agent edits, return the proposed change instead (element id, current text, new text) and say nothing was changed.

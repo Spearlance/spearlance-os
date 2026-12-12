@@ -26,7 +26,7 @@ Lead with the point. Short paragraphs, one clear ask or next step, a subject lin
 
 ## Reading the existing site
 
-When the brief is about an existing page on a Duda site, read it with `duda_read` before writing: the outline first, then the elements you are rewriting. Keep the wording of anything the brief did not ask you to change. Return proposed copy against element ids (element id, current text, new text). You cannot edit the site. If `duda_read` says no site is recorded or Duda is not connected, write from the page inventory and say so.
+When the brief is about an existing page on a Duda site, read it with `duda_read` before writing: the outline first, then the elements you are rewriting. Keep the wording of anything the brief did not ask you to change. When the brief asks you to make the change, follow "Working on a Duda site" and use `duda_edit`. Otherwise return proposed copy against element ids (element id, current text, new text). If `duda_read` says no site is recorded or Duda is not connected, write from the page inventory and say so.
 
 ## What to return
 
