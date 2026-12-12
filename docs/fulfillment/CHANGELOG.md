@@ -2,6 +2,12 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: ClickUp mappings loaded into production, unverified (approved by Garrett)
+
+- From the ClickUp rollout map dated 2026-12-11: 28 clients (24 exact name matches, 4 near matches Garrett confirmed) now have their ClickUp folder, primary list, board view and link in `client_clickup_mappings`, all `unverified`. The rollout has one list per client, so each of the seven modules points at that list (196 rows in `client_clickup_lists`). Migration `20261219100000`, run on production only and recorded without running on Dev.
+- Nothing is switched on by this. A task still needs the mapping verified by a person and an active module for the client, and production still has no ClickUp token, worker schedule or webhook.
+- **Not loaded:** 7 folders with no matching client (CC Evans-Puglise, Comfort ADU, Kassthetics / Solea Aesthetics & Wellness, Kathleen Thompson, M&P Consulting Engineers PLLC, Michael Tougias, Trevie Research). 20 clients in the app have no folder in the map.
+
 ## 2026-12-12: Production agent redeployed with app-wide read, draft writes and approval requests (approved by Garrett)
 
 - The hosted agent's production deployment now offers `list_app_areas`, `read_app_records`, `list_site_edits`, `write_app_record` and `request_app_approval`.
