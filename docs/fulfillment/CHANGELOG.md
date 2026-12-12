@@ -2,6 +2,20 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: App-wide draft writes for the agent, step 2 (Dev)
+
+Decided by Garrett 2026-12-12: the agent should be able to do just about anything; final approval for publishing, sending to a client and the like stays with a person. Tasks and project management move to ClickUp; the in-app task board is no longer used.
+
+- **One write operation**, `write_app_record`: create or edit one record in one area for one assigned client. 20 areas: blog posts, topics and preferences; ticket notes and ticket triage fields; form submissions; leads; meetings; communication log; Success Hub; quarterly goals; marketing ideas; social posts; website builds and pages; avatars; brand voice; brand guide; business model; quick links. Given to the orchestrator and the content agent on Dev; not to QA.
+- **No new tables.** Migration `20261217100000` adds two functions. The areas, fields and allowed values are a constant inside the database.
+- **The approval line is enforced in the database, not in the prompt.** Refused with APPROVAL_REQUIRED: creating or setting a blog post to anything but draft, editing a scheduled or published post, scheduling a social post or editing one that is approved, scheduled or posted, marking a build launched or a build page approved. Not settable at all: a ticket's status (it notifies the client), publish links, schedule times, the client a record belongs to, a lead's contact details. A ticket message from this operation is always an internal note: the client is not notified and the ticket is not marked answered (tested).
+- **No deletes anywhere.**
+- **Every write is in `fulfillment_audit_log`** with the actor and before and after values.
+- **Old task board:** readable for history, not writable. The agent's guide says tasks live in ClickUp.
+- **Not enforced by the database:** which of the three agents may write. QA is kept out by not being offered the operation; its key would be accepted if it called the service directly. The service has no per-agent role to check yet.
+- **Tested:** database test, 45 checks pass on Dev.
+- **Not done:** the approved half (a person approves, then the agent publishes or sends); site comment replies; knowledge base edits; production.
+
 ## 2026-12-12: App-wide read for the agent, step 1 of running the whole app (Dev)
 
 Decided by Garrett 2026-12-12: the agent is to run the whole app, not only Fulfillment. This is the first step: reading everything. Writing comes area by area.

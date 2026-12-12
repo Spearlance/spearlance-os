@@ -45,6 +45,10 @@ export const READ_TOOLS = [
 
 // Task coordination through the existing task operations (outbox, worker, webhook).
 // Dev only: on production the orchestrator stays read-only until a release is approved.
+// Create and edit draft records across SpearlanceOS (blog drafts, internal ticket notes, leads, meetings...).
+// The database refuses anything that publishes, schedules, sends to a client or deletes. Dev only for now.
+export const APP_WRITE_TOOLS = ["write_app_record"];
+
 export const TASK_COORDINATION_TOOLS = ["create_client_task", "update_client_task", "assign_client_task", "add_task_comment", "request_approval"];
 
 /**

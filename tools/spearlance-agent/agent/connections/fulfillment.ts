@@ -1,4 +1,4 @@
-import { fulfillmentConnection, isProduction, READ_TOOLS, TASK_COORDINATION_TOOLS } from "../lib/fulfillment";
+import { fulfillmentConnection, isProduction, READ_TOOLS, TASK_COORDINATION_TOOLS, APP_WRITE_TOOLS } from "../lib/fulfillment";
 
 // The orchestrator reads everything its key is assigned, and coordinates tasks.
 // It does not record fulfillment work or QA results itself: making belongs to a
@@ -15,7 +15,7 @@ export default fulfillmentConnection({
     "get_agent_conversation",
     "search_agent_messages",
     "list_agent_feedback",
-    ...(isProduction() ? [] : TASK_COORDINATION_TOOLS),
+    ...(isProduction() ? [] : [...TASK_COORDINATION_TOOLS, ...APP_WRITE_TOOLS]),
   ],
   description:
     "SpearlanceOS Fulfillment: the source of truth for clients, their active service modules, pages, buyer questions, SEO workbook, authority, website health, local SEO, ads and AI visibility summaries, tasks, routines and approvals.",
