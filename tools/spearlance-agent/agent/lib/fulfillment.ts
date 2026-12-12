@@ -10,6 +10,8 @@ export const isProduction = () => fulfillmentTarget().isProduction;
 export const READ_TOOLS = [
   // Clients and their records
   "list_clients",
+  // The permanent log of website draft edits made by agents
+  "list_site_edits",
   "get_client_context",
   "list_website_pages",
   "list_buyer_questions",

@@ -5,12 +5,18 @@ import { areaPath, capped, DUDA_BASE, dudaGet, dudaSitesFor, type Element, find,
 import { changedLeaves, deepMerge, headingLevelChange, type Json, setPath, unsafeMarkup } from "./duda-merge";
 import { readManagedCss, unsafeCss, writeManagedCss } from "./duda-render";
 import { isProduction } from "./fulfillment";
+import { api } from "./fulfillment-api";
 
 // Draft editing of a client's Duda site.
 //
 // Hard limits, enforced here and not in a prompt:
-//   - Never on production. Never on a site that is not in DUDA_WRITE_SITES.
-//   - The site comes from the client's ACTIVE monitored site, read with the maker's own key.
+//   - Permission is the client's site record: the agent may edit a site only when it is an ACTIVE
+//     Duda site of a client this agent's key is assigned, read with the maker's own key.
+//     Production additionally needs DUDA_EDITING=on, set when production editing is approved.
+//   - Every write is logged twice in the permanent site edit log: the intent before it is sent
+//     and the result after. No log entry, no write.
+//   - Restore: only to a backup this tool made, at most three hours old, with a reason, after a
+//     safety backup of the current state.
 //   - No publish, no delete, no theme, no path change, no raw HTML or custom widget edits.
 //   - A named backup exists before any write (made here, reused for an hour). No backup, no write.
 //   - Every update is read, merge, write, then read back: Duda's REST update replaces an
@@ -20,9 +26,13 @@ import { isProduction } from "./fulfillment";
 
 const NO_EDIT_TYPES = new Set(["HTML", "CUSTOM_WIDGET", "UNKNOWN"]);
 const MAX_UPDATES = 50;
+const RESTORE_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+/** Keeps a log entry inside the log's size limit. */
+const fit = (v: unknown): Record<string, unknown> => { const t = JSON.stringify(v ?? {}); return t.length <= 150_000 ? ((v ?? {}) as Record<string, unknown>) : { truncated: true, size: t.length, preview: t.slice(0, 100_000) }; };
 
-async function dudaSend(method: "PUT" | "POST", path: string, body: unknown, signal?: AbortSignal): Promise<{ status: number; json: any; text: string }> {
-  if (/publish|\/delete|restore|reset|switchTemplate/i.test(path) || (/backups/i.test(path) && !/^\/backups\/[A-Za-z0-9_-]+\/create$/.test(path))) throw new Error("Refused: this tool has no publish, delete or site-level operation.");
+async function dudaSend(method: "PUT" | "POST", path: string, body: unknown, signal?: AbortSignal, allowRestore = false): Promise<{ status: number; json: any; text: string }> {
+  const isRestore = allowRestore && method === "POST" && /^\/backups\/[A-Za-z0-9_-]+\/restore\/agent_pre_edit_[A-Za-z0-9_]{1,60}$/.test(path);
+  if (!isRestore && (/publish|\/delete|restore|reset|switchTemplate/i.test(path) || (/backups/i.test(path) && !/^\/backups\/[A-Za-z0-9_-]+\/create$/.test(path)))) throw new Error("Refused: this tool has no publish, delete or site-level operation.");
   const key = process.env.DUDA_API_KEY;
   if (!key) throw new Error("Duda is not connected in this environment (no credential is configured).");
   const res = await fetch(`${DUDA_BASE}${path}`, { method, headers: { Authorization: `Bearer ${key}`, Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
@@ -37,12 +47,12 @@ async function dudaSend(method: "PUT" | "POST", path: string, body: unknown, sig
 // A backup made by this tool in the last hour is reused, so one piece of work does not use up the
 // site's 50 manual backups. If the backup cannot be made, nothing is written.
 const BACKUP_REUSE_MS = 60 * 60 * 1000;
-async function ensureBackup(site: string, signal?: AbortSignal): Promise<{ ok: true; name: string; reused: boolean } | { ok: false; reason: string }> {
+async function ensureBackup(site: string, signal?: AbortSignal, fresh?: string): Promise<{ ok: true; name: string; reused: boolean } | { ok: false; reason: string }> {
   try {
     const list = (await dudaGet(`/backups/${site}`, signal)) as unknown as { date?: string; name?: string }[];
     const recent = (Array.isArray(list) ? list : []).filter((b) => b.name?.startsWith("agent_pre_edit_") && b.date && Date.now() - Date.parse(`${b.date}Z`) < BACKUP_REUSE_MS).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
-    if (recent?.name) return { ok: true, name: recent.name, reused: true };
-    const name = `agent_pre_edit_${new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)}`;
+    if (recent?.name && !fresh) return { ok: true, name: recent.name, reused: true };
+    const name = `${fresh ?? "agent_pre_edit"}_${new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)}`;
     const res = await dudaSend("POST", `/backups/${site}/create`, { name }, signal);
     if (res.status >= 300 || !res.json?.backup_name) return { ok: false, reason: `Duda could not create a backup (HTTP ${res.status}). ${res.text}` };
     return { ok: true, name: res.json.backup_name, reused: false };
@@ -70,12 +80,14 @@ const elementNode: z.ZodType<any> = z.lazy(() =>
 export function dudaEditTool(keyEnv: string) {
   return defineTool({
     description:
-      "Change a client's Duda site IN DRAFT: update elements (content, every Design value, custom classes), insert a new element or whole section, duplicate or move an element, set a page's title and SEO fields, or set the page's custom CSS for those classes. It never publishes and cannot delete. Always run with dry_run true first (the default), read the preview, then repeat with dry_run false. Read the page with duda_read before any change and load duda_schema for the element types you touch. Updates are merged into the element for you: send only what changes. One page at a time; never run two edits on the same page at once.",
+      "Change a client's Duda site IN DRAFT: update elements (content, every Design value, custom classes), insert a new element or whole section, duplicate or move an element, set a page's title and SEO fields, or set the page's custom CSS for those classes. It never publishes and cannot delete. Always run with dry_run true first (the default), read the preview, then repeat with dry_run false. Read the page with duda_read before any change and load duda_schema for the element types you touch. Updates are merged into the element for you: send only what changes. One page at a time; never run two edits on the same page at once. Every write takes a backup first and is recorded in the permanent edit log. op restore returns the whole site draft to a backup this tool made in the last three hours: use it only when an edit damaged the page and cannot be fixed forward, with backup_name and reason, area 'site'.",
     inputSchema: z.object({
       client_id: z.string().regex(CLIENT_ID),
       site_id: z.string().regex(SITE_ID).optional().describe("Only when the client has more than one Duda site."),
-      op: z.enum(["update", "insert", "duplicate", "move", "page_settings", "page_css"]),
-      area: z.string().describe("A page UUID, or 'header' or 'footer'. For page_settings: the page UUID."),
+      op: z.enum(["update", "insert", "duplicate", "move", "page_settings", "page_css", "restore"]),
+      area: z.string().describe("A page UUID, or 'header' or 'footer'. For page_settings: the page UUID. For restore: 'site'."),
+      backup_name: z.string().max(80).optional().describe("For op restore: the backup this tool named in the edit's result (agent_pre_edit_...)."),
+      reason: z.string().min(10).max(600).optional().describe("For op restore: what the edit broke, in a sentence."),
       dry_run: z.boolean().default(true).describe("true = show exactly what would change and send nothing. false = write the draft change."),
       updates: z.array(z.object({
         element_id: z.string().max(64),
@@ -95,26 +107,57 @@ export function dudaEditTool(keyEnv: string) {
     async execute(input, ctx) {
       const signal = ctx.abortSignal;
       const refuse = (reason: string, extra: Record<string, unknown> = {}) => ({ ok: false, changed: false, reason, ...extra });
-      if (isProduction()) return refuse("Duda editing is not enabled on production. Return a proposed change instead.");
+      if (isProduction() && process.env.DUDA_EDITING !== "on") return refuse("Duda editing is not switched on in production yet. Return a proposed change instead.");
       const sites = await dudaSitesFor(keyEnv, input.client_id, signal);
       if (!sites.length) return refuse("No active Duda site is recorded for this client. A person has to add or activate the mapping.");
       const site = input.site_id ? sites.find((s) => s.site_id === input.site_id) : sites.length === 1 ? sites[0] : null;
       if (!site) return refuse(input.site_id ? "That site is not recorded for this client." : "This client has more than one Duda site. Pass site_id.", { sites });
-      const allowed = (process.env.DUDA_WRITE_SITES ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-      if (!allowed.includes(site.site_id)) return refuse("This site is not approved for agent edits. Return a proposed change (element id, before, after) instead.");
       const s = site.site_id;
       const draftNote = "Draft only. Nothing is live until a person publishes the site. Anyone with the editor open must reload before editing, or their save can overwrite this.";
 
-      const backupGate = async () => {
-        const b = await ensureBackup(s, signal);
-        return b.ok ? { backup: { name: b.name, reused: b.reused } } : { refusal: refuse(`No backup, no write. ${b.reason} Stop and report this.`) };
+      let pageInfo: Record<string, any> | null = null;
+      // One edit = one key in the permanent log: an intent row before the write, a result row after.
+      const editKey = crypto.randomUUID();
+      let logged: { summary: string; backup: string } | null = null;
+      const logRow = (phase: "intent" | "result" | "restore", summary: string, backup: string, details: unknown, outcome?: string) =>
+        api(keyEnv, "record_site_edit", {
+          client_id: input.client_id, site_id: s, edit_key: editKey, phase, operation: input.op, summary: summary.slice(0, 1900),
+          ...(outcome ? { outcome } : {}), page_ref: input.area, ...(pageInfo?.path !== undefined ? { page_path: String(pageInfo.path) } : {}),
+          backup_name: backup, details: fit(details), ...(ctx.session?.id ? { session_key: String(ctx.session.id) } : {}),
+          environment: isProduction() ? "production" : "dev",
+        }, signal);
+      const backupGate = async (what: { summary: string; details?: unknown }, fresh?: string) => {
+        const b = await ensureBackup(s, signal, fresh);
+        if (!b.ok) return { refusal: refuse(`No backup, no write. ${b.reason} Stop and report this.`) };
+        const rec = await logRow("intent", what.summary, b.name, what.details ?? {});
+        if (!rec.ok) return { refusal: refuse(`No log entry, no write. The edit log did not accept the entry (${rec.code}: ${rec.message}). Stop and report this.`, { backup: { name: b.name, reused: b.reused } }) };
+        logged = { summary: what.summary, backup: b.name };
+        return { backup: { name: b.name, reused: b.reused } };
       };
+
+      const run = async (): Promise<Record<string, any>> => {
+      // ---- restore ---------------------------------------------------------
+      if (input.op === "restore") {
+        if (!input.backup_name || !/^agent_pre_edit_[A-Za-z0-9_]{1,60}$/.test(input.backup_name)) return refuse("Restore goes only to a backup this tool made before an edit (agent_pre_edit_...). For any other backup, ask a person.");
+        if (!input.reason) return refuse("Pass reason: what the edit broke.");
+        const list = (await dudaGet(`/backups/${s}`, signal)) as unknown as { date?: string; name?: string }[];
+        const b = (Array.isArray(list) ? list : []).find((x) => x.name === input.backup_name);
+        if (!b?.date) return refuse("That backup is not on this site.", { backups: (Array.isArray(list) ? list : []).filter((x) => x.name?.startsWith("agent_pre_edit_")).slice(0, 10) });
+        const age = Date.now() - Date.parse(`${b.date}Z`);
+        if (!(age >= 0 && age <= RESTORE_MAX_AGE_MS)) return refuse("That backup is more than three hours old. Restoring it would undo too much other work. Ask a person.");
+        const warning = `A restore returns the WHOLE site draft to ${b.date} UTC (${Math.round(age / 60000)} minutes ago). Every change made since then by anyone, on any page, is undone, including your own earlier edits. The published site is not touched.`;
+        if (input.dry_run) return { ok: true, changed: false, dry_run: true, site, would_restore: { backup: b.name, made_at_utc: b.date }, warning, note: "Nothing was sent. Repeat with dry_run false to restore." };
+        const gate = await backupGate({ summary: `Restore site draft to backup ${b.name}: ${input.reason}`, details: { restore_to: b.name, backup_made_at_utc: b.date, reason: input.reason } }, "agent_pre_restore");
+        if (gate.refusal) return gate.refusal;
+        const res = await dudaSend("POST", `/backups/${s}/restore/${b.name}`, {}, signal, true);
+        if (res.status >= 300) return refuse(`Duda refused the restore (HTTP ${res.status}). Nothing was restored. ${res.text}`);
+        return { ok: true, changed: true, restored: true, site, restored_to: { backup: b.name, made_at_utc: b.date }, state_before_restore_saved_as: gate.backup.name, warning, note: "The site draft is back to that backup. Read the page again before any further work: every element id and value may differ from what you read earlier. Report the restore, the reason and both backup names." };
+      }
 
       const area = input.area;
       const isPage = PAGE_UUID.test(area);
       if (!isPage && area !== "header" && area !== "footer") return refuse("area must be a page UUID, 'header' or 'footer'.");
 
-      let pageInfo: Record<string, any> | null = null;
       if (isPage) {
         pageInfo = (await dudaGet(`/${s}/pages/${area}`, signal)) as Record<string, any>;
         if (pageInfo.client_locked) return refuse("This page is locked. Report it; do not unlock.");
@@ -132,7 +175,7 @@ export function dudaEditTool(keyEnv: string) {
         const diff = changedLeaves(before as Json, next as Json);
         if (!diff.length) return { ok: true, changed: false, reason: "Nothing to change: the page already has these values." };
         if (input.dry_run) return { ok: true, changed: false, dry_run: true, site, page: { uuid: area, path: pageInfo.path }, would_change: diff, note: "Nothing was sent. Repeat with dry_run false to write the draft." };
-        const gate = await backupGate();
+        const gate = await backupGate({ summary: `Page settings on /${pageInfo.path}`, details: { changes: diff } });
         if (gate.refusal) return gate.refusal;
         // Duda replaces the whole seo object: send every existing key (og_image and others) or it is cleared.
         const res = await dudaSend("PUT", `/${s}/pages/${area}`, { title: next.title, seo: { ...(pageInfo.seo ?? {}), title: next.seo.title ?? "", description: next.seo.description ?? "", no_index: next.seo.no_index } }, signal);
@@ -156,7 +199,7 @@ export function dudaEditTool(keyEnv: string) {
         const nextHeader = writeManagedCss(header, input.css);
         if ((before ?? "") === input.css.trim()) return { ok: true, changed: false, reason: "Nothing to change: the page already has this CSS." };
         if (input.dry_run) return capped({ ok: true, changed: false, dry_run: true, site, page: { uuid: area, path: pageInfo.path }, would_change: { before, after: input.css.trim() || null, other_head_code_kept: header.length - (before ? before.length : 0) > 80 }, note: "Nothing was sent. Repeat with dry_run false to write the draft." });
-        const gate = await backupGate();
+        const gate = await backupGate({ summary: `Page CSS on /${pageInfo.path}`, details: { css_before: before, css_after: input.css.trim() || null } });
         if (gate.refusal) return gate.refusal;
         const res = await dudaSend("PUT", `/${s}/pages/${area}`, { header_html: nextHeader }, signal);
         if (res.status >= 300) return refuse(`Duda refused the page update (HTTP ${res.status}). ${res.text}`);
@@ -215,7 +258,7 @@ export function dudaEditTool(keyEnv: string) {
           ...(p.classes ? { custom_class_names: p.classes } : {}),
           ...(p.el.connected_data && Object.keys(p.el.connected_data as object).length ? { connected_data: p.el.connected_data } : {}),
         })) };
-        const gate = await backupGate();
+        const gate = await backupGate({ summary: `Update ${plan.length} element(s): ${plan.map((p) => `${p.el.element_type} ${p.el.element_id}`).join(", ")}`, details: { changes: preview } });
         if (gate.refusal) return gate.refusal;
         const res = await dudaSend("PUT", `${base}/batch`, body, signal);
         if (res.status >= 300) return refuse(`Duda refused the update (HTTP ${res.status}). Nothing was changed. ${res.text}`);
@@ -246,7 +289,7 @@ export function dudaEditTool(keyEnv: string) {
         const bad = unsafeMarkup(input.element as Json);
         if (bad.length) return refuse("Unsafe content refused.", { problems: bad });
         if (input.dry_run) return capped({ ok: true, changed: false, dry_run: true, site, area, would_insert: { parent_id: input.parent_id, before: input.next_sibling_id ?? "(last)", element_types: types }, note: "Nothing was sent. Repeat with dry_run false to write the draft." });
-        const gate = await backupGate();
+        const gate = await backupGate({ summary: `Insert ${input.element.element_type} (${types.length} element(s)) under ${input.parent_id}`, details: { parent_id: input.parent_id, next_sibling_id: input.next_sibling_id ?? null, element: input.element } });
         if (gate.refusal) return gate.refusal;
         const res = await dudaSend("POST", base, { ...input.element, parent_id: input.parent_id, ...(input.next_sibling_id ? { next_sibling_id: input.next_sibling_id } : {}) }, signal);
         if (res.status >= 300 || !res.json?.element_id) return refuse(`Duda refused the insert (HTTP ${res.status}). Nothing was added. ${res.text}`);
@@ -262,7 +305,7 @@ export function dudaEditTool(keyEnv: string) {
       if (input.op === "duplicate") {
         if (input.parent_id && !parentOk(input.parent_id)) return refuse("parent_id is not in this area.");
         if (input.dry_run) return { ok: true, changed: false, dry_run: true, site, area, would_duplicate: { element_id: el.element_id, element_type: el.element_type, elements: flatten([el]).length }, note: "Nothing was sent." };
-        const gate = await backupGate();
+        const gate = await backupGate({ summary: `Duplicate ${el.element_type} ${el.element_id}`, details: { element_id: el.element_id, parent_id: input.parent_id ?? null } });
         if (gate.refusal) return gate.refusal;
         const res = await dudaSend("POST", `${base}/${el.element_id}/duplicate`, input.parent_id ? { parent_id: input.parent_id } : {}, signal);
         if (res.status >= 300 || !res.json?.element_id) return refuse(`Duda refused the duplicate (HTTP ${res.status}). ${res.text}`);
@@ -273,12 +316,28 @@ export function dudaEditTool(keyEnv: string) {
       if (!parentOk(input.parent_id)) return refuse("move needs parent_id: a container in this area, or 'body' / 'header' / 'footer' for a section.");
       if (input.next_sibling_id && !find(tree, input.next_sibling_id)) return refuse("next_sibling_id is not in this area.");
       if (input.dry_run) return { ok: true, changed: false, dry_run: true, site, area, would_move: { element_id: el.element_id, to_parent: input.parent_id, before: input.next_sibling_id ?? "(last)" }, note: "Nothing was sent." };
-      const gate = await backupGate();
+      const gate = await backupGate({ summary: `Move ${el.element_type} ${el.element_id} to ${input.parent_id}`, details: { element_id: el.element_id, from_parent: el.parent_id ?? null, to_parent: input.parent_id, before: input.next_sibling_id ?? null } });
       if (gate.refusal) return gate.refusal;
       const res = await dudaSend("POST", `${base}/${el.element_id}/move`, { parent_id: input.parent_id, ...(input.next_sibling_id ? { next_sibling_id: input.next_sibling_id } : {}) }, signal);
       if (res.status >= 300) return refuse(`Duda refused the move (HTTP ${res.status}). ${res.text}`);
       const now = find(await read(), el.element_id);
       return { ok: true, changed: true, verified: !!now && now.parent_id === input.parent_id, backup: gate.backup, site, area, moved: { element_id: el.element_id, parent_id: now?.parent_id ?? null, next_sibling_id: (now as any)?.next_sibling_id ?? null }, note: `${draftNote} Positions shifted: read the outline again before another positional change.` };
+      };
+
+      let result: Record<string, any>;
+      try { result = await run(); }
+      catch (e) {
+        if (!logged) throw e;
+        result = { ok: false, changed: null, reason: `The tool failed after the edit was started: ${(e as Error).message}. Read the page to see what was written.` };
+      }
+      const started = logged as { summary: string; backup: string } | null;
+      if (started) {
+        const outcome = result.restored ? "restored" : result.changed === false ? "failed" : result.ok && (result.verified ?? result.all_verified ?? true) ? "applied" : "partial";
+        const { note: _note, ...kept } = result;
+        const rec = await logRow(input.op === "restore" ? "restore" : "result", started.summary, started.backup, kept, outcome).catch((e) => ({ ok: false as const, code: "ERROR", message: String((e as Error).message) }));
+        result.log = rec.ok ? { edit_key: editKey, recorded: true } : { edit_key: editKey, recorded: false, warning: `The result was NOT recorded in the edit log (${rec.code}). The intent entry exists. Report this.` };
+      }
+      return result;
     },
   });
 }

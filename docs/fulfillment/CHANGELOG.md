@@ -2,6 +2,18 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: Site edit log, permission by site record, guarded restore, blog skills (Dev)
+
+Decided by Garrett 2026-12-12: an agent may edit a Duda site when it has access to it; back up before, check the preview after, restore the backup if the edit was destructive; keep an immutable log of edits.
+
+- **Edit log (new table, Dev only so far):** `site_edit_log`, migration `20261215100000`. One row before each write (intent) and one after (result); a restore is its own row. No role can write the table directly; rows are written only by `fulfillment_record_site_edit`, which checks the caller, the client, and that the site is an active site of that client. UPDATE, DELETE and TRUNCATE are refused by trigger for every role, including the database owner (tested). A database owner could still drop the trigger or the table; nothing in Postgres prevents that. `record_site_edit` is not offered to models as a tool; `list_site_edits` is, for all three agents. Database test: 24 checks pass on Dev. `fulfillment-api` and `fulfillment-mcp` redeployed to Dev.
+- **Permission:** `DUDA_WRITE_SITES` is gone. The content agent may edit any active Duda site of a client its key is assigned. Production still refuses until `DUDA_EDITING=on` is set there, which is a separate approval (and production has no Duda credential yet).
+- **No log, no write:** the edit tool records the intent after the backup and before sending. If the log refuses, nothing is sent.
+- **Restore:** `duda_edit` op `restore`, only to a backup the tool made (`agent_pre_edit_*`), at most three hours old, with a reason, after a safety backup (`agent_pre_restore_*`). Tested on the test site: a heading edit was written, restored, and read back as the original. A restore returns the whole site draft, so it also undoes anyone else's changes since the backup; the tool says so in its dry run. This replaces the earlier rule to ask Garrett before any restore, for the agent's own just-made backups only.
+- **Blog writing:** `blog-writing` skill for the writer and `blog-qa` for QA, built from `docs/skills/blog-quality-system.md`. Two calls made where the sources disagreed, both mine and open to correction: length follows the client's plan, else 1,500 to 2,000 words, never padded; the "spoken language, nothing that sounds like AI" rule now applies to client blogs by default.
+- **Skills in the repo:** the 15 skill documents from the shared Drive folder are copied to `docs/skills/` (reference copies; Drive stays the source of truth).
+- **Not done:** promotion of the migration and functions to production; a screen in SpearlanceOS to read the log; any real-model run of the blog skills.
+
 ## 2026-12-12: Duda editor study; writer-to-QA screenshot loop proved on Dev
 
 - **Loop proved (real models, test site):** the writer fixed the FAQ layout defect as a draft (column width 100%, heading matched to the accordion's 820px block), checked itself with screenshots, and QA independently passed it at desktop, laptop, tablet and mobile. Backup `agent_pre_edit_css_test_1797037838203` was reused under the one-hour rule. PR #75 merged.

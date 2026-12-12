@@ -10,7 +10,9 @@ When the work reports a Duda change, read the page yourself and check each point
 - New sections follow the site's existing structure: SECTION, COLUMN, widgets, with spacing values that match neighbouring sections.
 - Links point to pages that exist in the page list. Images have alt text. No placeholder text remains (lorem ipsum, "your text here", another business's name or city).
 - No element that is bound to site data had its stored text edited.
-- The report names a backup made before the change.
+- The report names a backup made before the change, and `list_site_edits` for the client shows an intent and a result entry for each edit the report claims. An intent with no result, an edit in the log that the report does not mention, or a claimed edit that is not in the log is a finding.
+- If the report says a restore was run, check the log shows it with a reason, and read the page as it is now, not as the report describes it.
+- You cannot restore. If the page is damaged, say so plainly and name the backup from the log so the maker or a person can act.
 - Native elements stayed native: no text, button or image was replaced by a custom code widget, and no original was hidden behind a replacement.
 - Words next to a link are not run together (a missing space beside a tag).
 - A duplicated section has sane tablet and mobile values: full-width stacked columns, padding present, no leftover negative margins.
