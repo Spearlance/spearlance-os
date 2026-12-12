@@ -15,7 +15,11 @@ export default fulfillmentConnection({
     "get_agent_conversation",
     "search_agent_messages",
     "list_agent_feedback",
-    ...(isProduction() ? [] : [...TASK_COORDINATION_TOOLS, ...APP_WRITE_TOOLS, ...APP_APPROVAL_TOOLS]),
+    // Draft writes and approval requests: both environments (production approved 2026-12-12).
+    ...APP_WRITE_TOOLS,
+    ...APP_APPROVAL_TOOLS,
+    // Task creation stays Dev only: production has no ClickUp mapping or worker yet, and switching it on is its own approval.
+    ...(isProduction() ? [] : TASK_COORDINATION_TOOLS),
   ],
   description:
     "SpearlanceOS Fulfillment: the source of truth for clients, their active service modules, pages, buyer questions, SEO workbook, authority, website health, local SEO, ads and AI visibility summaries, tasks, routines and approvals.",

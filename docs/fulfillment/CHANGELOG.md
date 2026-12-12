@@ -2,6 +2,13 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: Production agent redeployed with app-wide read, draft writes and approval requests (approved by Garrett)
+
+- The hosted agent's production deployment now offers `list_app_areas`, `read_app_records`, `list_site_edits`, `write_app_record` and `request_app_approval`.
+- **Works in production now:** reading every area for the orchestrator's assigned clients, and draft writes by the orchestrator.
+- **Does not work yet, and why:** approval requests need a task, and tasks cannot be created in production (no client has a verified ClickUp mapping there, and the worker is not scheduled). Task operations stay off in the production agent. The content and QA accounts have no clients assigned in production, so the writer cannot save and QA cannot read there.
+- **Unchanged:** Duda editing is off in production.
+
 ## 2026-12-12: Promoted to production (approved by Garrett)
 
 - **Database (`chikljxwgiskyjsnjelf`):** migrations `20261215100000` (site edit log), `20261216100000` (app read), `20261217100000` (app write), `20261218100000` (approval loop, roles) and `20261218110000` (QA account role) applied in order. Before applying: no tasks, approvals or QA requests existed there, and the two existing functions the loop migration changes matched what it expects. After: all objects present, all 158 writable field names match production's tables, the log table and the internal functions are closed to signed-in callers.
