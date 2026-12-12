@@ -12,6 +12,9 @@ export const READ_TOOLS = [
   "list_clients",
   // The permanent log of website draft edits made by agents
   "list_site_edits",
+  // The rest of a client's records in SpearlanceOS (tasks, blog, tickets, leads, meetings, brand...)
+  "list_app_areas",
+  "read_app_records",
   "get_client_context",
   "list_website_pages",
   "list_buyer_questions",

@@ -2,6 +2,17 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: App-wide read for the agent, step 1 of running the whole app (Dev)
+
+Decided by Garrett 2026-12-12: the agent is to run the whole app, not only Fulfillment. This is the first step: reading everything. Writing comes area by area.
+
+- **Two read operations** in the Fulfillment service: `list_app_areas` and `read_app_records`, offered to all three agents. 43 areas: tasks and comments, blog posts, topics, schedule and preferences, tickets and messages, site comments, form submissions, leads, meetings, communication logs, Success Hub, quarterly goals, Launchpad, business model, brand guide and voice, avatars, mood boards, assets, social posts and schedule, marketing ideas and flows, reports, SEO reports and rankings, optimization recommendations, speed audits, Clarity weekly reports, conversion events, website builds and pages, daily action plans, quick links, bug reports, and the published knowledge base and SOPs.
+- **No new tables.** Migration `20261216100000` adds four functions. The list of areas is a constant inside the database; a caller cannot name a table.
+- **Limits:** one assigned client per read (the knowledge base is the only area without a client). Not readable at all: accounts, roles, billing, pricing, keys, webhook tokens, invitations, admin audit logs, tool logins (`marketing_tools`), client contacts, domain accounts, integration configs. Fields whose names look like credentials, tokens, embeddings, IP address, browser, ad click ids or cost are removed from every row.
+- **A choice to confirm:** leads and website form submissions are readable, including the lead's or submitter's own name, email and phone. The agent cannot work a lead without them, but it puts those details in front of the model.
+- **Tested:** database test, 32 checks pass on Dev (isolation between clients, refused areas, field removal, literal search). Every area read with the Dev agent key. `fulfillment-api` and `fulfillment-mcp` redeployed to Dev.
+- **Not done:** any write outside Fulfillment; production.
+
 ## 2026-12-12: Site edit log, permission by site record, guarded restore, blog skills (Dev)
 
 Decided by Garrett 2026-12-12: an agent may edit a Duda site when it has access to it; back up before, check the preview after, restore the backup if the edit was destructive; keep an immutable log of edits.
