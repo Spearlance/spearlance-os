@@ -2,6 +2,15 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: Screenshot tool for the writer and QA agents (Dev preview only)
+
+- **What:** `duda_screenshot` opens Duda's preview of a page's saved draft in a headless browser on the agent's own server and returns pictures at desktop 1440, laptop 1024, tablet 820, mobile 390 and small mobile 360, for one element or the whole page, plus measured facts (sideways scroll, elements past the edge, broken images, tiny text, small tap targets). Read only: one address, host taken from Duda's site record, other navigation and all non-GET requests blocked, nothing clicked or submitted.
+- **Time and visitor dependent content:** the browser is on a server in another place and time zone. Countdowns, counters, dates, opening hours, maps, cookie banners and third-party frames are listed under `time_or_visitor_dependent` and both guides say they are never a failure, only "needs a person to confirm".
+- **Proved on Dev:** PR #74's styling tools were deployed to the Dev preview first. Then, on the screenshot build, QA (real model) took screenshots of the test FAQ section at all five widths and failed it for a real defect the text-only checks had missed: the column has no width, so on desktop, laptop and tablet the FAQ sits in the left ~45% of the section. It passed mobile, and did not fail the calendar frame's content.
+- **Build notes:** `playwright-core` and `@sparticuz/chromium` must be listed in `build.externalDependencies` on the root agent or the browser cannot find its files. Images go back to the model as `{type:"file", data:{type:"data", data: base64}, mediaType}` parts.
+- **Not covered:** hover, animation, open accordions and menus, form submission. Listed as open for a person.
+- **State:** Dev `EVE_AGENT_URL` points at the preview built from this branch. Production agent unchanged.
+
 ## 2026-12-12: Duda styling, layers and rendered checks (built, not deployed)
 
 Asked for by Garrett on 2026-12-11 after the first real edit showed the agents could not see or match a site's styling.
