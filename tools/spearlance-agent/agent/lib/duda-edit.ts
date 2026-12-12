@@ -1,0 +1,253 @@
+import { defineTool } from "eve/tools";
+import { z } from "zod";
+import { CLIENT_ID } from "./client-match";
+import { areaPath, capped, DUDA_BASE, dudaGet, dudaSitesFor, type Element, find, PAGE_UUID, SITE_ID } from "./duda";
+import { changedLeaves, deepMerge, headingLevelChange, type Json, setPath, unsafeMarkup } from "./duda-merge";
+import { isProduction } from "./fulfillment";
+
+// Draft editing of a client's Duda site.
+//
+// Hard limits, enforced here and not in a prompt:
+//   - Never on production. Never on a site that is not in DUDA_WRITE_SITES.
+//   - The site comes from the client's ACTIVE monitored site, read with the maker's own key.
+//   - No publish, no delete, no theme, no path change, no raw HTML or custom widget edits.
+//   - A named backup exists before any write (made here, reused for an hour). No backup, no write.
+//   - Every update is read, merge, write, then read back: Duda's REST update replaces an
+//     element's props, so a partial body would erase the rest of the element.
+//   - Scripts, event handlers and script URLs are refused before anything is sent.
+//   - dry_run is the default. A real write has to be asked for.
+
+const NO_EDIT_TYPES = new Set(["HTML", "CUSTOM_WIDGET", "UNKNOWN"]);
+const MAX_UPDATES = 50;
+
+async function dudaSend(method: "PUT" | "POST", path: string, body: unknown, signal?: AbortSignal): Promise<{ status: number; json: any; text: string }> {
+  if (/publish|\/delete|restore|reset|switchTemplate/i.test(path) || (/backups/i.test(path) && !/^\/backups\/[A-Za-z0-9_-]+\/create$/.test(path))) throw new Error("Refused: this tool has no publish, delete or site-level operation.");
+  const key = process.env.DUDA_API_KEY;
+  if (!key) throw new Error("Duda is not connected in this environment (no credential is configured).");
+  const res = await fetch(`${DUDA_BASE}${path}`, { method, headers: { Authorization: `Bearer ${key}`, Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  const text = await res.text();
+  let json: any = null;
+  try { json = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
+  if (res.status === 429) throw new Error("Duda rate limit reached. Wait before writing again; do not loop.");
+  return { status: res.status, json, text: text.slice(0, 400) };
+}
+
+// Garrett's standing rule (2026-09-24): no Duda write without a named backup, and report its name.
+// A backup made by this tool in the last hour is reused, so one piece of work does not use up the
+// site's 50 manual backups. If the backup cannot be made, nothing is written.
+const BACKUP_REUSE_MS = 60 * 60 * 1000;
+async function ensureBackup(site: string, signal?: AbortSignal): Promise<{ ok: true; name: string; reused: boolean } | { ok: false; reason: string }> {
+  try {
+    const list = (await dudaGet(`/backups/${site}`, signal)) as unknown as { date?: string; name?: string }[];
+    const recent = (Array.isArray(list) ? list : []).filter((b) => b.name?.startsWith("agent_pre_edit_") && b.date && Date.now() - Date.parse(`${b.date}Z`) < BACKUP_REUSE_MS).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+    if (recent?.name) return { ok: true, name: recent.name, reused: true };
+    const name = `agent_pre_edit_${new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)}`;
+    const res = await dudaSend("POST", `/backups/${site}/create`, { name }, signal);
+    if (res.status >= 300 || !res.json?.backup_name) return { ok: false, reason: `Duda could not create a backup (HTTP ${res.status}). ${res.text}` };
+    return { ok: true, name: res.json.backup_name, reused: false };
+  } catch (e) {
+    return { ok: false, reason: `Backup failed: ${(e as Error).message}` };
+  }
+}
+
+const propsOf = (el: Element): Json => ({ data: (el.props?.data ?? {}) as Json, style: (el.props?.style ?? null) as Json });
+const clip = (v: Json): Json => (typeof v === "string" && v.length > 400 ? `${v.slice(0, 400)}... (${v.length} chars)` : v);
+const flatten = (els: Element[], out: Element[] = []): Element[] => { for (const e of els) { out.push(e); flatten(e.children ?? [], out); } return out; };
+
+const elementNode: z.ZodType<any> = z.lazy(() =>
+  z.object({
+    element_type: z.string().regex(/^[A-Z_]{3,40}$/),
+    name: z.string().max(120).optional(),
+    props: z.object({ data: z.record(z.string(), z.any()).optional(), style: z.record(z.string(), z.any()).optional() }).optional(),
+    connected_data: z.record(z.string(), z.any()).optional(),
+    children: z.array(elementNode).max(40).optional(),
+  }).strict(),
+);
+
+/** The draft editing tool for the maker identity. Mounted for the maker (content) subagent only. */
+export function dudaEditTool(keyEnv: string) {
+  return defineTool({
+    description:
+      "Change a client's Duda site IN DRAFT: update elements, insert a new element or whole section, duplicate or move an element, or set a page's title and SEO fields. It never publishes and cannot delete. Always run with dry_run true first (the default), read the preview, then repeat with dry_run false. Read the page with duda_read before any change and load duda_schema for the element types you touch. Updates are merged into the element for you: send only what changes. One page at a time; never run two edits on the same page at once.",
+    inputSchema: z.object({
+      client_id: z.string().regex(CLIENT_ID),
+      site_id: z.string().regex(SITE_ID).optional().describe("Only when the client has more than one Duda site."),
+      op: z.enum(["update", "insert", "duplicate", "move", "page_settings"]),
+      area: z.string().describe("A page UUID, or 'header' or 'footer'. For page_settings: the page UUID."),
+      dry_run: z.boolean().default(true).describe("true = show exactly what would change and send nothing. false = write the draft change."),
+      updates: z.array(z.object({
+        element_id: z.string().max(64),
+        props: z.object({ data: z.record(z.string(), z.any()).optional(), style: z.record(z.string(), z.any()).nullable().optional() }).optional().describe("Partial props. Objects merge, arrays replace, null clears."),
+        set: z.array(z.object({ path: z.string().max(200), value: z.any() })).max(20).optional().describe("Change one value by path, e.g. data.items_data[1].desc. Use this for one entry of a list."),
+      })).max(MAX_UPDATES).optional().describe("For op update."),
+      element: elementNode.optional().describe("For op insert: the element to add. A SECTION may carry COLUMN children, which carry widgets."),
+      element_id: z.string().max(64).optional().describe("For duplicate and move."),
+      parent_id: z.string().max(64).optional().describe("For insert and move: the container id, or 'body' / 'header' / 'footer' for a new section."),
+      next_sibling_id: z.string().max(64).optional().describe("For insert and move: place before this element. Omit to place last."),
+      page: z.object({ title: z.string().min(1).max(200).optional(), seo: z.object({ title: z.string().max(600).optional(), description: z.string().max(2000).optional(), no_index: z.boolean().optional() }).optional() }).optional().describe("For op page_settings. The page path cannot be changed here."),
+      allow_heading_level_change: z.boolean().default(false).describe("Set true only when the brief asks to change a heading's level (for example to fix the H1 count)."),
+      acknowledge_template: z.boolean().default(false).describe("Required to edit a dynamic page template: one edit changes every item page built from it."),
+    }),
+    async execute(input, ctx) {
+      const signal = ctx.abortSignal;
+      const refuse = (reason: string, extra: Record<string, unknown> = {}) => ({ ok: false, changed: false, reason, ...extra });
+      if (isProduction()) return refuse("Duda editing is not enabled on production. Return a proposed change instead.");
+      const sites = await dudaSitesFor(keyEnv, input.client_id, signal);
+      if (!sites.length) return refuse("No active Duda site is recorded for this client. A person has to add or activate the mapping.");
+      const site = input.site_id ? sites.find((s) => s.site_id === input.site_id) : sites.length === 1 ? sites[0] : null;
+      if (!site) return refuse(input.site_id ? "That site is not recorded for this client." : "This client has more than one Duda site. Pass site_id.", { sites });
+      const allowed = (process.env.DUDA_WRITE_SITES ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+      if (!allowed.includes(site.site_id)) return refuse("This site is not approved for agent edits. Return a proposed change (element id, before, after) instead.");
+      const s = site.site_id;
+      const draftNote = "Draft only. Nothing is live until a person publishes the site. Anyone with the editor open must reload before editing, or their save can overwrite this.";
+
+      const backupGate = async () => {
+        const b = await ensureBackup(s, signal);
+        return b.ok ? { backup: { name: b.name, reused: b.reused } } : { refusal: refuse(`No backup, no write. ${b.reason} Stop and report this.`) };
+      };
+
+      const area = input.area;
+      const isPage = PAGE_UUID.test(area);
+      if (!isPage && area !== "header" && area !== "footer") return refuse("area must be a page UUID, 'header' or 'footer'.");
+
+      let pageInfo: Record<string, any> | null = null;
+      if (isPage) {
+        pageInfo = (await dudaGet(`/${s}/pages/${area}`, signal)) as Record<string, any>;
+        if (pageInfo.client_locked) return refuse("This page is locked. Report it; do not unlock.");
+        if (pageInfo.type === "DYNAMIC" && !input.acknowledge_template) return refuse(`This is a dynamic page template (collection "${pageInfo.collection_name}"). One edit changes every item page built from it. Confirm that is intended, then repeat with acknowledge_template true.`);
+      }
+
+      // ---- page settings ---------------------------------------------------
+      if (input.op === "page_settings") {
+        if (!isPage || !pageInfo) return refuse("page_settings needs a page UUID.");
+        if (!input.page || (!input.page.title && !input.page.seo)) return refuse("Pass page with a title and/or seo.");
+        const bad = unsafeMarkup(input.page as Json);
+        if (bad.length) return refuse("Unsafe content refused.", { problems: bad });
+        const before = { title: pageInfo.title ?? null, seo: { title: pageInfo.seo?.title ?? null, description: pageInfo.seo?.description ?? null, no_index: pageInfo.seo?.no_index ?? false } };
+        const next = deepMerge(before as Json, input.page as Json) as typeof before;
+        const diff = changedLeaves(before as Json, next as Json);
+        if (!diff.length) return { ok: true, changed: false, reason: "Nothing to change: the page already has these values." };
+        if (input.dry_run) return { ok: true, changed: false, dry_run: true, site, page: { uuid: area, path: pageInfo.path }, would_change: diff, note: "Nothing was sent. Repeat with dry_run false to write the draft." };
+        const gate = await backupGate();
+        if (gate.refusal) return gate.refusal;
+        // Duda replaces the whole seo object: send every existing key (og_image and others) or it is cleared.
+        const res = await dudaSend("PUT", `/${s}/pages/${area}`, { title: next.title, seo: { ...(pageInfo.seo ?? {}), title: next.seo.title ?? "", description: next.seo.description ?? "", no_index: next.seo.no_index } }, signal);
+        if (res.status >= 300) return refuse(`Duda refused the page update (HTTP ${res.status}). ${res.text}`);
+        const after = (await dudaGet(`/${s}/pages/${area}`, signal)) as Record<string, any>;
+        const stored = { title: after.title ?? null, seo: { title: after.seo?.title ?? null, description: after.seo?.description ?? null, no_index: after.seo?.no_index ?? false } };
+        const off = changedLeaves(next as Json, stored as Json);
+        const lost = Object.keys(pageInfo.seo ?? {}).filter((k) => !["title", "description", "no_index"].includes(k) && JSON.stringify(pageInfo!.seo[k]) !== JSON.stringify(after.seo?.[k]));
+        for (const k of lost) off.push({ path: `seo.${k}`, before: pageInfo.seo[k] as Json, after: (after.seo?.[k] ?? null) as Json });
+        return { ok: true, changed: true, verified: off.length === 0, backup: gate.backup, site, page: { uuid: area, path: after.path }, changes: diff, not_as_intended: off, note: draftNote };
+      }
+
+      const read = async () => ((await dudaGet(areaPath(s, area), signal)) as { results?: Element[] }).results ?? [];
+      const tree = await read();
+      const base = areaPath(s, area);
+
+      // ---- update ----------------------------------------------------------
+      if (input.op === "update") {
+        const updates = input.updates ?? [];
+        if (!updates.length) return refuse("Pass updates.");
+        if (new Set(updates.map((u) => u.element_id)).size !== updates.length) return refuse("Each element may appear once per call.");
+        const plan: { el: Element; before: Json; next: Json; diff: ReturnType<typeof changedLeaves> }[] = [];
+        const problems: string[] = [];
+        for (const u of updates) {
+          const el = find(tree, u.element_id);
+          if (!el) { problems.push(`${u.element_id}: no such element in this area. Read the outline again.`); continue; }
+          if (NO_EDIT_TYPES.has(el.element_type)) { problems.push(`${u.element_id}: ${el.element_type} elements cannot be edited by this tool. Propose the change instead.`); continue; }
+          if (el.client_locked) { problems.push(`${u.element_id}: locked. Report it; do not unlock.`); continue; }
+          const before = propsOf(el);
+          let next: Json;
+          try {
+            next = u.props ? deepMerge(before, u.props as Json) : before;
+            for (const sv of u.set ?? []) next = setPath(next, sv.path, sv.value as Json);
+          } catch (e) { problems.push(`${u.element_id}: ${(e as Error).message}`); continue; }
+          for (const p of unsafeMarkup(next)) problems.push(`${u.element_id}: ${p}`);
+          if (el.element_type === "PARAGRAPH" && String((next as any).data?.content ?? "") !== String((before as any).data?.content ?? "") && /style\s*=\s*["'][^"']*\bmargin(-[a-z]+)?\s*:/i.test(String((next as any).data?.content ?? ""))) problems.push(`${u.element_id}: inline margin inside text is rejected by Duda. Remove it from the HTML and use style.spacing on the element.`);
+          const diff = changedLeaves(before, next);
+          if (!diff.length) { problems.push(`${u.element_id}: nothing would change.`); continue; }
+          if (el.element_type === "PARAGRAPH" && !input.allow_heading_level_change) {
+            const lvl = headingLevelChange(String((before as any).data?.content ?? ""), String((next as any).data?.content ?? ""));
+            if (lvl) problems.push(`${u.element_id}: ${lvl}. Keep the existing tag and change the words inside it, or set allow_heading_level_change when the brief asks for it.`);
+          }
+          const bound = el.connected_data && Object.keys(el.connected_data as object).length > 0;
+          if (bound && diff.some((d) => d.path.startsWith("data."))) problems.push(`${u.element_id}: this element is bound to site data, so its stored text is not what the live page shows. Change the source data, not the element.`);
+          plan.push({ el, before, next, diff });
+        }
+        if (problems.length) return refuse("Nothing was sent. Fix these and try again.", { problems });
+        const preview = plan.map((p) => ({ element_id: p.el.element_id, element_type: p.el.element_type, changes: p.diff.map((d) => ({ path: d.path, before: clip(d.before), after: clip(d.after) })) }));
+        if (input.dry_run) return capped({ ok: true, changed: false, dry_run: true, site, area, would_change: preview, note: "Nothing was sent. Repeat with dry_run false to write the draft." });
+        const body = { updates: plan.map((p) => ({
+          element_id: p.el.element_id,
+          element_type: p.el.element_type,
+          props: p.next,
+          ...(p.el.name ? { name: p.el.name } : {}),
+          ...(p.el.connected_data && Object.keys(p.el.connected_data as object).length ? { connected_data: p.el.connected_data } : {}),
+        })) };
+        const gate = await backupGate();
+        if (gate.refusal) return gate.refusal;
+        const res = await dudaSend("PUT", `${base}/batch`, body, signal);
+        if (res.status >= 300) return refuse(`Duda refused the update (HTTP ${res.status}). Nothing was changed. ${res.text}`);
+        const failed = ((res.json?.results ?? []) as { element_id: string; success: boolean; error_message?: string }[]).filter((r) => !r.success);
+        const after = await read();
+        const results = plan.map((p) => {
+          const now = find(after, p.el.element_id);
+          const off = now ? changedLeaves(p.next, propsOf(now)).filter((d) => d.after !== null || d.before !== "") : [];
+          return { element_id: p.el.element_id, element_type: p.el.element_type, written: !failed.some((f) => f.element_id === p.el.element_id), verified: !!now && off.length === 0, changes: p.diff.map((d) => ({ path: d.path, before: clip(d.before), after: clip(d.after) })), not_as_intended: off.map((d) => ({ path: d.path, intended: clip(d.before), stored: clip(d.after) })) };
+        });
+        return capped({ ok: failed.length === 0, changed: results.some((r) => r.written), backup: gate.backup, site, area, success_count: res.json?.success_count ?? null, failures: failed, results, all_verified: results.every((r) => r.verified), note: draftNote });
+      }
+
+      // ---- insert ----------------------------------------------------------
+      const roots = new Set(["body", "header", "footer", "hamburger_menu"]);
+      const parentOk = (id: string | undefined) => !!id && (roots.has(id) || !!find(tree, id));
+      if (input.op === "insert") {
+        if (!input.element) return refuse("Pass element.");
+        if (!parentOk(input.parent_id)) return refuse("parent_id must be 'body' (or 'header' / 'footer') for a section, or a container id from this area's outline.");
+        if (input.next_sibling_id && !find(tree, input.next_sibling_id)) return refuse("next_sibling_id is not in this area.");
+        const types: string[] = [];
+        const walk = (n: any) => { types.push(n.element_type); (n.children ?? []).forEach(walk); };
+        walk(input.element);
+        const banned = types.filter((t) => NO_EDIT_TYPES.has(t) || ["HEADER", "FOOTER", "HAMBURGER_MENU", "ADVANCED_GRID"].includes(t));
+        if (banned.length) return refuse(`These element types cannot be inserted by this tool: ${[...new Set(banned)].join(", ")}.`);
+        if ((input.element.element_type === "SECTION") !== roots.has(input.parent_id as string)) return refuse("A SECTION goes under 'body', 'header' or 'footer'; anything else goes inside a container.");
+        const bad = unsafeMarkup(input.element as Json);
+        if (bad.length) return refuse("Unsafe content refused.", { problems: bad });
+        if (input.dry_run) return capped({ ok: true, changed: false, dry_run: true, site, area, would_insert: { parent_id: input.parent_id, before: input.next_sibling_id ?? "(last)", element_types: types }, note: "Nothing was sent. Repeat with dry_run false to write the draft." });
+        const gate = await backupGate();
+        if (gate.refusal) return gate.refusal;
+        const res = await dudaSend("POST", base, { ...input.element, parent_id: input.parent_id, ...(input.next_sibling_id ? { next_sibling_id: input.next_sibling_id } : {}) }, signal);
+        if (res.status >= 300 || !res.json?.element_id) return refuse(`Duda refused the insert (HTTP ${res.status}). Nothing was added. ${res.text}`);
+        const now = find(await read(), res.json.element_id);
+        const ids = now ? flatten([now]).map((e) => ({ id: e.element_id, type: e.element_type })) : [];
+        return capped({ ok: true, changed: true, verified: !!now && ids.length === types.length, backup: gate.backup, site, area, inserted: { element_id: res.json.element_id, elements: ids, expected_count: types.length }, note: `${draftNote} To remove an insert, tell a person: this tool cannot delete.` });
+      }
+
+      // ---- duplicate / move -------------------------------------------------
+      const el = input.element_id ? find(tree, input.element_id) : null;
+      if (!el) return refuse("element_id is not in this area. Read the outline again.");
+      if (el.client_locked) return refuse("This element is locked. Report it; do not unlock.");
+      if (input.op === "duplicate") {
+        if (input.parent_id && !parentOk(input.parent_id)) return refuse("parent_id is not in this area.");
+        if (input.dry_run) return { ok: true, changed: false, dry_run: true, site, area, would_duplicate: { element_id: el.element_id, element_type: el.element_type, elements: flatten([el]).length }, note: "Nothing was sent." };
+        const gate = await backupGate();
+        if (gate.refusal) return gate.refusal;
+        const res = await dudaSend("POST", `${base}/${el.element_id}/duplicate`, input.parent_id ? { parent_id: input.parent_id } : {}, signal);
+        if (res.status >= 300 || !res.json?.element_id) return refuse(`Duda refused the duplicate (HTTP ${res.status}). ${res.text}`);
+        const now = find(await read(), res.json.element_id);
+        return capped({ ok: true, changed: true, verified: !!now, backup: gate.backup, site, area, copy: { element_id: res.json.element_id, elements: now ? flatten([now]).map((e) => ({ id: e.element_id, type: e.element_type, text: typeof e.props?.data?.content === "string" ? clip(e.props.data.content as string) : undefined })) : [] }, note: `${draftNote} The copy sits right after the original unless you move it.` });
+      }
+      // move
+      if (!parentOk(input.parent_id)) return refuse("move needs parent_id: a container in this area, or 'body' / 'header' / 'footer' for a section.");
+      if (input.next_sibling_id && !find(tree, input.next_sibling_id)) return refuse("next_sibling_id is not in this area.");
+      if (input.dry_run) return { ok: true, changed: false, dry_run: true, site, area, would_move: { element_id: el.element_id, to_parent: input.parent_id, before: input.next_sibling_id ?? "(last)" }, note: "Nothing was sent." };
+      const gate = await backupGate();
+      if (gate.refusal) return gate.refusal;
+      const res = await dudaSend("POST", `${base}/${el.element_id}/move`, { parent_id: input.parent_id, ...(input.next_sibling_id ? { next_sibling_id: input.next_sibling_id } : {}) }, signal);
+      if (res.status >= 300) return refuse(`Duda refused the move (HTTP ${res.status}). ${res.text}`);
+      const now = find(await read(), el.element_id);
+      return { ok: true, changed: true, verified: !!now && now.parent_id === input.parent_id, backup: gate.backup, site, area, moved: { element_id: el.element_id, parent_id: now?.parent_id ?? null, next_sibling_id: (now as any)?.next_sibling_id ?? null }, note: `${draftNote} Positions shifted: read the outline again before another positional change.` };
+    },
+  });
+}

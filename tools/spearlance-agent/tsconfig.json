@@ -8,6 +8,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "resolveJsonModule": true,
     "allowImportingTsExtensions": true
   },
   "include": ["agent/**/*.ts", "evals/**/*.ts", "tests/**/*.ts"]
