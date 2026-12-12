@@ -63,7 +63,10 @@ export interface OutboxStore {
   settle(outboxId: string, outcome: Outcome, fields?: SettleFields): Promise<string>;
 }
 
-export type ClickUpErrorKind = "timeout" | "rate_limited" | "server" | "auth" | "not_found" | "client";
+// "unreachable": the token is valid but ClickUp says it cannot see this list or
+// task (401 "Team not authorized"). ClickUp answers this, not 404, for an ID
+// that does not exist or belongs to another workspace.
+export type ClickUpErrorKind = "timeout" | "rate_limited" | "server" | "auth" | "unreachable" | "not_found" | "client";
 
 export class ClickUpError extends Error {
   kind: ClickUpErrorKind;
@@ -77,6 +80,8 @@ export class ClickUpError extends Error {
 
 export interface ClickUpPort {
   getList(listId: string): Promise<{ id: string; folderId: string | null }>;
+  /** True when the token can read the folder. False only when ClickUp says it cannot see it. */
+  folderReachable(folderId: string): Promise<boolean>;
   findTaskByMarker(listId: string, marker: string, createdAfterMs: number): Promise<{ id: string; url: string } | null>;
   createTask(listId: string, task: { name: string; markdown: string }): Promise<{ id: string; url: string }>;
   closeTask(taskId: string, listId: string): Promise<void>;
@@ -168,6 +173,17 @@ async function createTask(row: ClaimedRow, clickup: ClickUpPort): Promise<[Outco
     }
   } catch (e) {
     // Nothing has been sent yet in this attempt.
+    if (e instanceof ClickUpError && e.kind === "unreachable" && task.clickup_folder_id) {
+      // The token works but cannot see the list. If it can still see the
+      // client's folder, the list mapping is wrong and waiting will not help.
+      try {
+        if (await clickup.folderReachable(task.clickup_folder_id)) {
+          return ["dead", { error: `Wrong board: ClickUp list ${task.clickup_list_id} does not exist or is outside this client's ClickUp folder. Nothing was sent.` }];
+        }
+      } catch (inner) {
+        return beforeSend(inner);
+      }
+    }
     return beforeSend(e);
   }
   try {
@@ -177,6 +193,7 @@ async function createTask(row: ClaimedRow, clickup: ClickUpPort): Promise<[Outco
     if (e instanceof ClickUpError) {
       if (e.kind === "rate_limited") return ["retry", { error: describe(e), retryAfterSeconds: e.retryAfterSeconds }];
       if (e.kind === "auth") return ["blocked", { error: `ClickUp refused the credential. Nothing was sent. (${describe(e)})` }];
+      if (e.kind === "unreachable") return ["blocked", { error: UNREACHABLE }];
       if (e.kind === "client" || e.kind === "not_found") return ["dead", { error: describe(e) }];
     }
     // Timeout, server error or anything unknown: the task may exist. Reconcile first.
@@ -184,9 +201,13 @@ async function createTask(row: ClaimedRow, clickup: ClickUpPort): Promise<[Outco
   }
 }
 
+const UNREACHABLE =
+  "The ClickUp token cannot reach this client's list or task: it was deleted or moved, or the token lost access to the workspace. Nothing was sent.";
+
 function beforeSend(e: unknown): [Outcome, SettleFields] {
   if (e instanceof ClickUpError) {
     if (e.kind === "auth") return ["blocked", { error: `ClickUp refused the credential. Nothing was sent. (${describe(e)})` }];
+    if (e.kind === "unreachable") return ["blocked", { error: UNREACHABLE }];
     if (e.kind === "not_found") return ["dead", { error: `Wrong board: the mapped ClickUp list was not found. Nothing was sent.` }];
     if (e.kind === "client") return ["dead", { error: describe(e) }];
     if (e.kind === "rate_limited") return ["retry", { error: describe(e), retryAfterSeconds: e.retryAfterSeconds }];
@@ -267,6 +288,7 @@ async function addComment(row: ClaimedRow, clickup: ClickUpPort): Promise<[Outco
     if (e instanceof ClickUpError) {
       if (e.kind === "rate_limited") return ["retry", { error: describe(e), retryAfterSeconds: e.retryAfterSeconds }];
       if (e.kind === "auth") return ["blocked", { error: `ClickUp refused the credential. Nothing was sent. (${describe(e)})` }];
+      if (e.kind === "unreachable") return ["blocked", { error: UNREACHABLE }];
       if (e.kind === "client" || e.kind === "not_found") return ["dead", { error: describe(e) }];
     }
     return ["reconcile", { error: `Result unknown: ${describe(e)}` }];
@@ -388,7 +410,11 @@ export function createClickUpHttp(token: string, fetchFn: FetchFn, options: { ti
       const wait = Number.isFinite(reset) && reset > 0 ? Math.max(1, Math.ceil(reset - Date.now() / 1000)) : 60;
       throw new ClickUpError("rate_limited", "ClickUp rate limit reached.", Math.min(wait, 3600));
     }
-    if (status === 401 || status === 403) throw new ClickUpError("auth", `ClickUp answered ${status}.`);
+    if (status === 401 || status === 403) {
+      const detail = (await res.json().catch(() => null)) as { ECODE?: unknown } | null;
+      if (detail?.ECODE === "OAUTH_027") throw new ClickUpError("unreachable", `ClickUp answered ${status} (not authorized for this item).`);
+      throw new ClickUpError("auth", `ClickUp answered ${status}.`);
+    }
     if (status === 404) throw new ClickUpError("not_found", "ClickUp answered 404.");
     if (status >= 500) throw new ClickUpError("server", `ClickUp answered ${status}.`);
     throw new ClickUpError("client", `ClickUp answered ${status}.`);
@@ -399,6 +425,15 @@ export function createClickUpHttp(token: string, fetchFn: FetchFn, options: { ti
       const list = await request("GET", `/list/${encodeURIComponent(listId)}`);
       const folder = list.folder as { id?: string; hidden?: boolean } | undefined;
       return { id: String(list.id), folderId: folder?.id && !folder.hidden ? String(folder.id) : null };
+    },
+    async folderReachable(folderId) {
+      try {
+        await request("GET", `/folder/${encodeURIComponent(folderId)}`);
+        return true;
+      } catch (e) {
+        if (e instanceof ClickUpError && (e.kind === "unreachable" || e.kind === "not_found")) return false;
+        throw e;
+      }
     },
     async findTaskByMarker(listId, marker, createdAfterMs) {
       for (let page = 0; page < 5; page++) {

@@ -339,6 +339,11 @@ verify_jwt = false
 [functions.fulfillment-worker]
 verify_jwt = true
 
+# Relay between the Agent page and the hosted eve agent. It checks every
+# caller itself (signed-in admin).
+[functions.agent-chat]
+verify_jwt = false
+
 # ClickUp cannot send a Supabase token. The function verifies ClickUp's
 # signature itself and refuses everything when no secret is configured.
 [functions.clickup-webhook]

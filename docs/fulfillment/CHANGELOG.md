@@ -2,6 +2,219 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: ClickUp mappings loaded into production, unverified (approved by Garrett)
+
+- From the ClickUp rollout map dated 2026-12-11: 28 clients (24 exact name matches, 4 near matches Garrett confirmed) now have their ClickUp folder, primary list, board view and link in `client_clickup_mappings`, all `unverified`. The rollout has one list per client, so each of the seven modules points at that list (196 rows in `client_clickup_lists`). Migration `20261219100000`, run on production only and recorded without running on Dev.
+- Nothing is switched on by this. A task still needs the mapping verified by a person and an active module for the client, and production still has no ClickUp token, worker schedule or webhook.
+- **Not loaded:** 7 folders with no matching client (CC Evans-Puglise, Comfort ADU, Kassthetics / Solea Aesthetics & Wellness, Kathleen Thompson, M&P Consulting Engineers PLLC, Michael Tougias, Trevie Research). 20 clients in the app have no folder in the map.
+
+## 2026-12-12: Production agent redeployed with app-wide read, draft writes and approval requests (approved by Garrett)
+
+- The hosted agent's production deployment now offers `list_app_areas`, `read_app_records`, `list_site_edits`, `write_app_record` and `request_app_approval`.
+- **Works in production now:** reading every area for the orchestrator's assigned clients, and draft writes by the orchestrator.
+- **Does not work yet, and why:** approval requests need a task, and tasks cannot be created in production (no client has a verified ClickUp mapping there, and the worker is not scheduled). Task operations stay off in the production agent. The content and QA accounts have no clients assigned in production, so the writer cannot save and QA cannot read there.
+- **Unchanged:** Duda editing is off in production.
+
+## 2026-12-12: Promoted to production (approved by Garrett)
+
+- **Database (`chikljxwgiskyjsnjelf`):** migrations `20261215100000` (site edit log), `20261216100000` (app read), `20261217100000` (app write), `20261218100000` (approval loop, roles) and `20261218110000` (QA account role) applied in order. Before applying: no tasks, approvals or QA requests existed there, and the two existing functions the loop migration changes matched what it expects. After: all objects present, all 158 writable field names match production's tables, the log table and the internal functions are closed to signed-in callers.
+- **Fulfillment service:** `fulfillment-api` and `fulfillment-mcp` deployed to production from main.
+- **Frontend:** deployed to production from main (approval panel on the task screen).
+- **Agent accounts:** `spearlance-agent-qa` is verifier; the orchestrator and content accounts are makers.
+- **Not changed:** the hosted agent's production deployment. It still runs the earlier build, so it does not yet offer the new read operations, and its write and Duda edit tools stay off in production by design. `20261214100000` (worker schedule) is still not applied in production, as before.
+
+## 2026-12-12: Approval loop closed, QA made a database rule, last two areas connected (Dev)
+
+Decided by Garrett 2026-12-12: close the loop so an approval gets back to the work; close the QA gap, because QA is essential to building websites and campaigns; connect what was not connected.
+
+- **How the loop closes.** The agent asks with `request_app_approval`: one exact change on a high-risk task. The request stores the change. When a person approves it on the task in Fulfillment, Work, the database makes that exact change in the same step, in the approver's name. Nothing waits for the agent to come back, and the agent cannot make the change itself. If the change cannot be made, the approval is not recorded and the person sees why. The agent reads the outcome with `get_run_status` (approved and carried out, or rejected with the reason).
+- **Actions that can be approved:** schedule a blog post; approve a social post; mark a build launched; mark a build page approved; send a ticket reply to the client; change a ticket's status.
+- **What the approver sees.** The task screen now shows what approving will do, which record, and the new values (for a reply, the text), before the buttons.
+- **QA is in the path, by rule.** A publish action cannot be put to a person until QA has passed on its task. If the record is edited after the QA pass, it needs QA again. If it is edited after the request, approving is refused. Ticket replies do not need QA; they need the approval.
+- **Roles are now in the database.** `fulfillment_agents.role` is maker or verifier. A verifier cannot write app records or request approvals. An agent that is not a verifier cannot record a QA result. Before this, QA was kept out only by not being shown the tool. On Dev the QA account is set to verifier.
+- **Newly writable:** an internal reply on a site comment thread and a site comment's status; an unpublished knowledge base article (a published one cannot be edited, and publishing stays with a person).
+- **Schema:** no new tables. One column on `fulfillment_agents` (role), three on `approval_records` (payload, executed_at, execution). Migration `20261218100000`.
+- **Tested on Dev:** loop test 35 checks; earlier tests re-run and passing (work coordination 83, access and lifecycle 93, app read 32, app write 45). One older test changed: a maker passing its own work is now refused as "not a QA agent" instead of "your own work".
+- **Limits:** blog publishing after approval relies on the app's existing scheduled-post job, which I did not run. Approving a social post sets it to approved; what posts it afterwards is the app's existing flow. The agent is not woken when a person decides; it finds out when it next reads the task. A person can still record a QA result.
+- **Not done:** production.
+
+## 2026-12-12: App-wide draft writes for the agent, step 2 (Dev)
+
+Decided by Garrett 2026-12-12: the agent should be able to do just about anything; final approval for publishing, sending to a client and the like stays with a person. Tasks and project management move to ClickUp; the in-app task board is no longer used.
+
+- **One write operation**, `write_app_record`: create or edit one record in one area for one assigned client. 20 areas: blog posts, topics and preferences; ticket notes and ticket triage fields; form submissions; leads; meetings; communication log; Success Hub; quarterly goals; marketing ideas; social posts; website builds and pages; avatars; brand voice; brand guide; business model; quick links. Given to the orchestrator and the content agent on Dev; not to QA.
+- **No new tables.** Migration `20261217100000` adds two functions. The areas, fields and allowed values are a constant inside the database.
+- **The approval line is enforced in the database, not in the prompt.** Refused with APPROVAL_REQUIRED: creating or setting a blog post to anything but draft, editing a scheduled or published post, scheduling a social post or editing one that is approved, scheduled or posted, marking a build launched or a build page approved. Not settable at all: a ticket's status (it notifies the client), publish links, schedule times, the client a record belongs to, a lead's contact details. A ticket message from this operation is always an internal note: the client is not notified and the ticket is not marked answered (tested).
+- **No deletes anywhere.**
+- **Every write is in `fulfillment_audit_log`** with the actor and before and after values.
+- **Old task board:** readable for history, not writable. The agent's guide says tasks live in ClickUp.
+- **Not enforced by the database:** which of the three agents may write. QA is kept out by not being offered the operation; its key would be accepted if it called the service directly. The service has no per-agent role to check yet.
+- **Tested:** database test, 45 checks pass on Dev.
+- **Not done:** the approved half (a person approves, then the agent publishes or sends); site comment replies; knowledge base edits; production.
+
+## 2026-12-12: App-wide read for the agent, step 1 of running the whole app (Dev)
+
+Decided by Garrett 2026-12-12: the agent is to run the whole app, not only Fulfillment. This is the first step: reading everything. Writing comes area by area.
+
+- **Two read operations** in the Fulfillment service: `list_app_areas` and `read_app_records`, offered to all three agents. 43 areas: tasks and comments, blog posts, topics, schedule and preferences, tickets and messages, site comments, form submissions, leads, meetings, communication logs, Success Hub, quarterly goals, Launchpad, business model, brand guide and voice, avatars, mood boards, assets, social posts and schedule, marketing ideas and flows, reports, SEO reports and rankings, optimization recommendations, speed audits, Clarity weekly reports, conversion events, website builds and pages, daily action plans, quick links, bug reports, and the published knowledge base and SOPs.
+- **No new tables.** Migration `20261216100000` adds four functions. The list of areas is a constant inside the database; a caller cannot name a table.
+- **Limits:** one assigned client per read (the knowledge base is the only area without a client). Not readable at all: accounts, roles, billing, pricing, keys, webhook tokens, invitations, admin audit logs, tool logins (`marketing_tools`), client contacts, domain accounts, integration configs. Fields whose names look like credentials, tokens, embeddings, IP address, browser, ad click ids or cost are removed from every row.
+- **A choice to confirm:** leads and website form submissions are readable, including the lead's or submitter's own name, email and phone. The agent cannot work a lead without them, but it puts those details in front of the model.
+- **Tested:** database test, 32 checks pass on Dev (isolation between clients, refused areas, field removal, literal search). Every area read with the Dev agent key. `fulfillment-api` and `fulfillment-mcp` redeployed to Dev.
+- **Not done:** any write outside Fulfillment; production.
+
+## 2026-12-12: Site edit log, permission by site record, guarded restore, blog skills (Dev)
+
+Decided by Garrett 2026-12-12: an agent may edit a Duda site when it has access to it; back up before, check the preview after, restore the backup if the edit was destructive; keep an immutable log of edits.
+
+- **Edit log (new table, Dev only so far):** `site_edit_log`, migration `20261215100000`. One row before each write (intent) and one after (result); a restore is its own row. No role can write the table directly; rows are written only by `fulfillment_record_site_edit`, which checks the caller, the client, and that the site is an active site of that client. UPDATE, DELETE and TRUNCATE are refused by trigger for every role, including the database owner (tested). A database owner could still drop the trigger or the table; nothing in Postgres prevents that. `record_site_edit` is not offered to models as a tool; `list_site_edits` is, for all three agents. Database test: 24 checks pass on Dev. `fulfillment-api` and `fulfillment-mcp` redeployed to Dev.
+- **Permission:** `DUDA_WRITE_SITES` is gone. The content agent may edit any active Duda site of a client its key is assigned. Production still refuses until `DUDA_EDITING=on` is set there, which is a separate approval (and production has no Duda credential yet).
+- **No log, no write:** the edit tool records the intent after the backup and before sending. If the log refuses, nothing is sent.
+- **Restore:** `duda_edit` op `restore`, only to a backup the tool made (`agent_pre_edit_*`), at most three hours old, with a reason, after a safety backup (`agent_pre_restore_*`). Tested on the test site: a heading edit was written, restored, and read back as the original. A restore returns the whole site draft, so it also undoes anyone else's changes since the backup; the tool says so in its dry run. This replaces the earlier rule to ask Garrett before any restore, for the agent's own just-made backups only.
+- **Blog writing:** `blog-writing` skill for the writer and `blog-qa` for QA, built from `docs/skills/blog-quality-system.md`. Two calls made where the sources disagreed, both mine and open to correction: length follows the client's plan, else 1,500 to 2,000 words, never padded; the "spoken language, nothing that sounds like AI" rule now applies to client blogs by default.
+- **Skills in the repo:** the 15 skill documents from the shared Drive folder are copied to `docs/skills/` (reference copies; Drive stays the source of truth).
+- **Not done:** promotion of the migration and functions to production; a screen in SpearlanceOS to read the log; any real-model run of the blog skills.
+
+## 2026-12-12: Duda editor study; writer-to-QA screenshot loop proved on Dev
+
+- **Loop proved (real models, test site):** the writer fixed the FAQ layout defect as a draft (column width 100%, heading matched to the accordion's 820px block), checked itself with screenshots, and QA independently passed it at desktop, laptop, tablet and mobile. Backup `agent_pre_edit_css_test_1797037838203` was reused under the one-hour rule. PR #75 merged.
+- **Editor study (signed in by Garrett, test site only, nothing changed):** findings in `docs/duda-api/README.md`. The one that changes behaviour: CSS styling is invisible in the Design panel, so both guides now say Design settings first, CSS only for what the panel cannot do, and every new section gets a name.
+- **Still open on the test page:** the FAQ's background still comes from the `sl-faq` class and should move to a style property; unsupported FAQ claims; the calendar embed forces sideways scroll on tablet and phone.
+
+## 2026-12-12: Screenshot tool for the writer and QA agents (Dev preview only)
+
+- **What:** `duda_screenshot` opens Duda's preview of a page's saved draft in a headless browser on the agent's own server and returns pictures at desktop 1440, laptop 1024, tablet 820, mobile 390 and small mobile 360, for one element or the whole page, plus measured facts (sideways scroll, elements past the edge, broken images, tiny text, small tap targets). Read only: one address, host taken from Duda's site record, other navigation and all non-GET requests blocked, nothing clicked or submitted.
+- **Time and visitor dependent content:** the browser is on a server in another place and time zone. Countdowns, counters, dates, opening hours, maps, cookie banners and third-party frames are listed under `time_or_visitor_dependent` and both guides say they are never a failure, only "needs a person to confirm".
+- **Proved on Dev:** PR #74's styling tools were deployed to the Dev preview first. Then, on the screenshot build, QA (real model) took screenshots of the test FAQ section at all five widths and failed it for a real defect the text-only checks had missed: the column has no width, so on desktop, laptop and tablet the FAQ sits in the left ~45% of the section. It passed mobile, and did not fail the calendar frame's content.
+- **Build notes:** `playwright-core` and `@sparticuz/chromium` must be listed in `build.externalDependencies` on the root agent or the browser cannot find its files. Images go back to the model as `{type:"file", data:{type:"data", data: base64}, mediaType}` parts.
+- **Not covered:** hover, animation, open accordions and menus, form submission. Listed as open for a person.
+- **State:** Dev `EVE_AGENT_URL` points at the preview built from this branch. Production agent unchanged.
+
+## 2026-12-12: Duda styling, layers and rendered checks (built, not deployed)
+
+Asked for by Garrett on 2026-12-11 after the first real edit showed the agents could not see or match a site's styling.
+
+- Earlier the same day, on Garrett's approval: PR #73 merged, `DUDA_WRITE_SITES=9e0e44f4` added for Vercel **Preview only**, Dev preview redeployed and Dev's `EVE_AGENT_URL` pointed at it. First real edit by the Dev agent: an FAQ section on the `test` page of `widget-test`, backup first, not published. It is still there.
+- `duda_read`: new `layers` (the editor's Layers panel with layout, spacing, size, device overrides, classes), `element` now returns every style value that is set, new `rendered` (Duda's preview output: heading tags, classes on wrappers, the CSS Duda generated per element at desktop, tablet and mobile, schema types). No browser involved.
+- `duda_edit`: `custom_class_names` on update and insert, and `page_css` (one managed block in the page's head code; every rule must start with a custom class; other head code is kept).
+- Instructions: the main agent passes the maker's full report to QA, waits for delegated work, and stops looking for a feedback tool.
+- Tested live on `widget-test` only (style values, classes, page CSS, rendered read-back). Test leftovers on the `test` page: the FAQ section with classes `sl-faq` and `sl-faq-title`, a small page CSS block, a placeholder social-share image.
+- Still open: a real visual check (screenshots at three widths) and reading CSS that was written in the editor's own CSS panels.
+
+## 2026-12-11: Duda draft editing built and tested on the test site (not deployed)
+
+Asked for by Garrett on 2026-12-11 ("know the Duda API inside and out").
+
+- Full Duda developer docs read into `docs/duda-api/` (five reference files plus a README of what the live API actually does).
+- Live write tests on `widget-test` (`9e0e44f4`) only: insert, update, batch, duplicate, move, delete, page SEO fields. Every test element was removed; the test page is back to its original 8 elements. The site was not published.
+- Key finding: Duda's REST update replaces an element's props. A partial body erases the rest. The new tool always reads, merges, writes and reads back.
+- New: `duda_edit` (content agent only) and `duda_schema` (content and QA). Refused on production, refused on any site not in `DUDA_WRITE_SITES`, dry run by default, no publish, no delete, no theme, no custom code, scripts and event handlers refused.
+- Viktor's Duda package (skills, rules, memories) reconciled the same day into `docs/duda-api/06-field-notes-viktor.md`. Taken into the tool after live confirmation on the test site: a named backup before any write (Garrett's rule of 2026-09-24; reused for an hour, no backup means no write), the complete page SEO object on every page update (a description-only update clears the title), inline margin in text refused, link and heading-tag changes caught on read-back. Left on the test page: a placeholder social-share image on `test`, which the API cannot clear.
+- Not changed: no Vercel variable, no deployment, no Supabase change. `DUDA_WRITE_SITES` is not set anywhere, so no deployed agent can edit.
+- Open: the approval records only cover publish, spend, dns and public_reply. A recorded approval for draft edits needs a new scope (Dev first). Until then the edit list is the gate and holds only the test site.
+
+## 2026-12-11: Duda read tool live on the Dev agent
+
+Approved by Garrett on 2026-12-11 (merge PR #71, Preview-only Duda key, redeploy the Dev preview; `widget-test` as the disposable site).
+
+- PR #71 merged. Vercel `spearlance-agent`: `DUDA_API_KEY` added for **Preview only** (production has none), new preview deployed, Dev's `EVE_AGENT_URL` points at it.
+- Dev Supabase: the monitored site mapping Demo Construction Co to Duda site `9e0e44f4` (`widget-test`) set to active by SQL through the Management API, on Garrett's instruction.
+- Bug found by the first real run and fixed: the tool's client ID check rejected synthetic Dev IDs (no UUID version digit). Now a plain 8-4-4-4-12 hex check.
+- Tested with a real model on the Dev preview: the agent resolved the client by name, read the test site's home page through `duda_read`, reported 0 H1s, quoted the first paragraph and proposed a fix against an element id, and said plainly that it changed nothing. About 71,000 input tokens for the turn.
+- Production: unchanged since the V2 deploy. No Duda access.
+
+## 2026-12-11: Agent V2 deployed; Duda read tool built (branch `feat/agent-duda-read`)
+
+Approved by Garrett on 2026-12-11 ("Soul is approved", "Deploy it, yes").
+
+**Deployed:** PR #70 merged to `main`. Vercel project `spearlance-agent`: a new preview (wired to Dev) and a production deployment at `https://spearlance-agent.vercel.app`. Dev's `EVE_AGENT_URL` secret points at the new preview. Production's orchestrator now reads 24 kinds of record instead of 8 and is still read-only. Tested: one real conversation on the preview resolved "Demo Construction" by name and answered from Dev records (about 84,000 input tokens for that one turn). Production: the deployment is ready and refuses callers without its secret; no production conversation was run.
+
+**Duda read tool (repository only, not deployed):** `duda_read` for the orchestrator, writer and QA. GET only against Duda's v2 Elements API. The site is looked up from the client's active monitored site with the agent's own key; a site an agent proposed does not count, so an agent cannot map itself onto a site. Tested directly against Dev and Duda: an arbitrary site id, an agent-proposed site and an unassigned client are refused; with the mapping stubbed to the unpublished `widget-test` site, all eight read modes return correct, trimmed results (a 90 KB page becomes a 4.7 KB outline).
+
+**Dev Supabase:** one monitored site added for the synthetic Demo Construction Co, pointing at Duda site `9e0e44f4` (`widget-test`, unpublished), state proposed. It does nothing until a person makes it active.
+
+**Not done:** no Duda credential is set on Vercel; nothing can edit a Duda site; production has no Duda access.
+
+## 2026-12-11: Agent V2, first slice (repository only, branch `feat/agent-v2-operator`)
+
+Requested by Garrett on 2026-12-11 (Soul.md and the Agent V2 implementation brief). Repository only. Nothing deployed, no production contact, no paid model run. Dev was read with the three Dev agent keys (`tools/list`, `list_clients`) and used by the mock-mode wiring test.
+
+**Agent (`tools/spearlance-agent`):**
+- Identity: `agent/instructions.md` is now the Soul (version 1.0), the one canonical copy. `agent/instructions/capabilities.md` states what is connected today, so the Soul never claims a tool that does not exist (Duda, ClickUp direct, Slack and Drive are listed as not connected).
+- Client scope without an ID: the memory provider resolves the client from what the person wrote (name, distinctive word, domain or ID) against the clients the agent's own key is assigned, recalls that client's approved feedback, and tells the model the scope. Follow-ups keep it; naming another client switches it. New tool `resolve_client` handles partial names and aliases. No model call, no new table, no wider memory read.
+- Tools: default shell and file tools are off for all three agents; web fetch and web search remain (QA: web fetch only). Read allow list widened from 8 to 24 operations for every role. Orchestrator gains task create, update, assign, comment and approval request **on Dev only**; production stays read-only.
+- Content and QA instructions separate website pages, blog posts, email and strategy notes. QA no longer applies website SEO rules to an email.
+
+**Found while checking:** Dev's `fulfillment-mcp` offers 74 tools, not the 92 the manifest records (the Verified Experts tools are on a branch, not on `main`). The README still described file-backed memory and Dev-only connections; corrected.
+
+**Not done:** Duda tools, brand voice and history reads (gaps G1, G2), skills from the Drive folder, evals with a real model, Slack. See the PR description for the order.
+
+## 2026-12-11: Agent memory and the agent itself on production
+
+Approved by Garrett on 2026-12-11 ("do what you gotta do", "make all the Dev keys work on Prod"), after being shown the steps.
+
+**Production Supabase (`chikljxwgiskyjsnjelf`):**
+- Migration `20261214110000_fulfillment_agent_memory` applied (three new tables, nothing existing altered).
+- Functions deployed from `main`: `agent-chat`, `fulfillment-api`, `fulfillment-mcp`.
+- Three agent accounts created (they cannot sign in; no password is kept): `spearlance-agent` (orchestrator), `spearlance-agent-content`, `spearlance-agent-qa`. One key each, 90 days (expires about 2027-03-11), stored only as Vercel production variables.
+- **The orchestrator is assigned every client that existed that day (48) and uses read tools only. The content and QA accounts are assigned no clients**, so nothing can write to a real client's records yet. A client added later is not assigned automatically.
+- Secrets `EVE_AGENT_URL` (now the stable address `https://spearlance-agent.vercel.app`) and `EVE_AGENT_BEARER` (new value) updated.
+
+**Vercel project `spearlance-agent`:** production variables set and a production deployment made. The agent now picks its environment from the deployment: production records are reachable only from the production deployment; previews and local runs stay on Dev (`agent/lib/environment.ts`).
+
+**Not done:** the ClickUp worker schedule and webhook are still Dev only. No client import, no module activation, no flag change.
+
+**Not tested by me:** a real conversation on production (I hold no production sign-in). The production agent refuses callers without its secret.
+
+## 2026-12-11: ClickUp webhook and worker schedule on Dev; agent memory tables on Dev
+
+Requested by Garrett on 2026-12-11: "make sure clickup is integrated (can be my account) and then agent memory table YES". No client work, and nothing on production.
+
+**ClickUp, Dev only.** Uses Garrett's personal token, as he allowed.
+- A ClickUp webhook is registered for the synthetic folder only (`1800230000017927`, seven task events), pointing at Dev's `clickup-webhook`. Its signing secret is stored as `CLICKUP_WEBHOOK_SECRET` on Dev. Tested: a status change made in ClickUp on a synthetic task arrived, passed the signature check, and the task's cached status in Dev changed to match.
+- Migration `20261214100000_fulfillment_worker_schedule`: pg_cron job `fulfillment-worker-run` calls `fulfillment-worker` every two minutes with the service role key from Vault. The worker now accepts that caller as well as admins. The first scheduled run was refused (the Vault key is not the same string as the function's own key); the check now proves the key by use. Runs since return 200.
+- Known noise: eight synthetic rows that point at a list that does not exist are retried on every run and stay pending. Harmless in Dev.
+
+**Agent memory, Dev only.** Migration `20261214110000_fulfillment_agent_memory`: tables `agent_conversations`, `agent_messages`, `agent_feedback`, and nine functions. No table is readable directly. A conversation belongs to the person who started it. An agent proposes feedback; only a person approves it; client feedback is returned only to a caller who holds that client. Database test: 60 checks pass.
+- API and MCP: eight operations (`opsAgentMemory.ts`). `decide_agent_feedback` is people-only.
+- Agent (`tools/spearlance-agent`): the file-backed stand-in is replaced. Approved feedback is recalled each turn, each finished turn is recorded, and the agent can propose feedback and search earlier conversations. Redeployed as a Vercel preview; Dev's `EVE_AGENT_URL` points at it.
+- Chat relay (`agent-chat`, Dev): a new session is recorded as the caller's conversation, and a session recorded for someone else is refused. Where the tables do not exist the relay behaves as before.
+- Agent page: a Memory panel to approve, reject or retire feedback, and the conversation list now includes conversations recorded on the server.
+
+**Tested on Dev with the hosted agent:** a code word given in one conversation was found and quoted in a second, new conversation after a redeploy. The agent proposed a preference; it stayed "proposed"; after the test admin approved it, a third conversation quoted it; it was then retired. Not tested: the Memory panel in a browser (its database calls were exercised directly), and a non-admin being refused by the relay.
+
+**Production is unchanged.** Its relay still points at the earlier agent deployment, which has no lasting memory. Left on Dev: four test conversations and two test feedback rows (one retired, one rejected), all synthetic.
+
+## 2026-12-11: Spearlance agent hosted on Vercel; Agent chat page live for admins
+
+Requested by Garrett on 2026-12-11, step by step in one session: host the agent on Vercel as a preview wired to Dev with an Anthropic API key, build a chat page in SpearlanceOS, put the same connection secrets on production and deploy.
+
+**Vercel:** new project `spearlance-agent` (team Spearlance). Preview deployment of `tools/spearlance-agent/` with Preview-only variables: the Dev MCP URL, the three Dev `slos_` keys, an access secret, `ANTHROPIC_API_KEY`, and a `/tmp` feedback file (feedback does not persist). A protection-bypass secret was generated for the project. Vercel also promoted the first build to the project's production address; it has no variables and refuses every caller. Paid model use began (Sonnet 5.5, direct Anthropic key).
+
+**Dev Supabase (`zlljsdaxsggkasvympku`) and production (`chikljxwgiskyjsnjelf`):** new edge function `agent-chat` deployed to both, with secrets `EVE_AGENT_URL`, `EVE_AGENT_BEARER` and `EVE_AGENT_VERCEL_BYPASS`. It accepts signed-in admins only and relays four session routes to the agent. No schema change, no flag change.
+
+**Repository (PR #64, merged and deployed to os.spearlance.com):** page `/agent`, sidebar link for admins, the relay function and its stream reader with 12 unit tests. It does not depend on the `fulfillment` flag.
+
+**What it is not:** the agent reads the Dev Fulfillment server and synthetic clients only, in every environment. No real client data, no Slack, no lasting memory, no per-user ownership of conversations, no rate limit on the relay. The agent's address changes on each deploy, so `EVE_AGENT_URL` must be updated on both projects afterwards. The Dev agent keys expire about 2026-12-25.
+
+**Tested:** a full conversation in a browser against Dev (tool calls, table, reload, reopen). Production relay refuses callers without a valid token; Garrett confirmed the page on production. Not tested: a signed-in non-admin being refused.
+
+Next steps are ordered in `FINISH-PLAN.md`.
+
+## 2026-12-11: Worker's own ClickUp calls proven in Dev
+
+Requested by Garrett on 2026-12-11 (ClickUp key added to `.env`; approved storing it on Dev and running the worker against the synthetic folder). Dev only.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):** secret `CLICKUP_API_TOKEN` added (Garrett's personal ClickUp token; a dedicated integration user is still to come, D9). `fulfillment-worker` run by the synthetic admin `zz-ff-admin-tmp`; 28 of 36 queued rows confirmed. `fulfillment-worker` then redeployed with the reachability fix below. One synthetic task taken through receipt, QA request and QA pass (maker: synthetic Viktor account; verifier: synthetic admin), which queued its close; the worker sent it. Eight rows stay pending (six creates aimed at the fake Phase 3 list and folder IDs, and their two closes). No other function changed. No schedule added.
+
+**Repository:** `outboxWorker.ts` tells ClickUp's 401 "Team not authorized" (`OAUTH_027`: the token cannot see the item) apart from a bad token. On task creation it then checks the client's folder: reachable means a dead wrong-board row, unreachable means the row waits with a message that the token cannot reach the client's list. Four unit tests added (44 pass in the file).
+
+**ClickUp:** four synthetic tasks created, edited and commented on, and one of them closed, in the Website list of "ZZ SYNTHETIC | Demo Construction Co (SpearlanceOS test)" in Clients Sandbox. No assignee, so no notification. No real client folder touched. No webhook registered.
+
+**Production and Vercel:** not touched.
+
+Results and limits: `evidence/2026-12-11-clickup-worker/README.md`.
+
 ## 2026-12-11: Phase 11 built in Dev (expert interviews, transcripts and the verified knowledge base)
 
 Requested by Garrett. Dev only. Production not contacted. No transcription or AI provider, email, cron job or schedule.
