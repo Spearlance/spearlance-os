@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { defineMemoryProvider } from "eve/memory";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { resolveScope } from "./client-match";
+import { CLIENT_ID, resolveScope } from "./client-match";
 import { readPinnedScope, visibleClients } from "./client-scope";
 import { api } from "./fulfillment-api";
 
@@ -136,7 +136,7 @@ export function feedbackMemory(options: { keyEnv: string; canPropose: boolean; r
           description:
             "Propose feedback a person has given so future work applies it. It is stored as 'proposed' and takes effect only after a person approves it in SpearlanceOS (Agent page, Memory). Never use this to change a governing skill or agency policy.",
           inputSchema: z.object({
-            client_id: z.string().uuid().nullable().describe("Client the feedback is about, or null for agency-wide."),
+            client_id: z.string().regex(CLIENT_ID).nullable().describe("Client the feedback is about, or null for agency-wide."),
             kind: z.enum(["correction", "approved_example", "rejected_approach", "preference"]),
             text: z.string().min(10).max(4000),
             reason: z.string().min(5).max(1000).describe("Why the person gave this feedback, in their words where possible."),

@@ -2,6 +2,16 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-11: Duda read tool live on the Dev agent
+
+Approved by Garrett on 2026-12-11 (merge PR #71, Preview-only Duda key, redeploy the Dev preview; `widget-test` as the disposable site).
+
+- PR #71 merged. Vercel `spearlance-agent`: `DUDA_API_KEY` added for **Preview only** (production has none), new preview deployed, Dev's `EVE_AGENT_URL` points at it.
+- Dev Supabase: the monitored site mapping Demo Construction Co to Duda site `9e0e44f4` (`widget-test`) set to active by SQL through the Management API, on Garrett's instruction.
+- Bug found by the first real run and fixed: the tool's client ID check rejected synthetic Dev IDs (no UUID version digit). Now a plain 8-4-4-4-12 hex check.
+- Tested with a real model on the Dev preview: the agent resolved the client by name, read the test site's home page through `duda_read`, reported 0 H1s, quoted the first paragraph and proposed a fix against an element id, and said plainly that it changed nothing. About 71,000 input tokens for the turn.
+- Production: unchanged since the V2 deploy. No Duda access.
+
 ## 2026-12-11: Agent V2 deployed; Duda read tool built (branch `feat/agent-duda-read`)
 
 Approved by Garrett on 2026-12-11 ("Soul is approved", "Deploy it, yes").

@@ -6,6 +6,9 @@
 
 export type ClientRef = { id: string; name: string; website_url: string | null };
 
+/** Any 8-4-4-4-12 hex ID. Looser than RFC 4122 on purpose: synthetic Dev clients use IDs with no version digit. */
+export const CLIENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 // Words that say what kind of business it is, not which business it is.

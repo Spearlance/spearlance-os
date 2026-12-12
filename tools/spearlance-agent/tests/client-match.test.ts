@@ -1,7 +1,7 @@
 // Run with: npm test   (node --test, no model, no network)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { matchClients, resolveScope, scopeFromMessages, searchClients, type ClientRef } from "../agent/lib/client-match.ts";
+import { CLIENT_ID, matchClients, resolveScope, scopeFromMessages, searchClients, type ClientRef } from "../agent/lib/client-match.ts";
 
 // Invented clients. None of these is a real Spearlance client record.
 const clients: ClientRef[] = [
@@ -83,4 +83,11 @@ test("a pinned alias holds for follow-ups, and yields to a later message that na
 test("a pin for a client the key no longer holds is ignored", () => {
   const pin = { query: "hanlon", clients: [{ id: "00000000-0000-0000-0000-0000000000ff", name: "Gone" }] };
   assert.deepEqual(resolveScope(["look at hanlon"], clients, pin), []);
+});
+
+test("the client ID format accepts synthetic Dev IDs and real UUIDs, and nothing else", () => {
+  assert.ok(CLIENT_ID.test("00000000-0000-0000-0000-0000000000c2"));
+  assert.ok(CLIENT_ID.test("3F2504E0-4F89-41D3-9A0C-0305E82C3301"));
+  assert.ok(!CLIENT_ID.test("00000000-0000-0000-0000-0000000000c2/../x"));
+  assert.ok(!CLIENT_ID.test("not-an-id"));
 });
