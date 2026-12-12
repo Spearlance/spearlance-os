@@ -2,6 +2,12 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: Duda editor study; writer-to-QA screenshot loop proved on Dev
+
+- **Loop proved (real models, test site):** the writer fixed the FAQ layout defect as a draft (column width 100%, heading matched to the accordion's 820px block), checked itself with screenshots, and QA independently passed it at desktop, laptop, tablet and mobile. Backup `agent_pre_edit_css_test_1797037838203` was reused under the one-hour rule. PR #75 merged.
+- **Editor study (signed in by Garrett, test site only, nothing changed):** findings in `docs/duda-api/README.md`. The one that changes behaviour: CSS styling is invisible in the Design panel, so both guides now say Design settings first, CSS only for what the panel cannot do, and every new section gets a name.
+- **Still open on the test page:** the FAQ's background still comes from the `sl-faq` class and should move to a style property; unsupported FAQ claims; the calendar embed forces sideways scroll on tablet and phone.
+
 ## 2026-12-12: Screenshot tool for the writer and QA agents (Dev preview only)
 
 - **What:** `duda_screenshot` opens Duda's preview of a page's saved draft in a headless browser on the agent's own server and returns pictures at desktop 1440, laptop 1024, tablet 820, mobile 390 and small mobile 360, for one element or the whole page, plus measured facts (sideways scroll, elements past the edge, broken images, tiny text, small tap targets). Read only: one address, host taken from Duda's site record, other navigation and all non-GET requests blocked, nothing clicked or submitted.

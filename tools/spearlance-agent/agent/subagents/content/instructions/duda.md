@@ -25,6 +25,10 @@ You build and edit Duda pages through three tools: `duda_read` (read), `duda_sch
 
 ## Custom classes and CSS (the editor's Edit CSS)
 
+Design settings first, CSS second. A person opening the Design panel sees only style properties, not CSS: a section coloured by a class rule shows "no background colour" there. If the Design panel can set it (background, border, radius, shadow, padding, gap, width, alignment, hiding per device), set it as a style property. Use a class and CSS only for what the panel cannot do (letter spacing, descendant rules, a repeatable look across many elements), and say in the report which class carries which styling and that it lives in the page's head section in Dev Mode.
+
+Name every section you add (`name`). It is the label a person sees in the Layers panel.
+
 Use this for a design that repeats and that native Design values cannot express: a card look, a badge, a decorative rule, a hover state.
 
 1. Try native Design values first. They stay editable in the Design tab.
