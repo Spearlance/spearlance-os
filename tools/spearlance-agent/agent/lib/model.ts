@@ -13,6 +13,8 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
  * Script commands (first word of the user message):
  *   ctx <client_id>       read that client's context through the Fulfillment connection
  *   delegate <text>       hand <text> to the content subagent
+ *   resolve <text>        call resolve_client with <text>
+ *   scope ...             report the [client scope] note recalled for this conversation
  *   anything else         echo with the turn number, which shows history survived
  */
 export function modelFor(role: "orchestrator" | "content" | "qa", realModelId: string) {
@@ -25,13 +27,18 @@ export function modelFor(role: "orchestrator" | "content" | "qa", realModelId: s
     respond: ({ lastUserMessage, userMessages, userMessageCount, toolResults }) => {
       const text = String(lastUserMessage ?? "");
       if (role !== "orchestrator") return `[${role} script] received ${text.length} characters: ${text.slice(0, 80)}`;
-      const commands = userMessages.filter((m) => /^(ctx|delegate)\b/.test(String(m))).length;
-      const isCommand = /^(ctx|delegate)\b/.test(text);
+      if (/^scope\b/.test(text)) {
+        const notes = userMessages.map(String).filter((m) => m.includes("[client scope]"));
+        return `Turn ${userMessageCount} scope: ${notes.at(-1) ?? "no scope note reached the model"}`;
+      }
+      const commands = userMessages.filter((m) => /^(ctx|delegate|resolve)\b/.test(String(m))).length;
+      const isCommand = /^(ctx|delegate|resolve)\b/.test(text);
       if (isCommand && toolResults.length < commands) {
         if (text.startsWith("ctx")) {
           const id = text.match(UUID)?.[0] ?? "not-an-id";
           return { toolCalls: [{ name: "eve__tool", input: { name: "fulfillment__get_client_context", input: { client_id: id } } }] };
         }
+        if (text.startsWith("resolve")) return { toolCalls: [{ name: "resolve_client", input: { query: text.replace(/^resolve\s*/, "") } }] };
         return { toolCalls: [{ name: "content", input: { message: text.replace(/^delegate\s*/, "") } }] };
       }
       if (isCommand) return `Turn ${userMessageCount} result: ${JSON.stringify(toolResults.at(-1)?.output ?? null).slice(0, 600)}`;

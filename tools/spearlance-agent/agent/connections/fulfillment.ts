@@ -1,11 +1,22 @@
-import { fulfillmentConnection, READ_TOOLS } from "../lib/fulfillment";
+import { fulfillmentConnection, isProduction, READ_TOOLS, TASK_COORDINATION_TOOLS } from "../lib/fulfillment";
 
-// The orchestrator reads. It does not write fulfillment records itself:
-// writing belongs to the maker subagent and verifying to the QA subagent.
+// The orchestrator reads everything its key is assigned, and coordinates tasks.
+// It does not record fulfillment work or QA results itself: making belongs to a
+// maker identity and verifying to the QA identity.
+//
+// Production: read only (approved 2026-12-11). Task coordination is offered on Dev
+// only until its own production release is approved.
 export default fulfillmentConnection({
   keyEnv: "SLOS_ORCHESTRATOR_KEY",
-  // The orchestrator also reads its own recorded conversations and approved feedback.
-  allow: [...READ_TOOLS, "list_agent_conversations", "get_agent_conversation", "search_agent_messages", "list_agent_feedback"],
+  allow: [
+    ...READ_TOOLS,
+    // Its own recorded conversations and approved feedback.
+    "list_agent_conversations",
+    "get_agent_conversation",
+    "search_agent_messages",
+    "list_agent_feedback",
+    ...(isProduction() ? [] : TASK_COORDINATION_TOOLS),
+  ],
   description:
-    "SpearlanceOS Fulfillment: the source of truth for clients, their active service modules, pages, buyer questions, SEO workbook, tasks and routines. Read only.",
+    "SpearlanceOS Fulfillment: the source of truth for clients, their active service modules, pages, buyer questions, SEO workbook, authority, website health, local SEO, ads and AI visibility summaries, tasks, routines and approvals.",
 });
