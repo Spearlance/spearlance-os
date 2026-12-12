@@ -14,6 +14,7 @@ Background, findings and results: `docs/fulfillment/SPEARLANCE-AGENT-EVE.md`.
 | `agent/instructions/capabilities.md` | What is actually connected today. Edit this, not the Soul, when a capability is added or removed |
 | `agent/agent.ts` | Orchestrator. No shell or file tools (`defaultTools: false`); web fetch and web search only |
 | `agent/tools/resolve_client.ts` | Resolves a name, partial name or domain to an assigned client ID and sets the conversation's client scope |
+| `agent/lib/duda.ts`, `tools/duda_read.ts` (all three agents) | Read-only Duda access (GET only). The site comes from the client's **active** monitored site in SpearlanceOS, never from the model. Needs `DUDA_API_KEY` in the deployment's environment; without it the tool reports that Duda is not connected |
 | `agent/lib/client-match.ts` | Client matching, pure functions. Tested by `npm test` |
 | `agent/subagents/content/` | Writer: maker key, SEO Doctrine and `verified-answer-content-plan` skills. Website rules do not apply to email |
 | `agent/subagents/qa/` | Verifier: a different agent key and a different model |
