@@ -2,6 +2,14 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: Promoted to production (approved by Garrett)
+
+- **Database (`chikljxwgiskyjsnjelf`):** migrations `20261215100000` (site edit log), `20261216100000` (app read), `20261217100000` (app write), `20261218100000` (approval loop, roles) and `20261218110000` (QA account role) applied in order. Before applying: no tasks, approvals or QA requests existed there, and the two existing functions the loop migration changes matched what it expects. After: all objects present, all 158 writable field names match production's tables, the log table and the internal functions are closed to signed-in callers.
+- **Fulfillment service:** `fulfillment-api` and `fulfillment-mcp` deployed to production from main.
+- **Frontend:** deployed to production from main (approval panel on the task screen).
+- **Agent accounts:** `spearlance-agent-qa` is verifier; the orchestrator and content accounts are makers.
+- **Not changed:** the hosted agent's production deployment. It still runs the earlier build, so it does not yet offer the new read operations, and its write and Duda edit tools stay off in production by design. `20261214100000` (worker schedule) is still not applied in production, as before.
+
 ## 2026-12-12: Approval loop closed, QA made a database rule, last two areas connected (Dev)
 
 Decided by Garrett 2026-12-12: close the loop so an approval gets back to the work; close the QA gap, because QA is essential to building websites and campaigns; connect what was not connected.
