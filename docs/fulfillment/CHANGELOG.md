@@ -2,6 +2,21 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: Approval loop closed, QA made a database rule, last two areas connected (Dev)
+
+Decided by Garrett 2026-12-12: close the loop so an approval gets back to the work; close the QA gap, because QA is essential to building websites and campaigns; connect what was not connected.
+
+- **How the loop closes.** The agent asks with `request_app_approval`: one exact change on a high-risk task. The request stores the change. When a person approves it on the task in Fulfillment, Work, the database makes that exact change in the same step, in the approver's name. Nothing waits for the agent to come back, and the agent cannot make the change itself. If the change cannot be made, the approval is not recorded and the person sees why. The agent reads the outcome with `get_run_status` (approved and carried out, or rejected with the reason).
+- **Actions that can be approved:** schedule a blog post; approve a social post; mark a build launched; mark a build page approved; send a ticket reply to the client; change a ticket's status.
+- **What the approver sees.** The task screen now shows what approving will do, which record, and the new values (for a reply, the text), before the buttons.
+- **QA is in the path, by rule.** A publish action cannot be put to a person until QA has passed on its task. If the record is edited after the QA pass, it needs QA again. If it is edited after the request, approving is refused. Ticket replies do not need QA; they need the approval.
+- **Roles are now in the database.** `fulfillment_agents.role` is maker or verifier. A verifier cannot write app records or request approvals. An agent that is not a verifier cannot record a QA result. Before this, QA was kept out only by not being shown the tool. On Dev the QA account is set to verifier.
+- **Newly writable:** an internal reply on a site comment thread and a site comment's status; an unpublished knowledge base article (a published one cannot be edited, and publishing stays with a person).
+- **Schema:** no new tables. One column on `fulfillment_agents` (role), three on `approval_records` (payload, executed_at, execution). Migration `20261218100000`.
+- **Tested on Dev:** loop test 35 checks; earlier tests re-run and passing (work coordination 83, access and lifecycle 93, app read 32, app write 45). One older test changed: a maker passing its own work is now refused as "not a QA agent" instead of "your own work".
+- **Limits:** blog publishing after approval relies on the app's existing scheduled-post job, which I did not run. Approving a social post sets it to approved; what posts it afterwards is the app's existing flow. The agent is not woken when a person decides; it finds out when it next reads the task. A person can still record a QA result.
+- **Not done:** production.
+
 ## 2026-12-12: App-wide draft writes for the agent, step 2 (Dev)
 
 Decided by Garrett 2026-12-12: the agent should be able to do just about anything; final approval for publishing, sending to a client and the like stays with a person. Tasks and project management move to ClickUp; the in-app task board is no longer used.

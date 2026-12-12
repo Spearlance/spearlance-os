@@ -904,7 +904,7 @@ async function getRunStatus(caller: Caller, input: z.infer<typeof schemas.get_ru
     caller.db.from("fulfillment_outbox").select("kind, state, attempts, max_attempts, last_error, next_attempt_at, updated_at").eq("task_ref_id", id).order("created_at"),
     caller.db.from("execution_receipts").select("id, run_id, idempotency_key, actor_id, actor_kind, result, summary, changes, external_ids, evidence, cost, created_at").eq("task_ref_id", id).order("created_at"),
     caller.db.from("fulfillment_qa_requests").select("id, receipt_id, maker_id, requested_by, state, verifier_id, result_notes, checks, decided_at, created_at").eq("task_ref_id", id).order("created_at"),
-    caller.db.from("approval_records").select("id, action_scope, target, payload_hash, state, requested_by, decided_by, decided_at, reason, expires_at, created_at").eq("task_ref_id", id).order("created_at"),
+    caller.db.from("approval_records").select("id, action_scope, target, payload_hash, payload, state, requested_by, decided_by, decided_at, reason, expires_at, executed_at, execution, created_at").eq("task_ref_id", id).order("created_at"),
     caller.db.from("fulfillment_task_comments").select("id, body, origin, author_kind, author_label, sync_state, commented_at").eq("task_ref_id", id).order("commented_at"),
   ]);
   for (const [name, r] of Object.entries({ outbox, receipts, qa, approvals, comments })) {
