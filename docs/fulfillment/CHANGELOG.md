@@ -2,6 +2,18 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-11: Agent V2 deployed; Duda read tool built (branch `feat/agent-duda-read`)
+
+Approved by Garrett on 2026-12-11 ("Soul is approved", "Deploy it, yes").
+
+**Deployed:** PR #70 merged to `main`. Vercel project `spearlance-agent`: a new preview (wired to Dev) and a production deployment at `https://spearlance-agent.vercel.app`. Dev's `EVE_AGENT_URL` secret points at the new preview. Production's orchestrator now reads 24 kinds of record instead of 8 and is still read-only. Tested: one real conversation on the preview resolved "Demo Construction" by name and answered from Dev records (about 84,000 input tokens for that one turn). Production: the deployment is ready and refuses callers without its secret; no production conversation was run.
+
+**Duda read tool (repository only, not deployed):** `duda_read` for the orchestrator, writer and QA. GET only against Duda's v2 Elements API. The site is looked up from the client's active monitored site with the agent's own key; a site an agent proposed does not count, so an agent cannot map itself onto a site. Tested directly against Dev and Duda: an arbitrary site id, an agent-proposed site and an unassigned client are refused; with the mapping stubbed to the unpublished `widget-test` site, all eight read modes return correct, trimmed results (a 90 KB page becomes a 4.7 KB outline).
+
+**Dev Supabase:** one monitored site added for the synthetic Demo Construction Co, pointing at Duda site `9e0e44f4` (`widget-test`, unpublished), state proposed. It does nothing until a person makes it active.
+
+**Not done:** no Duda credential is set on Vercel; nothing can edit a Duda site; production has no Duda access.
+
 ## 2026-12-11: Agent V2, first slice (repository only, branch `feat/agent-v2-operator`)
 
 Requested by Garrett on 2026-12-11 (Soul.md and the Agent V2 implementation brief). Repository only. Nothing deployed, no production contact, no paid model run. Dev was read with the three Dev agent keys (`tools/list`, `list_clients`) and used by the mock-mode wiring test.

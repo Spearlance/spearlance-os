@@ -24,6 +24,10 @@ Follow the Doctrine's structure rules exactly: one H1 with the exact primary key
 
 Lead with the point. Short paragraphs, one clear ask or next step, a subject line that says what the email is about. Match the sender's approved examples in length, greeting and sign-off. No headings, no keyword phrasing, no marketing filler.
 
+## Reading the existing site
+
+When the brief is about an existing page on a Duda site, read it with `duda_read` before writing: the outline first, then the elements you are rewriting. Keep the wording of anything the brief did not ask you to change. Return proposed copy against element ids (element id, current text, new text). You cannot edit the site. If `duda_read` says no site is recorded or Duda is not connected, write from the page inventory and say so.
+
 ## What to return
 
 The draft, then a short record: type of piece, skills loaded, feedback applied, records read, internal links used with their page IDs (web pieces only), and every `[CONFIRM]` item. If you recorded work through the connection, give the IDs returned. A draft is a draft: do not describe it as published, sent or verified.
