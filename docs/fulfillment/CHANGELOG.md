@@ -2,6 +2,17 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: Verified Experts in main and on production; 11 ClickUp client folders; writer and QA clients, Duda sites and Duda editing in production
+
+Directed by Garrett 2026-12-12; the production database changes and deploys approved by him the same day.
+
+- **Verified Experts (Phases 7 to 11):** PR #66 merged to `main` after bringing `main` into the branch (two conflicts, both kept: the operation list in `core.ts` and this file). Typecheck at the 36-error baseline, 1,082 tests pass, build passes. `fulfillment-api`, `fulfillment-mcp` and `expert-portal` redeployed to Dev from `main`. Its five migrations define no function that a later migration also defines. **Production:** migrations `20261213100000` to `20261213150000` applied in order; `expert-portal` (new), `fulfillment-api` and `fulfillment-mcp` deployed from `main`; front end deployed to os.spearlance.com. Flag `fulfillment_experts` exists and is off, so nothing shows. After: 8 expert tables as on Dev, and every Fulfillment function matches Dev apart from two comment lines in `fulfillment_record_qa_result` that already differed.
+- **ClickUp:** 11 client folders created in the Clients space, each with a `Tasks` list, the rollout's eight statuses and the Board, List and Approvals views: Grounded Columbus, JNA Builds, Mor-Paving & Grading, Neologic, Palladini, Inc., Robyn Langevin, Team Ryan Automotive, Titanium Construction, Trophy Excavation, Veteran Vibes, WishWell. Folders for Creekmore Marketing and Lyon Brand were created and removed the same hour, empty, when Garrett said they are no longer clients (Solea Aesthetics likewise; its shared folder was not touched).
+- **Duda in production:** the hosted agent's production deployment now has a Duda credential (both keys in `.env` were tested with a read and work) and `DUDA_EDITING=on`, and was redeployed. Publishing stays gated.
+- **Production data load, run:** `20261220100000_prod_agent_setup.sql` (recorded on Dev without running there). Production now has 39 ClickUp mappings, all unverified (273 list rows); the writer and QA accounts have 45 clients each (the orchestrator's 48 less the three former clients); 27 Duda sites are recorded as active sites of their clients. Not loaded: Perry Construction Management's site (its record holds a different site id) and the 13 sites with no client record.
+- **Not tested:** a real edit by the production writer, and the expert page with a real link. Checked only that the site, the service and the new function answer.
+- **Found:** production has active modules for one client only, so a task can be created for no one else whatever the mapping says. The three former clients are still `active` in production and still assigned to the orchestrator.
+
 ## 2026-12-12: ClickUp mappings loaded into production, unverified (approved by Garrett)
 
 - From the ClickUp rollout map dated 2026-12-11: 28 clients (24 exact name matches, 4 near matches Garrett confirmed) now have their ClickUp folder, primary list, board view and link in `client_clickup_mappings`, all `unverified`. The rollout has one list per client, so each of the seven modules points at that list (196 rows in `client_clickup_lists`). Migration `20261219100000`, run on production only and recorded without running on Dev.
