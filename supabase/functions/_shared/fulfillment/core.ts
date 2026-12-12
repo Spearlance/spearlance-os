@@ -27,11 +27,12 @@ import { aiVisibilityOps } from "./opsAiVisibility.ts";
 import { agentMemoryOps } from "./opsAgentMemory.ts";
 import { siteEditOps } from "./opsSiteEdits.ts";
 import { appReadOps } from "./opsAppRead.ts";
+import { appWriteOps } from "./opsAppWrite.ts";
 import { localAdsOps } from "./opsLocalAds.ts";
 import { monitoringOps } from "./opsMonitoring.ts";
 
 // Operation modules. Each file exports one factory (see opsKit.ts).
-const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps, monitoringOps, aiVisibilityOps, agentMemoryOps, siteEditOps, appReadOps];
+const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps, monitoringOps, aiVisibilityOps, agentMemoryOps, siteEditOps, appReadOps, appWriteOps];
 
 // ---------------------------------------------------------------------------
 // Errors
