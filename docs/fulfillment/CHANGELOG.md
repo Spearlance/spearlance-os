@@ -2,6 +2,17 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-12: Duda styling, layers and rendered checks (built, not deployed)
+
+Asked for by Garrett on 2026-12-11 after the first real edit showed the agents could not see or match a site's styling.
+
+- Earlier the same day, on Garrett's approval: PR #73 merged, `DUDA_WRITE_SITES=9e0e44f4` added for Vercel **Preview only**, Dev preview redeployed and Dev's `EVE_AGENT_URL` pointed at it. First real edit by the Dev agent: an FAQ section on the `test` page of `widget-test`, backup first, not published. It is still there.
+- `duda_read`: new `layers` (the editor's Layers panel with layout, spacing, size, device overrides, classes), `element` now returns every style value that is set, new `rendered` (Duda's preview output: heading tags, classes on wrappers, the CSS Duda generated per element at desktop, tablet and mobile, schema types). No browser involved.
+- `duda_edit`: `custom_class_names` on update and insert, and `page_css` (one managed block in the page's head code; every rule must start with a custom class; other head code is kept).
+- Instructions: the main agent passes the maker's full report to QA, waits for delegated work, and stops looking for a feedback tool.
+- Tested live on `widget-test` only (style values, classes, page CSS, rendered read-back). Test leftovers on the `test` page: the FAQ section with classes `sl-faq` and `sl-faq-title`, a small page CSS block, a placeholder social-share image.
+- Still open: a real visual check (screenshots at three widths) and reading CSS that was written in the editor's own CSS panels.
+
 ## 2026-12-11: Duda draft editing built and tested on the test site (not deployed)
 
 Asked for by Garrett on 2026-12-11 ("know the Duda API inside and out").

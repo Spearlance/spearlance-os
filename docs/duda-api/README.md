@@ -34,6 +34,15 @@ Built on 2026-12-11 from a full read of Duda's developer docs (514 reference pag
 
 See `06-field-notes-viktor.md` for the rest of what Viktor recorded from live work.
 
+## Styling: what was verified live on 2026-12-12
+
+- **The Design tab is `props.style`.** Layout, spacing, size, background, border, shadow, hover, animation and the tablet and mobile overrides all read and write through the Elements API. The Layers panel is the element tree with each element's `name`.
+- **Custom classes (the editor's Edit CSS class) are `custom_class_names`** on any element. A PUT that sends the list replaces it. A PUT that omits it keeps it. The field is absent from a read until it is set.
+- **Where a class lands in the rendered page:** on a widget, the widget's wrapper `div` (`class="flex-element widget-wrapper my-class"`). On a SECTION, the outer `[data-layout-section]` wrapper, not the inner group that carries the section's id.
+- **Page CSS:** a `<style>` block in the page's `header_html` is stored and rendered. Duda escapes `>` inside it, which silently breaks child combinators. Use descendant selectors.
+- **The preview is readable without a browser.** `https://{preview host}/site/{site}/{path}?preview=true&insitepreview=true` returns the server-rendered draft to an anonymous request. Each element's generated CSS sits in `<style id="grid-styles-common-…">`, `-tablet-…` and `-mobile-…` blocks keyed by element id (ids that start with a digit are CSS-escaped: `#\39 72521bd`). Heading tags, classes and JSON-LD are in the same document.
+- **Not available through the API:** CSS written in the editor's own Edit CSS and site CSS panels, and anything about how the page actually looks (overlap, wrapping, crops). The second needs a real browser.
+
 ## Corrections taken from Viktor's live tests
 
 - A collection `text` (rich text) field caps at 5,000 characters, not the 2,000 the docs state.
