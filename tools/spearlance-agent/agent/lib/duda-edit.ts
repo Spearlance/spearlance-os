@@ -3,6 +3,7 @@ import { z } from "zod";
 import { CLIENT_ID } from "./client-match";
 import { areaPath, capped, DUDA_BASE, dudaGet, dudaSitesFor, type Element, find, PAGE_UUID, SITE_ID } from "./duda";
 import { changedLeaves, deepMerge, headingLevelChange, type Json, setPath, unsafeMarkup } from "./duda-merge";
+import { readManagedCss, unsafeCss, writeManagedCss } from "./duda-render";
 import { isProduction } from "./fulfillment";
 
 // Draft editing of a client's Duda site.
@@ -60,6 +61,7 @@ const elementNode: z.ZodType<any> = z.lazy(() =>
     name: z.string().max(120).optional(),
     props: z.object({ data: z.record(z.string(), z.any()).optional(), style: z.record(z.string(), z.any()).optional() }).optional(),
     connected_data: z.record(z.string(), z.any()).optional(),
+    custom_class_names: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,40}$/)).max(8).optional(),
     children: z.array(elementNode).max(40).optional(),
   }).strict(),
 );
@@ -68,23 +70,25 @@ const elementNode: z.ZodType<any> = z.lazy(() =>
 export function dudaEditTool(keyEnv: string) {
   return defineTool({
     description:
-      "Change a client's Duda site IN DRAFT: update elements, insert a new element or whole section, duplicate or move an element, or set a page's title and SEO fields. It never publishes and cannot delete. Always run with dry_run true first (the default), read the preview, then repeat with dry_run false. Read the page with duda_read before any change and load duda_schema for the element types you touch. Updates are merged into the element for you: send only what changes. One page at a time; never run two edits on the same page at once.",
+      "Change a client's Duda site IN DRAFT: update elements (content, every Design value, custom classes), insert a new element or whole section, duplicate or move an element, set a page's title and SEO fields, or set the page's custom CSS for those classes. It never publishes and cannot delete. Always run with dry_run true first (the default), read the preview, then repeat with dry_run false. Read the page with duda_read before any change and load duda_schema for the element types you touch. Updates are merged into the element for you: send only what changes. One page at a time; never run two edits on the same page at once.",
     inputSchema: z.object({
       client_id: z.string().regex(CLIENT_ID),
       site_id: z.string().regex(SITE_ID).optional().describe("Only when the client has more than one Duda site."),
-      op: z.enum(["update", "insert", "duplicate", "move", "page_settings"]),
+      op: z.enum(["update", "insert", "duplicate", "move", "page_settings", "page_css"]),
       area: z.string().describe("A page UUID, or 'header' or 'footer'. For page_settings: the page UUID."),
       dry_run: z.boolean().default(true).describe("true = show exactly what would change and send nothing. false = write the draft change."),
       updates: z.array(z.object({
         element_id: z.string().max(64),
         props: z.object({ data: z.record(z.string(), z.any()).optional(), style: z.record(z.string(), z.any()).nullable().optional() }).optional().describe("Partial props. Objects merge, arrays replace, null clears."),
         set: z.array(z.object({ path: z.string().max(200), value: z.any() })).max(20).optional().describe("Change one value by path, e.g. data.items_data[1].desc. Use this for one entry of a list."),
+        custom_class_names: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,40}$/)).max(8).optional().describe("The element's complete list of custom classes (the editor's Edit CSS class). This replaces the list: include classes already there that should stay. Leave out to keep the list as it is."),
       })).max(MAX_UPDATES).optional().describe("For op update."),
       element: elementNode.optional().describe("For op insert: the element to add. A SECTION may carry COLUMN children, which carry widgets."),
       element_id: z.string().max(64).optional().describe("For duplicate and move."),
       parent_id: z.string().max(64).optional().describe("For insert and move: the container id, or 'body' / 'header' / 'footer' for a new section."),
       next_sibling_id: z.string().max(64).optional().describe("For insert and move: place before this element. Omit to place last."),
       page: z.object({ title: z.string().min(1).max(200).optional(), seo: z.object({ title: z.string().max(600).optional(), description: z.string().max(2000).optional(), no_index: z.boolean().optional() }).optional() }).optional().describe("For op page_settings. The page path cannot be changed here."),
+      css: z.string().max(20_000).optional().describe("For op page_css: the page's complete agent stylesheet. Every rule must start with a custom class. No '>' combinator. Empty string removes it."),
       allow_heading_level_change: z.boolean().default(false).describe("Set true only when the brief asks to change a heading's level (for example to fix the H1 count)."),
       acknowledge_template: z.boolean().default(false).describe("Required to edit a dynamic page template: one edit changes every item page built from it."),
     }),
@@ -141,6 +145,28 @@ export function dudaEditTool(keyEnv: string) {
         return { ok: true, changed: true, verified: off.length === 0, backup: gate.backup, site, page: { uuid: area, path: after.path }, changes: diff, not_as_intended: off, note: draftNote };
       }
 
+      // ---- page css ------------------------------------------------------------
+      if (input.op === "page_css") {
+        if (!isPage || !pageInfo) return refuse("page_css needs a page UUID.");
+        if (input.css === undefined) return refuse("Pass css.");
+        const bad = unsafeCss(input.css);
+        if (bad.length) return refuse("CSS refused.", { problems: bad });
+        const header = String(pageInfo.header_html ?? "");
+        const before = readManagedCss(header);
+        const nextHeader = writeManagedCss(header, input.css);
+        if ((before ?? "") === input.css.trim()) return { ok: true, changed: false, reason: "Nothing to change: the page already has this CSS." };
+        if (input.dry_run) return capped({ ok: true, changed: false, dry_run: true, site, page: { uuid: area, path: pageInfo.path }, would_change: { before, after: input.css.trim() || null, other_head_code_kept: header.length - (before ? before.length : 0) > 80 }, note: "Nothing was sent. Repeat with dry_run false to write the draft." });
+        const gate = await backupGate();
+        if (gate.refusal) return gate.refusal;
+        const res = await dudaSend("PUT", `/${s}/pages/${area}`, { header_html: nextHeader }, signal);
+        if (res.status >= 300) return refuse(`Duda refused the page update (HTTP ${res.status}). ${res.text}`);
+        const after = (await dudaGet(`/${s}/pages/${area}`, signal)) as Record<string, any>;
+        const stored = readManagedCss(String(after.header_html ?? ""));
+        const squash = (t: string | null) => (t ?? "").replace(/\s+/g, " ").trim();
+        const seoKept = JSON.stringify(after.seo ?? {}) === JSON.stringify(pageInfo.seo ?? {});
+        return capped({ ok: true, changed: true, verified: squash(stored) === squash(input.css) && seoKept, backup: gate.backup, site, page: { uuid: area, path: after.path }, css_before: before, css_stored: stored, seo_unchanged: seoKept, note: `${draftNote} This CSS applies to this page only. A design used on several pages needs the same block on each, or a person adds it to the site's CSS in the editor.` });
+      }
+
       const read = async () => ((await dudaGet(areaPath(s, area), signal)) as { results?: Element[] }).results ?? [];
       const tree = await read();
       const base = areaPath(s, area);
@@ -150,7 +176,7 @@ export function dudaEditTool(keyEnv: string) {
         const updates = input.updates ?? [];
         if (!updates.length) return refuse("Pass updates.");
         if (new Set(updates.map((u) => u.element_id)).size !== updates.length) return refuse("Each element may appear once per call.");
-        const plan: { el: Element; before: Json; next: Json; diff: ReturnType<typeof changedLeaves> }[] = [];
+        const plan: { el: Element; before: Json; next: Json; diff: ReturnType<typeof changedLeaves>; classes?: string[] }[] = [];
         const problems: string[] = [];
         for (const u of updates) {
           const el = find(tree, u.element_id);
@@ -166,6 +192,9 @@ export function dudaEditTool(keyEnv: string) {
           for (const p of unsafeMarkup(next)) problems.push(`${u.element_id}: ${p}`);
           if (el.element_type === "PARAGRAPH" && String((next as any).data?.content ?? "") !== String((before as any).data?.content ?? "") && /style\s*=\s*["'][^"']*\bmargin(-[a-z]+)?\s*:/i.test(String((next as any).data?.content ?? ""))) problems.push(`${u.element_id}: inline margin inside text is rejected by Duda. Remove it from the HTML and use style.spacing on the element.`);
           const diff = changedLeaves(before, next);
+          const hadClasses = el.custom_class_names ?? [];
+          const classes = u.custom_class_names && JSON.stringify(u.custom_class_names) !== JSON.stringify(hadClasses) ? u.custom_class_names : undefined;
+          if (classes) diff.push({ path: "custom_class_names", before: hadClasses, after: classes });
           if (!diff.length) { problems.push(`${u.element_id}: nothing would change.`); continue; }
           if (el.element_type === "PARAGRAPH" && !input.allow_heading_level_change) {
             const lvl = headingLevelChange(String((before as any).data?.content ?? ""), String((next as any).data?.content ?? ""));
@@ -173,7 +202,7 @@ export function dudaEditTool(keyEnv: string) {
           }
           const bound = el.connected_data && Object.keys(el.connected_data as object).length > 0;
           if (bound && diff.some((d) => d.path.startsWith("data."))) problems.push(`${u.element_id}: this element is bound to site data, so its stored text is not what the live page shows. Change the source data, not the element.`);
-          plan.push({ el, before, next, diff });
+          plan.push({ el, before, next, diff, classes });
         }
         if (problems.length) return refuse("Nothing was sent. Fix these and try again.", { problems });
         const preview = plan.map((p) => ({ element_id: p.el.element_id, element_type: p.el.element_type, changes: p.diff.map((d) => ({ path: d.path, before: clip(d.before), after: clip(d.after) })) }));
@@ -183,6 +212,7 @@ export function dudaEditTool(keyEnv: string) {
           element_type: p.el.element_type,
           props: p.next,
           ...(p.el.name ? { name: p.el.name } : {}),
+          ...(p.classes ? { custom_class_names: p.classes } : {}),
           ...(p.el.connected_data && Object.keys(p.el.connected_data as object).length ? { connected_data: p.el.connected_data } : {}),
         })) };
         const gate = await backupGate();
@@ -194,6 +224,7 @@ export function dudaEditTool(keyEnv: string) {
         const results = plan.map((p) => {
           const now = find(after, p.el.element_id);
           const off = now ? changedLeaves(p.next, propsOf(now)).filter((d) => d.after !== null || d.before !== "") : [];
+          if (now && p.classes && JSON.stringify(now.custom_class_names ?? []) !== JSON.stringify(p.classes)) off.push({ path: "custom_class_names", before: p.classes, after: (now.custom_class_names ?? []) as Json });
           return { element_id: p.el.element_id, element_type: p.el.element_type, written: !failed.some((f) => f.element_id === p.el.element_id), verified: !!now && off.length === 0, changes: p.diff.map((d) => ({ path: d.path, before: clip(d.before), after: clip(d.after) })), not_as_intended: off.map((d) => ({ path: d.path, intended: clip(d.before), stored: clip(d.after) })) };
         });
         return capped({ ok: failed.length === 0, changed: results.some((r) => r.written), backup: gate.backup, site, area, success_count: res.json?.success_count ?? null, failures: failed, results, all_verified: results.every((r) => r.verified), note: draftNote });
