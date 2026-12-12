@@ -16,9 +16,11 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@sparticuz/chromium": "^158.0.1",
     "@vercel/connect": "2.9.2",
     "ai": "^7.0.172",
     "eve": "^1.11.0",
+    "playwright-core": "^1.66.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

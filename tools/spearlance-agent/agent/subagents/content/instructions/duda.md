@@ -42,7 +42,9 @@ After writing, call `duda_read` with `what: rendered`, the element ids you touch
 - tablet and mobile values are what you intended, not inherited leftovers;
 - the heading order is right and there is one h1.
 
-This is not a visual check. Nobody has looked at the page. Say that in the report and name what a person should look at (overlap, wrapping, image crops).
+Then look at it: `duda_screenshot` with the section's `element_id`. Check desktop, tablet and mobile. Fix what is plainly wrong (a section that does not fill its column, text that wraps badly, padding that collapses on mobile, anything past the edge) and look again. Two rounds at most, then report what is left.
+
+Counters, countdowns, dates, opening hours, maps and other content that depends on the time or the visitor will not show a visitor's values in a screenshot: the browser runs on a server elsewhere. Do not "fix" them. Mention them in the report for a person to confirm.
 
 ## Method, every time
 

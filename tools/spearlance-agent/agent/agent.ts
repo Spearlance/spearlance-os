@@ -6,5 +6,7 @@ import { modelFor } from "./lib/model";
 export default defineAgent({
   // No shell or file tools: this agent works through its connections and the tools in tools/.
   defaultTools: false,
+  // The screenshot tool's headless browser loads files from its own package folder, so it cannot be bundled.
+  build: { externalDependencies: ["@sparticuz/chromium", "playwright-core"] },
   model: modelFor("orchestrator", "claude-sonnet-5-5"),
 });

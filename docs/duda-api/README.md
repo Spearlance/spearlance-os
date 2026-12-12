@@ -41,6 +41,7 @@ See `06-field-notes-viktor.md` for the rest of what Viktor recorded from live wo
 - **Where a class lands in the rendered page:** on a widget, the widget's wrapper `div` (`class="flex-element widget-wrapper my-class"`). On a SECTION, the outer `[data-layout-section]` wrapper, not the inner group that carries the section's id.
 - **Page CSS:** a `<style>` block in the page's `header_html` is stored and rendered. Duda escapes `>` inside it, which silently breaks child combinators. Use descendant selectors.
 - **The preview is readable without a browser.** `https://{preview host}/site/{site}/{path}?preview=true&insitepreview=true` returns the server-rendered draft to an anonymous request. Each element's generated CSS sits in `<style id="grid-styles-common-…">`, `-tablet-…` and `-mobile-…` blocks keyed by element id (ids that start with a digit are CSS-escaped: `#\39 72521bd`). Heading tags, classes and JSON-LD are in the same document.
+- **Seeing the page:** `duda_screenshot` renders the same preview address in a headless browser at five widths and measures overflow, broken images and tap targets. It is the only check of how a page looks. It does not exercise hover, animation or opening things, and values that depend on the time or the visitor are not judged.
 - **Not available through the API:** CSS written in the editor's own Edit CSS and site CSS panels, and anything about how the page actually looks (overlap, wrapping, crops). The second needs a real browser.
 
 ## Corrections taken from Viktor's live tests
