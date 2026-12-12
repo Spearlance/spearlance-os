@@ -74,6 +74,15 @@ export function unsafeMarkup(props: Json): string[] {
 
 export const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 
+/** What matters in a piece of HTML: its words, its tags in order (spans aside) and its link targets. Duda's own wrapper spans and markers drop out. */
+export function htmlSignature(html: string): string {
+  if (!/<[a-z]/i.test(html)) return textOf(html);
+  const tags = [...html.matchAll(/<\s*([a-z][a-z0-9]*)\b([^>]*)>/gi)]
+    .filter((m) => m[1].toLowerCase() !== "span")
+    .map((m) => { const href = m[2].match(/\bhref\s*=\s*["']([^"']*)["']/i)?.[1]; return href !== undefined ? `${m[1].toLowerCase()}:${href}` : m[1].toLowerCase(); });
+  return `${textOf(html)}\u0000${tags.join(",")}`;
+}
+
 /** Changed leaves between two props trees: [path, before, after]. Compared as visible text, because Duda rewrites HTML wrappers on save. */
 export function changedLeaves(before: Json, after: Json): { path: string; before: Json; after: Json }[] {
   const flat = (v: Json, p = "", o = new Map<string, Json>()) => {
@@ -83,7 +92,7 @@ export function changedLeaves(before: Json, after: Json): { path: string; before
     return o;
   };
   const a = flat(before), b = flat(after);
-  const norm = (v: Json | undefined) => (typeof v === "string" ? textOf(v) || null : v === undefined ? null : v);
+  const norm = (v: Json | undefined) => (typeof v === "string" ? htmlSignature(v) || null : v === undefined ? null : v);
   const out: { path: string; before: Json; after: Json }[] = [];
   for (const path of new Set([...a.keys(), ...b.keys()])) {
     const x = a.get(path), y = b.get(path);

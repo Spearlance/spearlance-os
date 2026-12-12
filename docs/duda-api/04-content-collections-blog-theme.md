@@ -157,7 +157,7 @@ Field object (`PublicSiteCollectionFieldRDT`): `name` string ("Use a URL friendl
 | type | Editor name | Value format / limit |
 |---|---|---|
 | `plain_text` | Plain Text | no escaped HTML; max 2000 chars |
-| `text` | Rich Text | may contain escaped HTML; max 2000 chars |
+| `text` | Rich Text | may contain escaped HTML; docs say max 2000 chars, but a live row POST on `9e0e44f4` (Viktor, 2026-09-29) accepted up to 5,000 and 400s beyond it ("max allowed 5,000 symbols") |
 | `image` | Image | absolute public URL; external images not resized/optimized, upload first |
 | `link` | Link | URL string; anchor targets validated on API write (below) |
 | `number` | Number | numeric, not string: `{"price": 19.99}` |

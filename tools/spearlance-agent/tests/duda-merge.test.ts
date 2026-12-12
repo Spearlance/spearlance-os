@@ -54,3 +54,10 @@ test("a heading keeps its level", () => {
   assert.ok(headingLevelChange("<h1>Old</h1>", "<p>New</p>"));
   assert.ok(headingLevelChange("<p>Old</p>", "<h2>New</h2>"));
 });
+
+test("a link target change with the same words is a change; Duda's wrappers are not", () => {
+  assert.equal(changedLeaves({ data: { content: '<p>See <a href="/a">this</a></p>' } }, { data: { content: '<p>See <a href="/b">this</a></p>' } }).length, 1);
+  assert.equal(changedLeaves({ data: { content: "<p>One</p>" } }, { data: { content: '<p no_space_b="true" no_space_e="true"><span style="display:unset;">One</span></p>' } }).length, 0);
+  assert.equal(changedLeaves({ data: { content: "<p>One</p>" } }, { data: { content: "<h2>One</h2>" } }).length, 1);
+  assert.equal(changedLeaves({ data: { text: "Call us" } }, { data: { text: "Call us" } }).length, 0);
+});
