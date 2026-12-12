@@ -1,4 +1,6 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthorityMap } from "@/hooks/useAuthorityMap";
+import { useExpertsEnabled } from "@/hooks/useExperts";
 import { useLinkedTasks } from "@/hooks/useLinkedTasks";
 import { useState } from "react";
 import { EditScopeProvider } from "../shared/edit/EditScope";
@@ -7,6 +9,8 @@ import { EmptyCard, ErrorCard, LoadingCard } from "../shared/states";
 import { EntityForm } from "./AuthorityForms";
 import { AuthorityMapSection } from "./AuthorityMapSection";
 import { AuthorityRecords } from "./AuthorityRecords";
+import { ExpertsView } from "./experts/ExpertsView";
+import { PitchesView } from "./pitches/PitchesView";
 
 const LINKED_SOURCES = ["authority_opportunity"];
 
@@ -38,6 +42,8 @@ export function BusinessAuthorityMap({ clientId }: { clientId: string | undefine
 function BusinessAuthorityMapContent({ clientId }: { clientId: string | undefined }) {
   const { data, isLoading, isError, refetch, isFetching } = useAuthorityMap(clientId);
   const linked = useLinkedTasks(clientId, LINKED_SOURCES);
+  const expertsEnabled = useExpertsEnabled();
+  const [view, setView] = useState("map");
 
   if (isLoading) return <LoadingCard label="Loading the authority map" />;
   if (isError || !data) {
@@ -61,10 +67,31 @@ function BusinessAuthorityMapContent({ clientId }: { clientId: string | undefine
     return <EmptyAuthorityMap />;
   }
 
-  return (
+  const overview = (
     <div className="space-y-8">
       <AuthorityMapSection graph={data.graph} />
-      <AuthorityRecords data={data} linked={linked} />
+      <AuthorityRecords data={data} linked={linked} expertForms={expertsEnabled} />
     </div>
+  );
+  // With the flag off the screen is exactly what it was before the Experts view.
+  if (!expertsEnabled) return overview;
+
+  return (
+    <Tabs value={view} onValueChange={setView} className="space-y-6">
+      <TabsList aria-label="Authority views">
+        <TabsTrigger value="map">Map and records</TabsTrigger>
+        <TabsTrigger value="experts">Experts</TabsTrigger>
+        <TabsTrigger value="pitches">Pitches</TabsTrigger>
+      </TabsList>
+      <TabsContent value="map" className="mt-0">
+        {overview}
+      </TabsContent>
+      <TabsContent value="experts" className="mt-0">
+        <ExpertsView clientId={clientId} />
+      </TabsContent>
+      <TabsContent value="pitches" className="mt-0">
+        <PitchesView clientId={clientId} />
+      </TabsContent>
+    </Tabs>
   );
 }

@@ -63,10 +63,12 @@ const QUESTION_STATUS = ["active", "archived"] as const;
 const EVIDENCE = ["heard", "searched", "inferred"] as const;
 const COVERAGE = ["unknown", "unanswered", "partial", "adequate", "needs_review"] as const;
 const ENTITY_STATUS = ["active", "former", "retired"] as const;
-const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other"] as const;
+const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other", "author_bio", "official_bio", "podcast_profile", "expert_platform"] as const;
 const SAMEAS = ["eligible", "not_eligible", "unknown"] as const;
 const OPPORTUNITY_TYPES = ["backlink", "citation", "media_feature", "membership", "credential", "review", "profile", "other"] as const;
-const OPPORTUNITY_STAGES = ["proposed", "approved", "in_progress", "won", "lost", "dismissed"] as const;
+const OPPORTUNITY_STAGES = ["proposed", "approved", "in_progress", "won", "lost", "dismissed", "discovered", "qualified", "closed"] as const;
+const OPPORTUNITY_PROVIDERS = ["featured", "manual", "review_mining", "other"] as const;
+const OPPORTUNITY_KINDS = ["media_query", "podcast", "byline", "speaking", "award", "other"] as const;
 const AUTO_RENEWAL = ["on", "off", "unknown"] as const;
 const ACCOUNT_ROLES = ["registrar", "dns", "hosting", "other"] as const;
 const ACCESS_STATUS = ["active", "pending", "revoked", "unknown"] as const;
@@ -79,10 +81,10 @@ const VERIFIABLE_TYPES = [
   "keyword", "keyword_target_page", "technical_seo_issue", "website_page", "buyer_question",
   "authority_entity", "authority_profile", "authority_membership", "authority_credential",
   "business_citation", "maps_listing", "media_feature", "authority_project", "authority_review",
-  "backlink", "authority_opportunity", "client_domain", "tool",
+  "backlink", "authority_opportunity", "client_domain", "tool", "expert_details", "expert_image",
 ] as const;
 // History also covers two record types that have no verification status.
-const HISTORY_TYPES = [...VERIFIABLE_TYPES, "client_contact", "business_info"] as const;
+const HISTORY_TYPES = [...VERIFIABLE_TYPES, "expert_permission", "client_contact", "business_info"] as const;
 
 const domainName = z.string().trim().min(3).max(300);
 const nameserver = z.string().trim().min(3).max(253);
@@ -212,6 +214,13 @@ const schemas = {
     service_ids: idList(20).optional(),
     data_source: z.string().trim().min(1).max(120).optional(),
     source_url: httpUrl.optional(),
+    provider: z.enum(OPPORTUNITY_PROVIDERS).optional(),
+    opportunity_kind: z.enum(OPPORTUNITY_KINDS).optional(),
+    outlet: clearable(200).optional(),
+    request_summary: clearable(1000).optional(),
+    request_detail: clearable(10000).optional(),
+    internal_notes: clearable(10000).optional(),
+    source_link: clearable(2000).optional(),
     expected_updated_at: expected.optional(),
   }).strict(),
 
@@ -513,6 +522,13 @@ const tools: OpsTool[] = [
         service_ids: idsProp(20, "Replaces the services the opportunity supports."),
         data_source: provenanceProps.data_source,
         source_url: provenanceProps.source_url,
+        provider: { type: "string", enum: [...OPPORTUNITY_PROVIDERS] },
+        opportunity_kind: { type: "string", enum: [...OPPORTUNITY_KINDS] },
+        outlet: { type: "string", maxLength: 200, description: "Empty string clears it. Shown to the expert." },
+        request_summary: { type: "string", maxLength: 1000, description: "Empty string clears it. Shown to the expert." },
+        request_detail: { type: "string", maxLength: 10000, description: "Empty string clears it. Shown to the expert." },
+        internal_notes: { type: "string", maxLength: 10000, description: "Empty string clears it. NEVER shown to the expert." },
+        source_link: { type: "string", maxLength: 2000, description: "Empty string clears it. A learn-more link shown to the expert." },
         expected_updated_at: expectedProp,
       },
       required: ["client_id", "opportunity_id"],
@@ -576,7 +592,7 @@ const tools: OpsTool[] = [
       type: "object",
       properties: {
         client_id: clientIdProp,
-        record_type: { type: "string", enum: [...VERIFIABLE_TYPES] },
+        record_type: { type: "string", enum: [...VERIFIABLE_TYPES, "expert_permission"] },
         record_id: idProp("The record's id."),
         limit: { type: "integer", minimum: 1, maximum: 200, default: 50 },
       },
@@ -754,6 +770,13 @@ export const editOps: OpsFactory = (h: OpsHelpers) => {
         _data_source: i.data_source ?? null,
         _source_url: i.source_url ?? null,
         _expected_updated_at: i.expected_updated_at ?? null,
+        _provider: i.provider ?? null,
+        _opportunity_kind: i.opportunity_kind ?? null,
+        _outlet: i.outlet ?? null,
+        _request_summary: i.request_summary ?? null,
+        _request_detail: i.request_detail ?? null,
+        _internal_notes: i.internal_notes ?? null,
+        _source_link: i.source_link ?? null,
       });
     },
 

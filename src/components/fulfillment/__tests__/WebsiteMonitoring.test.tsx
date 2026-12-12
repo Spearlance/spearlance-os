@@ -46,7 +46,8 @@ vi.mock("@/integrations/supabase/client", () => {
 
 import { useMonitoredSites, useRoutineRegistry, useWebsiteHealth } from "@/hooks/useWebsiteManagement";
 import type { LinkedTasksState } from "@/hooks/useLinkedTasks";
-import { HEALTH_CHECKS, type HealthCheckRow, type RoutineRow } from "@/lib/fulfillment/website";
+import { HEALTH_CHECKS, healthLogSince, type HealthCheckRow, type RoutineRow } from "@/lib/fulfillment/website";
+import { todayISO } from "@/lib/fulfillment/modules";
 import { EditScopeValue } from "../shared/edit/EditScope";
 import { HealthLogTab } from "../website/HealthLogTab";
 import { RoutinesTab } from "../website/RoutinesTab";
@@ -440,7 +441,9 @@ describe("Daily Health Log with monitoring details", () => {
   it("asks for the client's last 30 days through the Fulfillment API", async () => {
     show(<HealthHarness />);
     await healthReady();
-    expect(calls("get_website_health")).toEqual([{ client_id: CLIENT, from: "2026-11-11", limit: 200 }]);
+    // The request uses the real clock, so the expected start is worked out the same way.
+    expect(healthLogSince(TODAY)).toBe("2026-11-11");
+    expect(calls("get_website_health")).toEqual([{ client_id: CLIENT, from: healthLogSince(todayISO()), limit: 200 }]);
     expect(calls("list_monitored_sites")).toEqual([{ client_id: CLIENT }]);
   });
 

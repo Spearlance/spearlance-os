@@ -19,13 +19,14 @@ export function AddButton({ label, onClick }: { label: string; onClick: () => vo
 }
 
 /** "Edit ..." inside a detail panel. Shown to people only. */
-export function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
+/** `short` shows a brief word on the button while `label` stays its full accessible name. */
+export function EditButton({ label, onClick, short }: { label: string; onClick: () => void; short?: string }) {
   const { canEdit } = useEditScope();
   if (!canEdit) return null;
   return (
-    <Button type="button" size="sm" variant="outline" onClick={onClick}>
+    <Button type="button" size="sm" variant="outline" onClick={onClick} aria-label={short ? label : undefined} title={short ? label : undefined}>
       <Pencil className="mr-1.5 h-4 w-4" aria-hidden="true" />
-      {label}
+      {short ?? label}
     </Button>
   );
 }
@@ -44,7 +45,7 @@ interface Props {
   lastVerifiedAt?: string | null;
 }
 
-const NOT_VERIFIABLE: readonly HistoryType[] = ["client_contact", "business_info"];
+const NOT_VERIFIABLE: readonly HistoryType[] = ["expert_permission", "expert_pitch", "client_contact", "business_info"];
 
 /** The verification control and the history of one record, for the foot of a detail panel. */
 export function RecordTools({ recordType, recordId, status, lastVerifiedAt }: Props) {

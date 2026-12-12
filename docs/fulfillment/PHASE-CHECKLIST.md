@@ -113,3 +113,77 @@ Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-
 - [!] Nothing is collected: no provider chosen, no platform approved for paid collection, no collector, no schedule. Needs a decision and separate approval
 - [~] Not done: editing AI Visibility records from the screen (read only); a separate verify control for AI records; production
 - [ ] **Review gate: Garrett reviews Phase 6 before any production step**
+
+## Phase 10: opportunities, pitches and expert approvals
+
+Dev only. Evidence: `evidence/2026-12-10-phase10/README.md`. Design: `VERIFIED-EXPERTS.md` (Pitches and approvals).
+
+- [x] Opportunity fields (provider, provider id, kind, outlet, request summary and detail, internal notes, learn-more link), unique provider id per client, stages discovered, qualified, closed (migration `20261213140000`, applied to Dev)
+- [x] `expert_pitches`: one stage machine (a transition table used by every writer and by a trigger on the table), approval for the exact text (hash), any text change voids it, submission needs a matching hash
+- [x] The expert approves on their page; an agent can never approve; staff approve only under an active standing permission (admin or FMM, people only)
+- [x] Published placements become media features (provider_reported by an agent, needs_review by a person, never verified), idempotent
+- [x] Portal: `list_pitches`, `save_pitch_input`, `approve_pitch` (typed name, exact text), `decline_pitch`; no internal notes, match score, staff names or other experts' pitches
+- [x] API and MCP: eight tools; approve-under-permission and withdraw are people only and not tools; approval request opens a linked task when the client has a verified ClickUp mapping (best effort)
+- [x] Expert Approvals tab (needs approval, in progress, published, not going ahead), checked in a browser at 1440 and 390 wide against Dev with the synthetic expert Sam Sample
+- [x] Staff: Pitches view with summary strip, opportunity columns and form fields, pitches on the expert page
+- [x] Tests: 154 database checks, rollback 14, chain 5, 122 HTTP checks, earlier suites re-run, unit tests
+- [~] Not done: a browser check of the staff screens (no working Dev staff login; unit tests only); production; link delivery; provider connections
+- [ ] **Review gate: Garrett reviews Phase 10 before any production step**
+
+## Phase 11: expert interviews, transcripts and the verified knowledge base
+
+Dev only. Evidence: `evidence/2026-12-11-phase11/README.md`. Design: `VERIFIED-EXPERTS.md` (Phase 11).
+
+- [x] `interview_recording` permission type (superset); private bucket `expert-interviews`; recordings only with the permission, only by people (migration `20261213150000`, applied to Dev)
+- [x] `expert_interviews`: transcripts as text (pasted or read from .txt/.vtt/.srt/.md), kept; audio and video deleted after 90 days (`media_delete_after`, people-only purge function, no schedule, "Remove expired audio" button)
+- [x] `expert_knowledge_items`: usable only when the team AND the expert both confirmed; text edit clears both; agents propose and edit but never confirm; the expert confirms with a typed name, corrects the wording or rejects
+- [x] Pitch drafts can list the statements they rely on; staff see `unverified_knowledge_count` and a warning (a pitch is not blocked)
+- [x] Portal: `list_knowledge`, `review_knowledge`; waiting count = pitches plus statements
+- [x] API and MCP: seven tools; review, recordings and purge are people only and not tools
+- [x] Staff expert panel as tabs; Interviews and Knowledge tabs; expert page tab "Your knowledge"; checked in a browser at 1440 and 390 wide with a working Dev staff login and the synthetic expert Sam Sample
+- [x] Tests: database, rollback, chain, HTTP, unit; earlier suites re-run (see the evidence README for totals)
+- [~] Not done: automatic transcription (by instruction; the reuse path is documented); production; link delivery; provider connections
+- [ ] **Review gate: Garrett reviews Phase 11 before any production step**
+
+## Phase 9: expert page redesign and photos
+
+Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-10-phase9/README.md`. Design and threat model: `VERIFIED-EXPERTS.md` (Photos).
+
+- [x] Private bucket `expert-media`, table `authority_expert_images`, portal and people functions, record type `expert_image` (migration `20261213130000`, applied to Dev)
+- [x] Upload by one-time signed URL; the Edge Function checks the stored object (real size, first bytes) before activation; wrong files are refused and deleted
+- [x] Page redesigned: sign-in and setup screens, header band, six tabs (Overview, Profile, Photos, Credentials, Links & features, Approvals), guided first visit using the same forms
+- [x] Staff expert page: Photos section with verification control, history and people-only Remove; agents read photos with signed URLs, cannot verify or remove
+- [x] Tests: 90 database checks and 9 rollback checks; 77 HTTP checks; the Phase 8 HTTP suite still 93 of 93; full frontend suite 990 passed; typecheck at the 36-error baseline
+- [x] Looked at in a browser on localhost against Dev at 1440 and 390 wide (screenshots kept outside the repository)
+- [~] Not done: staff upload of photos; image moderation beyond staff review; production
+- [ ] **Review gate: Garrett reviews Phase 9 before any production step**
+
+## Phase 8: expert approvals link, password and profile (Step 3 of Verified Expert and Authority Building)
+
+Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-10-phase8/README.md`. Design and threat model: `VERIFIED-EXPERTS.md` (Expert approvals link).
+
+- [x] One continuous private approvals link per expert, created by trigger, backfilled, never expiring, closed table, token and setup code readable only by admin or the client's FMM (migration `20261213110000`, applied to Dev)
+- [x] Two factors: link token plus a password the expert chooses with a one-time setup code; bcrypt cost 12; sessions of 12 hours stored as hashes; lockout after 5 failures in 15 minutes; per-link rate limits (120 reads, 30 writes per rolling hour) in the database
+- [x] Public Edge Function `expert-portal` (headers-only transport, generic errors, no logging of secrets), portal functions executable by `service_role` only
+- [x] Public page `/expert`: sign-in and setup, welcome flow that doubles as onboarding (submit moves invited to intake_received only), profile, credentials, memberships, profile links, read-only permissions and media features, empty Approvals section; no storage, no Supabase client, no-referrer and noindex
+- [x] Writes through the link are self_reported, audited as actor kind `expert`, never verified, no deletes
+- [x] Staff Approvals link card (copy link, one-time setup code, password status, reset, replace) and four people-only API operations, not MCP tools
+- [x] Tests: 123 database checks and 7 rollback checks; every earlier database test re-run and passed; 93 HTTP checks; 35 new frontend tests; full frontend suite 954 passed; typecheck at the 36-error baseline with none in Fulfillment or expert-portal files
+- [~] Not done: a browser check of the page and card; delivery of the link (email, SMS); pitches and the approvals list (empty state only); production
+- [ ] **Review gate: Garrett reviews Phase 8 before any production step**
+
+## Phase 7: expert records (Step 2 of Verified Expert and Authority Building)
+
+Started 2026-12-10 on Garrett's instruction. Dev only. Evidence: `evidence/2026-12-10-phase7/README.md`. Design: `VERIFIED-EXPERTS.md`.
+
+- [x] Expert details (one row per expert), permissions granted by an expert, and the services an expert speaks to, as typed tables with tenant keys and closed-by-default RLS (migration `20261213100000`, applied to Dev)
+- [x] Credentials gain an evidence address; profile types and media coverage types widened; natural-key and `record_key` upserts for credentials, memberships and media features
+- [x] Recording and revoking a permission are people only (API, MCP and database); an agent can save expert records but never verifies and never sets the client-contact link
+- [x] Verification control and history cover expert details; history covers permissions; administrative-column rules for expert details
+- [x] `fulfillment_expert_overview` (never returns a contact's email or phone) and `fulfillment_expert_has_permission`
+- [x] API and MCP: twelve operations, ten tools; `fulfillment-api` and `fulfillment-mcp` v8 deployed to Dev
+- [x] Experts view, expert page, and add and edit forms for credentials, memberships and media features, behind `fulfillment_experts` (off by default in the migration; on in Dev)
+- [x] Tests: 130 database checks and 13 rollback checks; earlier database tests re-run and passed; 126 API and MCP checks; 66 new frontend tests; full frontend suite 919 passed; typecheck at the 36-error baseline with none in Fulfillment files
+- [~] Not done: choosing the client contact on screen (API only); a browser check of the new screens; nothing reads `fulfillment_expert_has_permission` yet (pitching and publishing do not exist)
+- [ ] Out of scope for this step: intake forms, interviews, transcripts, knowledge items, pitches, share links, Featured.com, reporting, collectors, schedules
+- [ ] **Review gate: Garrett reviews Phase 7 before any production step**

@@ -37,6 +37,7 @@ import {
   type ProjectRow,
   type ReviewRow,
 } from "@/lib/fulfillment/authority";
+import { KIND_LABELS, PROVIDERS, PROVIDER_LABELS } from "@/lib/fulfillment/pitches";
 import {
   NOT_RECORDED,
   formatDate,
@@ -61,6 +62,7 @@ import { LinkedTasks } from "../shared/LinkedTasks";
 import { RecordTable, type Column, type TableFilter } from "../shared/RecordTable";
 import { optionsFrom } from "@/lib/fulfillment/records";
 import { EntityForm, OpportunityForm, ProfileForm } from "./AuthorityForms";
+import { CredentialForm, MediaFeatureEditForm, MembershipForm, MediaFeatureForm } from "./experts/ExpertForms";
 
 const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 const orMuted = (value: string | null | undefined, missing = NOT_RECORDED) => (value ? value : muted(missing));
@@ -210,7 +212,16 @@ const entries = (labels: Record<string, string>) => Object.entries(labels).map((
  * team can add and correct entities, profiles and opportunities, and set the
  * verification status of any record here.
  */
-export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; linked: LinkedTasksState }) {
+export function AuthorityRecords({
+  data,
+  linked,
+  expertForms = false,
+}: {
+  data: AuthorityMapRaw;
+  linked: LinkedTasksState;
+  /** Behind the fulfillment_experts flag: adds the add and edit forms for memberships, credentials and media features. */
+  expertForms?: boolean;
+}) {
   const [tab, setTab] = useState("entities");
 
   const tabs = useMemo(() => {
@@ -309,6 +320,15 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         provenance: (r) => r,
         emptyText: "No memberships or partnerships have been recorded yet.",
         recordType: "authority_membership",
+        ...(expertForms
+          ? {
+              addLabel: "Add membership",
+              add: (close: (open: boolean) => void) => <MembershipForm entities={data.entities} onOpenChange={close} />,
+              edit: (r: MembershipRow, close: (open: boolean) => void) => (
+                <MembershipForm membership={r} entities={data.entities} onOpenChange={close} />
+              ),
+            }
+          : {}),
       }),
       defineTab<CredentialRow>({
         value: "credentials",
@@ -335,10 +355,22 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
           ["Issued", formatDate(r.issued_date)],
           ["Expires", r.expiry_date ? formatDate(r.expiry_date) : "No expiry recorded"],
           ["Credential number", r.credential_id],
+          ...(expertForms
+            ? [["Evidence", r.evidence_url ? <ExternalAddress key="ev" url={r.evidence_url} /> : null, true] as [string, ReactNode, boolean]]
+            : []),
         ],
         provenance: (r) => r,
         emptyText: "No awards, licences or certifications have been recorded yet.",
         recordType: "authority_credential",
+        ...(expertForms
+          ? {
+              addLabel: "Add credential",
+              add: (close: (open: boolean) => void) => <CredentialForm entities={data.entities} onOpenChange={close} />,
+              edit: (r: CredentialRow, close: (open: boolean) => void) => (
+                <CredentialForm credential={r} entities={data.entities} onOpenChange={close} />
+              ),
+            }
+          : {}),
       }),
       defineTab<CitationRow>({
         value: "citations",
@@ -434,6 +466,15 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
         provenance: (r) => r,
         emptyText: "No media coverage has been recorded yet.",
         recordType: "media_feature",
+        ...(expertForms
+          ? {
+              addLabel: "Add media feature",
+              add: (close: (open: boolean) => void) => <MediaFeatureForm entities={data.entities} onOpenChange={close} />,
+              edit: (r: MediaFeatureRow, close: (open: boolean) => void) => (
+                <MediaFeatureEditForm feature={r} entities={data.entities} onOpenChange={close} />
+              ),
+            }
+          : {}),
       }),
       defineTab<ProjectRow>({
         value: "projects",
@@ -596,9 +637,24 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
             value: (r) => r.opportunity_stage,
             options: optionsFrom(OPPORTUNITY_STAGES, (v) => OPPORTUNITY_STAGE_LABELS[v]),
           },
+          ...(expertForms
+            ? [{
+                key: "provider",
+                label: "Filter by provider",
+                allLabel: "All providers",
+                value: (r: OpportunityRow) => r.provider,
+                options: optionsFrom(PROVIDERS, (v) => PROVIDER_LABELS[v]),
+              }]
+            : []),
         ],
         columns: [
           { key: "title", label: "Opportunity", className: "min-w-[16rem]", cell: (r) => r.title, sort: (r) => r.title },
+          ...(expertForms
+            ? [
+                { key: "provider", label: "Provider", cell: (r: OpportunityRow) => labelFrom(PROVIDER_LABELS, r.provider), sort: (r: OpportunityRow) => r.provider },
+                { key: "outlet", label: "Outlet", cell: (r: OpportunityRow) => orMuted(r.outlet), sort: (r: OpportunityRow) => r.outlet },
+              ]
+            : []),
           { key: "type", label: "Type", cell: (r) => labelFrom(OPPORTUNITY_TYPE_LABELS, r.opportunity_type), sort: (r) => r.opportunity_type },
           {
             key: "stage",
@@ -624,22 +680,36 @@ export function AuthorityRecords({ data, linked }: { data: AuthorityMapRaw; link
           ["Type", labelFrom(OPPORTUNITY_TYPE_LABELS, r.opportunity_type)],
           ["Stage", labelFrom(OPPORTUNITY_STAGE_LABELS, r.opportunity_stage)],
           ["Organization", r.organization],
+          ...(expertForms
+            ? ([
+                ["Provider", labelFrom(PROVIDER_LABELS, r.provider)],
+                ["Outlet", r.outlet],
+                ["Kind", r.opportunity_kind ? labelFrom(KIND_LABELS, r.opportunity_kind) : null],
+              ] as [string, ReactNode][])
+            : []),
           ["For", owner(r.entity_id)],
           ["Deadline", r.opportunity_deadline ? formatDate(r.opportunity_deadline) : "No deadline"],
           ["Why it is worth pursuing", r.opportunity_rationale, true],
           ["Where to act", r.opportunity_target ? <ExternalAddress key="u" url={r.opportunity_target} /> : null, true],
+          ...(expertForms
+            ? ([
+                ["What is being asked (shown to the expert)", r.request_summary, true],
+                ["Learn more (shown to the expert)", r.source_link ? <ExternalAddress key="sl" url={r.source_link} /> : null, true],
+                ["Internal notes (staff and agents only)", r.internal_notes, true],
+              ] as [string, ReactNode, boolean][])
+            : []),
         ],
         after: (r) => <LinkedTasks linked={linked} sourceType="authority_opportunity" sourceId={r.id} />,
         provenance: (r) => r,
         emptyText: "No opportunities have been recorded yet.",
         recordType: "authority_opportunity",
         addLabel: "Add opportunity",
-        add: (close) => <OpportunityForm entities={data.entities} onOpenChange={close} />,
-        edit: (r, close) => <OpportunityForm opportunity={r} entities={data.entities} onOpenChange={close} />,
+        add: (close) => <OpportunityForm entities={data.entities} onOpenChange={close} pitchFields={expertForms} />,
+        edit: (r, close) => <OpportunityForm opportunity={r} entities={data.entities} onOpenChange={close} pitchFields={expertForms} />,
         intro: "Things that could be earned: a link, a listing, a feature, a membership. Each one is a proposal until it is won.",
       }),
     ];
-  }, [data, linked]);
+  }, [data, linked, expertForms]);
 
   return (
     <section aria-labelledby="authority-records-title" className="space-y-3">

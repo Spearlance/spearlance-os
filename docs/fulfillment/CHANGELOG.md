@@ -215,6 +215,86 @@ Requested by Garrett on 2026-12-11 (ClickUp key added to `.env`; approved storin
 
 Results and limits: `evidence/2026-12-11-clickup-worker/README.md`.
 
+## 2026-12-11: Phase 11 built in Dev (expert interviews, transcripts and the verified knowledge base)
+
+Requested by Garrett. Dev only. Production not contacted. No transcription or AI provider, email, cron job or schedule.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261213150000_fulfillment_expert_interviews`: permission type `interview_recording` (superset; `fulfillment_record_expert_permission` re-created from its latest definition); private bucket `expert-interviews` (500 MB, audio and video, no policy for any client role); tables `expert_interviews` (notes and storage path not readable from the table) and `expert_knowledge_items` (generated `is_usable`, guard trigger, one writer `ff_knowledge_apply`); `expert_pitches.knowledge_item_ids`; typed functions for interviews, transcripts, recordings (people only), knowledge proposals, edits, review (people only), lists and purge of expired recordings (people only); `fulfillment_save_pitch_draft` gained an optional list of statements (one signature); `ff_pitch_view` and the pipeline return `knowledge_items` and `unverified_knowledge_count`; portal functions `expert_portal_list_knowledge` and `expert_portal_review_knowledge` (`service_role` only); `ff_portal_profile.waiting_count` now counts pitches plus statements (with `waiting_pitches` and `waiting_knowledge`); record types `expert_interview` and `expert_knowledge_item`; `fulfillment_audit()` no longer copies the transcript or the storage path.
+- Deployed `expert-portal` (`list_knowledge`, `review_knowledge`), `fulfillment-api` and `fulfillment-mcp` (seven new MCP tools; `save_pitch_draft` accepts `knowledge_item_ids`; six people-only operations that are not tools).
+- Seeded the synthetic interview and knowledge demo (`evidence/2026-12-11-phase11/seed_interviews.sql`). Neither expert's link or password was touched.
+
+**Repository:** migration, rollback and tests, `opsInterviews.ts`, the staff expert panel as tabs (Interviews and Knowledge tabs, wider detail for the Experts table), the pitch panel's statements and warning, the expert page tab "Your knowledge", HTTP tests, unit tests. Three earlier database tests were adjusted: portal (profile keys), images (counts only its own clients) and pitches (new function signature).
+
+**Found on the way:** the images database test and the standalone Phase 9 rollback assume Dev holds no real photo; Alex Example's own photo now exists in Dev (not touched). The standalone Phase 10 rollback is refused while Phase 11 is applied, by design (use the chain).
+
+**Not done:** production; transcription of recordings (the founder-story path is described in `VERIFIED-EXPERTS.md` but not wired up); a schedule for purging expired audio (a person presses the button).
+
+## 2026-12-11: Phase 10 built in Dev (opportunities, pitches and expert approvals)
+
+Requested by Garrett. Dev only. Production not contacted. No external provider (no Featured.com connection of any kind), email, cron job or schedule.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261213140000_fulfillment_expert_pitches`: new opportunity columns (provider, kind, outlet, request summary and detail, internal notes, learn-more link) with a partial unique index on (client, provider, provider id) and three new stages (discovered, qualified, closed); table `expert_pitches` with a stage guard trigger, audit, RLS read under Authority; `media_features.pitch_id` and `backlink_id`; task source type `expert_pitch`; the opportunity functions re-created with the new fields (earlier signatures dropped); typed functions to propose a match, save a draft, request approval, approve under a standing permission (people only), record submission and outcome, withdraw (people only), link a task, read the pipeline and read a summary; four portal functions (`service_role` only); `ff_portal_profile` gained `waiting_count`; record type `expert_pitch` for history.
+- Deployed `expert-portal` (actions `list_pitches`, `save_pitch_input`, `approve_pitch`, `decline_pitch`; new answer 409 `changed`), `fulfillment-api` and `fulfillment-mcp` (eight new MCP tools; `approve_pitch_under_permission` and `withdraw_pitch` are not tools).
+- Seeded the synthetic pitch demo for Demo Construction Co (`evidence/2026-12-10-phase10/seed_pitches.sql`). Neither expert's link or password was touched.
+
+**Repository:** migration, rollback and tests (154 checks; rollback 14; chain 5), `opsPitches.ts`, the expert Approvals tab (`src/components/expert-portal/Approvals.tsx`), the staff Pitches view and opportunity fields, HTTP tests (122 checks), unit tests. The earlier portal database test now expects `waiting_count` in the profile.
+
+**Found and fixed on the way:** the first draft of the migration re-created the edit-guard trigger function from an older definition and broke the people-edit rule of `20261212100000`; the verification-rules test caught it and the migration now extends the latest definition.
+
+**Not done:** production; a browser check of the staff screens (no working Dev staff login); delivery of the link to experts; any provider connection. Details and limits: `evidence/2026-12-10-phase10/README.md`.
+
+## 2026-12-10: Phase 9 built in Dev (expert page redesign with tabs, and photo upload)
+
+Requested by Garrett on 2026-12-10 ("needs tabs, needs a main image and additional images, should look prettier"). Dev only. Production not contacted. No external provider, email, cron job or schedule.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261213130000_fulfillment_expert_images`: private Storage bucket `expert-media` (10 MB, jpeg/png/webp, no policy for any client role), table `authority_expert_images` (RLS read under the Authority module, no write grant, audit trigger, agent edit guard, updated_at, partial unique index for one active main photo), five portal functions (`expert_portal_begin_image_upload`, `_get_image_path`, `_confirm_image_upload`, `_update_image`, `_remove_image`; `service_role` only), people function `fulfillment_remove_expert_image`, record type `expert_image` (verification control and history), and supersets of `ff_portal_profile` and `fulfillment_expert_overview` that list the active images.
+- Deployed `expert-portal` (new actions `begin_image_upload`, `confirm_image_upload`, `update_image`, `remove_image`; `get_profile` carries `images` with one-hour signed read URLs), `fulfillment-api` and `fulfillment-mcp` (`get_expert` returns signed image URLs; people-only `remove_expert_image`, not an MCP tool).
+
+**Repository:** migration, rollback and tests (90 checks; rollback 9), HTTP tests (77), the redesigned page (`src/pages/ExpertPortal.tsx`, `src/components/expert-portal/*`, `src/lib/expertPortalImages.ts`, `expertPortalProgress.ts`), staff Photos section on the expert page, unit tests. The earlier portal database test was adjusted in two places (the profile now has an `images` section; a link whose expert already chose a password is allowed).
+
+**Not done:** staff upload of photos; production. Details and limits: `evidence/2026-12-10-phase9/README.md`.
+
+## 2026-12-10: Phase 8 built in Dev (expert approvals link, password and profile: Step 3 of Verified Expert and Authority Building)
+
+Requested by Garrett on 2026-12-10. Dev only. Production not contacted. No external provider, email or SMS, no routine, schedule, cron job or webhook started.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261213110000_fulfillment_expert_portal`. New closed tables (row-level security on, no policy, no grant to any API role): `expert_portal_links` (token, SHA-256 of the token, one-time setup code, bcrypt password hash, counters), `expert_portal_sessions`, `expert_portal_attempts`, `expert_portal_link_hits`. A trigger creates a link for every new expert; the migration backfilled one for each existing expert.
+- Ten public functions (`expert_portal_*`, executable by `service_role` only) and four people functions (`fulfillment_get/regenerate/revoke_expert_portal_link`, `fulfillment_reset_expert_portal_password`, admin or FMM for the client; refused for agents).
+- Changed existing objects (additive): `fulfillment_audit()` learned the actor kind `expert` (only with no signed-in user and only when a portal function says so); `fulfillment_expert_overview` also returns `has_portal_link` and `portal_last_used_at`.
+- Deployed `expert-portal` (new, no gateway JWT check, service role used only to call the portal functions), `fulfillment-api` and `fulfillment-mcp` (four people-only link operations, not tools).
+
+**Repository:** migration, rollback and tests (123 checks; rollback 7), `supabase/functions/expert-portal`, the public page `/expert`, the staff Approvals link card on the expert page, HTTP tests (93 checks), unit tests (35 new), `VERIFIED-EXPERTS.md` (Expert approvals link, threat model), `vercel.json` headers for `/expert`.
+
+**Production, ClickUp and Vercel deploys:** not touched. Details and limits: `evidence/2026-12-10-phase8/README.md`.
+
+## 2026-12-10: Phase 7 built in Dev (expert records: Step 2 of Verified Expert and Authority Building)
+
+Requested by Garrett on 2026-12-10. Dev only. Production not contacted. No external provider, AI platform or ClickUp call, no routine, schedule, cron job or webhook started.
+
+**Dev Supabase (`zlljsdaxsggkasvympku`):**
+
+- Applied and recorded `20261213100000_fulfillment_expert_records`.
+- New: tables `authority_expert_details` (one row per expert), `expert_permissions`, `authority_expert_services`; function set for details, credentials, memberships, media features, expert services, permissions (record and revoke are people only) and two reads (`fulfillment_expert_overview`, `fulfillment_expert_has_permission`); feature flag `fulfillment_experts` (inserted as off, then switched on in Dev).
+- Changed existing objects (all additive): `authority_credentials` gained `evidence_url`; the profile-type list gained `author_bio`, `official_bio`, `podcast_profile`, `expert_platform` and the media-coverage list gained `earned_editorial` and `expert_quote` (supersets; existing rows comply); three partial unique indexes on `(client_id, record_key)`; `ff_record_type_info()` and `ff_record_type_for_table()` re-created as supersets so the verification control and the history cover expert details and the history covers permissions; seven administrative-column rules for expert details in `fulfillment_verification_rules`; a trigger on `authority_entities` that stops an expert with expert records from becoming a business. No column, row or policy was removed or rewritten.
+- Deployed `fulfillment-api` v8 and `fulfillment-mcp` v8: twelve operations, ten of them MCP tools (recording and revoking a permission are people only and not tools). The profile, verification and history enums were widened to match.
+- Seeded synthetic expert records for Demo Construction Co (details, permissions in every state, services, credentials with evidence, a membership, two profiles and two media features of the new types).
+
+**Rules decided in the brief:** an agent can save expert records but never verifies and never sets the client-contact link; only a person records or revokes a permission; a permission is in force only while granted, not revoked, started and not past its end date; a client contact's email and phone are never returned with an expert.
+
+**Repository:** migration with rollback and tests (130 checks; rollback test 13), `opsExperts.ts`, the Experts view and expert page behind `fulfillment_experts` (the Authority screen is unchanged with the flag off), add and edit forms for credentials, memberships and media features, hooks and library with tests (66 new), regenerated `src/integrations/supabase/types.ts`, `VERIFIED-EXPERTS.md`, API tests (126 checks) and seed under `evidence/2026-12-10-phase7/`.
+
+**Production, ClickUp and Vercel:** not touched.
+
+Results and limits: `evidence/2026-12-10-phase7/README.md`.
+
 ## 2026-12-10: Phase 6 built in Dev (verification rules for edits, AI Visibility Tracking)
 
 Requested by Garrett on 2026-12-10 (owner decisions on editing and verification; AI Visibility wanted before the AEO pilot). Dev only. Production not contacted. No external provider or AI platform called, no routine, schedule, cron job or webhook started, nothing activated.

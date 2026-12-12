@@ -308,8 +308,11 @@ export const OPPORTUNITY_TYPE_LABELS: Record<string, string> = {
   profile: "Profile",
   other: "Other",
 };
-export const OPPORTUNITY_STAGES = ["proposed", "approved", "in_progress", "won", "lost", "dismissed"] as const;
+export const OPPORTUNITY_STAGES = ["discovered", "qualified", "proposed", "approved", "in_progress", "won", "lost", "dismissed", "closed"] as const;
 export const OPPORTUNITY_STAGE_LABELS: Record<string, string> = {
+  discovered: "Discovered",
+  qualified: "Qualified",
+  closed: "Closed",
   proposed: "Proposed",
   approved: "Approved",
   in_progress: "In progress",

@@ -28,11 +28,14 @@ import { agentMemoryOps } from "./opsAgentMemory.ts";
 import { siteEditOps } from "./opsSiteEdits.ts";
 import { appReadOps } from "./opsAppRead.ts";
 import { appWriteOps } from "./opsAppWrite.ts";
+import { expertOps } from "./opsExperts.ts";
+import { pitchOps } from "./opsPitches.ts";
+import { interviewOps } from "./opsInterviews.ts";
 import { localAdsOps } from "./opsLocalAds.ts";
 import { monitoringOps } from "./opsMonitoring.ts";
 
 // Operation modules. Each file exports one factory (see opsKit.ts).
-const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps, monitoringOps, aiVisibilityOps, agentMemoryOps, siteEditOps, appReadOps, appWriteOps];
+const EXTENSION_FACTORIES: OpsFactory[] = [editOps, localAdsOps, monitoringOps, aiVisibilityOps, agentMemoryOps, siteEditOps, appReadOps, appWriteOps, expertOps, pitchOps, interviewOps];
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -262,9 +265,11 @@ const KEYWORD_STATUS = ["tracked", "candidate", "paused", "retired"] as const;
 const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 const ISSUE_STATES = ["open", "in_progress", "resolved", "ignored", "regressed"] as const;
 const AUTHORITY_TYPES = ["entities", "profiles", "memberships", "credentials", "citations", "maps_listings", "media_features", "projects", "reviews", "backlinks", "baselines", "opportunities"] as const;
-const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other"] as const;
+const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other", "author_bio", "official_bio", "podcast_profile", "expert_platform"] as const;
 const OPPORTUNITY_TYPES = ["backlink", "citation", "media_feature", "membership", "credential", "review", "profile", "other"] as const;
-const OPPORTUNITY_STAGES = ["proposed", "approved", "in_progress", "won", "lost", "dismissed"] as const;
+const OPPORTUNITY_STAGES = ["proposed", "approved", "in_progress", "won", "lost", "dismissed", "discovered", "qualified", "closed"] as const;
+const OPPORTUNITY_PROVIDERS = ["featured", "manual", "review_mining", "other"] as const;
+const OPPORTUNITY_KINDS = ["media_query", "podcast", "byline", "speaking", "award", "other"] as const;
 const CHECK_RESULTS = ["pass", "warn", "fail", "unknown"] as const;
 const REGISTRY_STATUSES = ["documented", "verified_active", "proposed", "paused", "held", "retired"] as const;
 const RUN_STATUSES = ["succeeded", "partial", "failed", "skipped"] as const;
@@ -427,6 +432,14 @@ const schemas = {
     service_ids: z.array(uuid).max(20).optional(),
     data_source: provenance.data_source,
     source_url: provenance.source_url,
+    provider: z.enum(OPPORTUNITY_PROVIDERS).optional(),
+    provider_result_id: z.string().trim().min(1).max(200).optional(),
+    opportunity_kind: z.enum(OPPORTUNITY_KINDS).optional(),
+    outlet: z.string().trim().max(200).optional(),
+    request_summary: z.string().trim().max(1000).optional(),
+    request_detail: z.string().trim().max(10000).optional(),
+    internal_notes: z.string().trim().max(10000).optional(),
+    source_link: httpUrl.optional(),
   }).strict(),
   get_website_overview: z.object({ client_id: uuid }).strict(),
   get_website_health: z.object({
@@ -1114,7 +1127,7 @@ const AUTHORITY_SOURCES: Record<(typeof AUTHORITY_TYPES)[number], { table: strin
   maps_listings: { table: "maps_listings", search: "listed_business_name", order: [["is_client", false], ["listed_business_name", true]],
     columns: "id, is_client, client_location_id, google_place_id, listed_business_name, listed_address, listed_phone, maps_category, maps_claimed, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
   media_features: { table: "media_features", search: "publication", order: [["published_date", false], ["publication", true]],
-    columns: "id, entity_id, publication, feature_url, coverage_type, mentioned_entity, published_date, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
+    columns: "id, entity_id, publication, feature_url, coverage_type, mentioned_entity, published_date, pitch_id, backlink_id, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
   projects: { table: "authority_projects", search: "title", order: [["completion_date", false], ["title", true]],
     columns: "id, project_code, title, project_summary, project_location, completion_date, publication_permission, case_study_page_id, data_source, source_url, first_discovered_on, last_verified_at, verification_status, updated_at" },
   reviews: { table: "authority_reviews", search: "review_text", order: [["published_date", false]],
@@ -1124,7 +1137,7 @@ const AUTHORITY_SOURCES: Record<(typeof AUTHORITY_TYPES)[number], { table: strin
   baselines: { table: "authority_baselines", search: "metric_name", order: [["reporting_month", false], ["metric_name", true]],
     columns: "id, reporting_month, metric_name, platform, measurement_scope, metric_value, report_url, data_source, source_url, last_verified_at, verification_status, created_at" },
   opportunities: { table: "authority_opportunities", search: "title", order: [["opportunity_stage", true], ["opportunity_deadline", true], ["title", true]],
-    columns: "id, entity_id, opportunity_type, title, organization, opportunity_target, opportunity_rationale, opportunity_stage, opportunity_deadline, record_key, data_source, source_url, first_discovered_on, verification_status, updated_at" },
+    columns: "id, entity_id, opportunity_type, title, organization, opportunity_target, opportunity_rationale, opportunity_stage, opportunity_deadline, record_key, provider, provider_result_id, opportunity_kind, outlet, request_summary, request_detail, internal_notes, source_link, data_source, source_url, first_discovered_on, verification_status, updated_at" },
 };
 
 async function listAuthorityRecords(caller: Caller, input: z.infer<typeof schemas.list_authority_records>) {
@@ -1517,6 +1530,9 @@ export async function runOperation(caller: Caller, name: string, rawInput: unkno
         _opportunity_rationale: i.opportunity_rationale ?? null, _opportunity_stage: i.opportunity_stage ?? null,
         _opportunity_deadline: i.opportunity_deadline ?? null, _entity_id: i.entity_id ?? null,
         _service_ids: i.service_ids ?? null, _data_source: i.data_source ?? null, _source_url: i.source_url ?? null,
+        _provider: i.provider ?? null, _provider_result_id: i.provider_result_id ?? null, _opportunity_kind: i.opportunity_kind ?? null,
+        _outlet: i.outlet ?? null, _request_summary: i.request_summary ?? null, _request_detail: i.request_detail ?? null,
+        _internal_notes: i.internal_notes ?? null, _source_link: i.source_link ?? null,
       });
     }
     case "get_website_overview":
@@ -1953,7 +1969,7 @@ const MODULE_TOOLS: Tool[] = [
   },
   {
     name: "upsert_authority_opportunity",
-    description: "Propose or update ONE authority opportunity (a link, listing, feature, membership that could be earned). The same record_key again updates the same opportunity. You may propose and progress an opportunity; only a person can approve it or mark it won. This never contacts anyone or publishes anything.",
+    description: "Propose or update ONE authority opportunity (a link, listing, feature, membership, media query, podcast or byline that could be earned). The same record_key again updates the same opportunity. For a media opportunity give the provider, the provider's own id (so it is never recorded twice), the kind, the outlet, a request_summary and request_detail (both are shown to the expert), the deadline and a learn-more source_link (shown to the expert); internal_notes are for staff and agents only and are never shown to the expert. You may propose and progress an opportunity; only a person can approve it or mark it won. This never contacts anyone or publishes anything.",
     annotations: WRITE,
     inputSchema: {
       type: "object",
@@ -1971,6 +1987,14 @@ const MODULE_TOOLS: Tool[] = [
         service_ids: { type: "array", items: { type: "string", format: "uuid" }, maxItems: 20 },
         data_source: provenanceProps.data_source,
         source_url: provenanceProps.source_url,
+        provider: { type: "string", enum: [...OPPORTUNITY_PROVIDERS], description: "Where the opportunity came from. Defaults to manual." },
+        provider_result_id: { type: "string", maxLength: 200, description: "The provider's own id for it. The same provider and id twice for one client is refused." },
+        opportunity_kind: { type: "string", enum: [...OPPORTUNITY_KINDS] },
+        outlet: { type: "string", maxLength: 200, description: "The publication, show or organisation. Shown to the expert." },
+        request_summary: { type: "string", maxLength: 1000, description: "What is being asked, in a sentence or two. Shown to the expert." },
+        request_detail: { type: "string", maxLength: 10000, description: "The full request. Shown to the expert." },
+        internal_notes: { type: "string", maxLength: 10000, description: "Staff and agent notes. NEVER shown to the expert." },
+        source_link: { type: "string", maxLength: 2000, description: "A learn-more link. Shown to the expert." },
       },
       required: ["client_id", "record_key", "opportunity_type", "title"],
       additionalProperties: false,

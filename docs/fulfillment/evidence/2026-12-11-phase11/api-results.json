@@ -1,0 +1,660 @@
+{
+ "run": "20261211015835",
+ "environment": "Dev (zlljsdaxsggkasvympku)",
+ "passed": 163,
+ "failed": 0,
+ "checks": [
+  {
+   "check": "tools: the seven interview and knowledge tools are MCP tools",
+   "pass": true
+  },
+  {
+   "check": "tools: the people-only operations are NOT MCP tools",
+   "pass": true
+  },
+  {
+   "check": "tools: no tool lets an agent confirm or approve anything",
+   "pass": true
+  },
+  {
+   "check": "tools: every new tool's schema refuses unknown fields",
+   "pass": true
+  },
+  {
+   "check": "interview: the agent records an interview for Ann",
+   "pass": true
+  },
+  {
+   "check": "interview: the answer carries no storage path, no notes and no transcript text",
+   "pass": true
+  },
+  {
+   "check": "interview: an agent cannot write notes (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "interview: an unknown field is refused",
+   "pass": true
+  },
+  {
+   "check": "interview: an unknown format is refused",
+   "pass": true
+  },
+  {
+   "check": "interview: another client's expert cannot be interviewed under this client",
+   "pass": true
+  },
+  {
+   "check": "interview: an agent cannot record an interview for a client it does not hold (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "interview: the agent sets a pasted transcript: ready, length reported, text not echoed",
+   "pass": true
+  },
+  {
+   "check": "interview: a transcript over 500,000 characters is refused",
+   "pass": true
+  },
+  {
+   "check": "interview: an empty transcript is refused",
+   "pass": true
+  },
+  {
+   "check": "interview: an unknown transcript source is refused",
+   "pass": true
+  },
+  {
+   "check": "interview: the agent reads the transcript of its own client",
+   "pass": true
+  },
+  {
+   "check": "interview: another client's FMM cannot read it (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "interview: the list has the interview with the length but not the text",
+   "pass": true
+  },
+  {
+   "check": "interview: the agent's list for a client it does not hold is FORBIDDEN",
+   "pass": true
+  },
+  {
+   "check": "interview: an FMM can write notes",
+   "pass": true
+  },
+  {
+   "check": "interview: the agent still does not see the notes",
+   "pass": true
+  },
+  {
+   "check": "interview: the transcript text is not in the audit log",
+   "pass": true
+  },
+  {
+   "check": "interview: the agent cannot read notes straight from the table (permission denied)",
+   "pass": true
+  },
+  {
+   "check": "interview: the agent can read the transcript from the table under the Authority policy",
+   "pass": true
+  },
+  {
+   "check": "interview: and nothing of another client's interviews",
+   "pass": true
+  },
+  {
+   "check": "interview: no API role can write the table",
+   "pass": true
+  },
+  {
+   "check": "propose: the agent proposes five statements from the transcript: all proposed, not asked, not usable, with their passage",
+   "pass": true
+  },
+  {
+   "check": "propose: no hash is returned",
+   "pass": true
+  },
+  {
+   "check": "propose: the same statement again is not added twice (existing), the new one is",
+   "pass": true
+  },
+  {
+   "check": "propose: a passage that is not in the transcript is skipped (excerpt_not_in_transcript)",
+   "pass": true
+  },
+  {
+   "check": "propose: an unknown type is refused by the schema",
+   "pass": true
+  },
+  {
+   "check": "propose: an empty batch is refused",
+   "pass": true
+  },
+  {
+   "check": "propose: 51 statements are refused",
+   "pass": true
+  },
+  {
+   "check": "propose: statements for another client's expert are refused",
+   "pass": true
+  },
+  {
+   "check": "propose: an interview of another expert is refused",
+   "pass": true
+  },
+  {
+   "check": "propose: an agent cannot propose for a client it does not hold",
+   "pass": true
+  },
+  {
+   "check": "propose: the MCP tool list_expert_knowledge answers",
+   "pass": true
+  },
+  {
+   "check": "agent: review_knowledge_item confirm is refused for the agent (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "agent: review_knowledge_item reject is refused for the agent (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "agent: review_knowledge_item ask_expert is refused for the agent (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "agent: review_knowledge_item through MCP is not a tool",
+   "pass": true
+  },
+  {
+   "check": "agent: begin_interview_media_upload through MCP is not a tool",
+   "pass": true
+  },
+  {
+   "check": "agent: purge_expired_interview_media through MCP is not a tool",
+   "pass": true
+  },
+  {
+   "check": "agent: the agent cannot update the knowledge table directly",
+   "pass": true
+  },
+  {
+   "check": "agent: the agent cannot confirm through the data API (ff_knowledge_apply)",
+   "pass": true
+  },
+  {
+   "check": "agent: ... and the statement is untouched after ff_knowledge_apply",
+   "pass": true
+  },
+  {
+   "check": "agent: nor can anyone with only the anon key call ff_knowledge_apply",
+   "pass": true
+  },
+  {
+   "check": "agent: the agent cannot confirm through the data API (expert_portal_review_knowledge)",
+   "pass": true
+  },
+  {
+   "check": "agent: ... and the statement is untouched after expert_portal_review_knowledge",
+   "pass": true
+  },
+  {
+   "check": "agent: nor can anyone with only the anon key call expert_portal_review_knowledge",
+   "pass": true
+  },
+  {
+   "check": "agent: the agent cannot confirm through the data API (expert_portal_list_knowledge)",
+   "pass": true
+  },
+  {
+   "check": "agent: ... and the statement is untouched after expert_portal_list_knowledge",
+   "pass": true
+  },
+  {
+   "check": "agent: nor can anyone with only the anon key call expert_portal_list_knowledge",
+   "pass": true
+  },
+  {
+   "check": "agent: the agent cannot confirm through the data API (fulfillment_review_knowledge_item)",
+   "pass": true
+  },
+  {
+   "check": "agent: ... and the statement is untouched after fulfillment_review_knowledge_item",
+   "pass": true
+  },
+  {
+   "check": "agent: nor can anyone with only the anon key call fulfillment_review_knowledge_item",
+   "pass": true
+  },
+  {
+   "check": "agent: the anon key reads no statement",
+   "pass": true
+  },
+  {
+   "check": "agent: an agent cannot loosen a never-use statement (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "staff: the expert cannot be asked before the team confirms (INVALID_INPUT)",
+   "pass": true
+  },
+  {
+   "check": "staff: another client's FMM cannot confirm (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "staff: an FMM confirms statement 1",
+   "pass": true
+  },
+  {
+   "check": "staff: an FMM confirms statement 2",
+   "pass": true
+  },
+  {
+   "check": "staff: an FMM confirms statement 3",
+   "pass": true
+  },
+  {
+   "check": "staff: an FMM confirms statement 5",
+   "pass": true
+  },
+  {
+   "check": "staff: confirming again changes nothing",
+   "pass": true
+  },
+  {
+   "check": "staff: a never-use statement is not put to the expert",
+   "pass": true
+  },
+  {
+   "check": "staff: an FMM asks the expert about statement 1: awaiting",
+   "pass": true
+  },
+  {
+   "check": "staff: an FMM asks the expert about statement 2: awaiting",
+   "pass": true
+  },
+  {
+   "check": "staff: an FMM asks the expert about statement 3: awaiting",
+   "pass": true
+  },
+  {
+   "check": "staff: an admin rejects a statement with a reason",
+   "pass": true
+  },
+  {
+   "check": "staff: a rejected statement cannot then be confirmed",
+   "pass": true
+  },
+  {
+   "check": "staff: an unknown action is refused by the schema",
+   "pass": true
+  },
+  {
+   "check": "portal: Ann sees the three statements put to her, each needing her",
+   "pass": true
+  },
+  {
+   "check": "portal: the waiting count is 3 (all statements, no pitches) with both parts",
+   "pass": true
+  },
+  {
+   "check": "portal: each card has the words, the passage and the interview it came from",
+   "pass": true
+  },
+  {
+   "check": "portal: the expert's answer carries no internal field (statuses, sensitivity, who proposed it, ids of people, notes, hash)",
+   "pass": true
+  },
+  {
+   "check": "portal: the never-use and the team-rejected statements are not shown",
+   "pass": true
+  },
+  {
+   "check": "portal: the answer is no-store",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob sees none of Ann's statements",
+   "pass": true
+  },
+  {
+   "check": "portal: an expert of another client sees nothing",
+   "pass": true
+  },
+  {
+   "check": "portal: no session is 401 signin_required",
+   "pass": true
+  },
+  {
+   "check": "portal: no link token is the generic 404",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob's link with Ann's session is 401",
+   "pass": true
+  },
+  {
+   "check": "portal: the profile's waiting count is 3 with the parts",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob (same client) cannot confirm Ann's statement (the generic 404)",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob (same client) cannot reject Ann's statement (the generic 404)",
+   "pass": true
+  },
+  {
+   "check": "portal: Bob (same client) cannot correct Ann's statement (the generic 404)",
+   "pass": true
+  },
+  {
+   "check": "portal: Bea (another client) cannot confirm Ann's statement (the generic 404)",
+   "pass": true
+  },
+  {
+   "check": "portal: Bea (another client) cannot reject Ann's statement (the generic 404)",
+   "pass": true
+  },
+  {
+   "check": "portal: Bea (another client) cannot correct Ann's statement (the generic 404)",
+   "pass": true
+  },
+  {
+   "check": "portal: Ann cannot confirm a statement that was never put to her (404)",
+   "pass": true
+  },
+  {
+   "check": "portal: nor one the team rejected (404)",
+   "pass": true
+  },
+  {
+   "check": "portal: nor an unknown one (the same 404)",
+   "pass": true
+  },
+  {
+   "check": "portal: confirming words that are not the current words: 409 changed, nothing confirmed",
+   "pass": true
+  },
+  {
+   "check": "portal: a missing typed name is refused by name",
+   "pass": true
+  },
+  {
+   "check": "portal: a one-letter typed name is refused (typed_name)",
+   "pass": true
+  },
+  {
+   "check": "portal: an unknown field (team_status) is refused by name",
+   "pass": true
+  },
+  {
+   "check": "portal: an unknown decision is refused",
+   "pass": true
+  },
+  {
+   "check": "portal: Ann confirms with her typed name: confirmed, waiting count down to 2",
+   "pass": true
+  },
+  {
+   "check": "portal: the database holds both confirmations: usable, with her typed name and time, and the FMM's id on the team side",
+   "pass": true
+  },
+  {
+   "check": "portal: Ann corrects the wording: her words are stored, she is confirmed, the team is not, not usable",
+   "pass": true
+  },
+  {
+   "check": "portal: a reason over 2,000 characters is refused",
+   "pass": true
+  },
+  {
+   "check": "portal: Ann rejects one with a reason: not usable, the reason is kept for staff",
+   "pass": true
+  },
+  {
+   "check": "portal: her page now shows confirmed, confirmed (our team still to check) and not right, and nothing waiting",
+   "pass": true
+  },
+  {
+   "check": "usable: the team confirms the expert's corrected wording: now usable",
+   "pass": true
+  },
+  {
+   "check": "usable: the agent's usable-only list holds exactly the two statements both sides confirmed",
+   "pass": true
+  },
+  {
+   "check": "usable: staff and agents see why the expert rejected one",
+   "pass": true
+  },
+  {
+   "check": "usable: an agent's edit of the words clears both confirmations at once: no longer usable",
+   "pass": true
+  },
+  {
+   "check": "usable: and it disappears from Ann's page until it is asked again",
+   "pass": true
+  },
+  {
+   "check": "usable: words equal to another statement of the same expert are refused (CONFLICT)",
+   "pass": true
+  },
+  {
+   "check": "usable: after the edit it has to go through both confirmations again; both done: usable",
+   "pass": true
+  },
+  {
+   "check": "usable: the agent links three statements to the pitch draft: two usable, one (rejected by the expert) not; the pitch shows the count",
+   "pass": true
+  },
+  {
+   "check": "usable: asking the expert to approve is not blocked by an unusable statement",
+   "pass": true
+  },
+  {
+   "check": "usable: get_pitch carries the unverified count and the statements",
+   "pass": true
+  },
+  {
+   "check": "usable: the pipeline carries it too",
+   "pass": true
+  },
+  {
+   "check": "usable: relinking only the usable ones brings the count to zero (wording unchanged, stage unchanged)",
+   "pass": true
+  },
+  {
+   "check": "usable: a statement of the pitch's expert is accepted even when not usable (counted as unverified)",
+   "pass": true
+  },
+  {
+   "check": "usable: an unknown statement id is refused",
+   "pass": true
+  },
+  {
+   "check": "usable: a malformed id is refused",
+   "pass": true
+  },
+  {
+   "check": "usable: Ann's pitch list never mentions the statements a pitch relies on",
+   "pass": true
+  },
+  {
+   "check": "usable: the waiting count now adds the pitch and statements: 1 pitch + 0 statements",
+   "pass": true
+  },
+  {
+   "check": "recording: an agent cannot store a recording (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "recording: without the interview_recording permission even a person is refused (APPROVAL_REQUIRED)",
+   "pass": true
+  },
+  {
+   "check": "recording: an image type is refused by the schema",
+   "pass": true
+  },
+  {
+   "check": "recording: over 500 MB is refused by the schema",
+   "pass": true
+  },
+  {
+   "check": "recording: a person records the interview_recording permission (the new type)",
+   "pass": true
+  },
+  {
+   "check": "recording: another client's FMM cannot begin an upload (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "recording: with the permission, begin returns a one-time signed upload URL for the private recordings bucket",
+   "pass": true
+  },
+  {
+   "check": "recording: the answer names no storage path outside the signed URL",
+   "pass": true
+  },
+  {
+   "check": "recording: confirming before anything was uploaded is refused and the pending upload is cleared",
+   "pass": true
+  },
+  {
+   "check": "recording: the browser's PUT to the signed URL is accepted",
+   "pass": true
+  },
+  {
+   "check": "recording: the one-time URL cannot be used a second time",
+   "pass": true
+  },
+  {
+   "check": "recording: an agent cannot confirm an upload",
+   "pass": true
+  },
+  {
+   "check": "recording: confirm: stored; deletion due 90 days after the interview date; the transcript stays ready",
+   "pass": true
+  },
+  {
+   "check": "recording: the answer shows the due date and no path",
+   "pass": true
+  },
+  {
+   "check": "recording: a person gets a short-lived listening link that serves the file",
+   "pass": true
+  },
+  {
+   "check": "recording: an agent cannot get one (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "recording: the bucket is private: the public address does not serve it",
+   "pass": true
+  },
+  {
+   "check": "recording: an agent with its own token cannot read the object straight from Storage",
+   "pass": true
+  },
+  {
+   "check": "recording: nor can anyone with only the anon key",
+   "pass": true
+  },
+  {
+   "check": "recording: a second recording for the same interview is refused (CONFLICT) until the first is removed",
+   "pass": true
+  },
+  {
+   "check": "recording: purging is refused for an agent",
+   "pass": true
+  },
+  {
+   "check": "recording: purging before the due date removes nothing",
+   "pass": true
+  },
+  {
+   "check": "recording: another client's FMM cannot purge (FORBIDDEN)",
+   "pass": true
+  },
+  {
+   "check": "recording: after the due date the purge removes the recording: path cleared, time recorded, the stored file deleted, the transcript kept",
+   "pass": true
+  },
+  {
+   "check": "recording: purging again changes nothing",
+   "pass": true
+  },
+  {
+   "check": "recording: a recording of an interview with no transcript is stored as awaiting_transcription, nothing transcribed",
+   "pass": true
+  },
+  {
+   "check": "recording: an agent cannot remove a recording",
+   "pass": true
+  },
+  {
+   "check": "recording: a person can remove one at once: file deleted, no longer awaiting a transcription",
+   "pass": true
+  },
+  {
+   "check": "recording: another client's expert has no permission either (APPROVAL_REQUIRED)",
+   "pass": true
+  },
+  {
+   "check": "gates: with the feature off the expert's page answers 404 for knowledge too",
+   "pass": true
+  },
+  {
+   "check": "gates: with the module paused list_expert_interviews is refused (MODULE_DISABLED)",
+   "pass": true
+  },
+  {
+   "check": "gates: with the module paused list_expert_knowledge is refused (MODULE_DISABLED)",
+   "pass": true
+  },
+  {
+   "check": "gates: with the module paused propose_knowledge_items is refused (MODULE_DISABLED)",
+   "pass": true
+  },
+  {
+   "check": "gates: with the module paused set_interview_transcript is refused (MODULE_DISABLED)",
+   "pass": true
+  },
+  {
+   "check": "gates: with the module paused review_knowledge_item is refused (MODULE_DISABLED)",
+   "pass": true
+  },
+  {
+   "check": "gates: and the expert's page answers 404",
+   "pass": true
+  },
+  {
+   "check": "gates: back on: the page works again",
+   "pass": true
+  },
+  {
+   "check": "secrets: no link token, setup code, password or session appears in any answer of the public function",
+   "pass": true
+  },
+  {
+   "check": "secrets: nor in the audit log",
+   "pass": true
+  },
+  {
+   "check": "secrets: the audit log holds no storage path of a recording",
+   "pass": true
+  },
+  {
+   "check": "secrets: the audit log shows the expert's confirmations as made by the expert, and none by an agent as confirmed",
+   "pass": true
+  },
+  {
+   "check": "cleanup: no synthetic client, person, expert, link, interview, statement, pitch, opportunity, task, outbox row, stored recording or audit row left, and the flag is back on",
+   "pass": true
+  }
+ ]
+}
