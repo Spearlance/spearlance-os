@@ -1,6 +1,6 @@
 # Finishing the Fulfillment setup: game plan
 
-Last updated 2026-12-12 (afternoon). This is the working list: where things stand, what is next, and who each step waits on. `CHANGELOG.md` is the record of what changed; `PHASE-CHECKLIST.md` is the evidence record; `GAMEPLAN.md` is the original brief.
+Last updated 2026-12-13. This is the working list: where things stand, what is next, and who each step waits on. `CHANGELOG.md` is the record of what changed; `PHASE-CHECKLIST.md` is the evidence record; `GAMEPLAN.md` is the original brief.
 
 Status key: `[x]` done, `[~]` partly done, `[ ]` not started, `[!]` waiting on Garrett.
 
@@ -18,7 +18,9 @@ Standing rule: anything with the access already on hand gets done, not listed. A
   - QA is a verifier by database rule: it cannot write, and a maker cannot pass its own work.
   - The approval loop is in place: a person's approval carries out the stored change, and publish actions need a QA pass first.
 - **Duda:** editing is on for the production writer. 27 client sites are recorded, so those are the sites it can edit as drafts. Each edit is backed up first and logged permanently. Publishing stays with a person.
-- **ClickUp:** all 39 current client folders are mapped (28 from the rollout plus 11 created 2026-12-12). Every mapping is unverified. The token is stored. The worker, its schedule and the webhook are not deployed.
+- **ClickUp:** all 39 current client folders are mapped and verified. The worker runs every two minutes and the webhook is registered on the Clients space.
+- **Modules:** Website is active for the 27 clients with a Duda site on record. Sunshine State also has SEO, AEO, authority and AI visibility. Nobody else has any other module.
+- **Tasks:** switched on 2026-12-13, including the agent's task tools. Not yet proven with a real task.
 
 **Dev**
 
@@ -28,24 +30,20 @@ Standing rule: anything with the access already on hand gets done, not listed. A
 
 | What | Why |
 |---|---|
-| Creating a task for a client | Only one client has active modules; no mapping is verified; the worker is not deployed |
-| Approval requests from the agent | An approval hangs off a task, so it waits on the row above |
-| The agent's task tools | Switched off in the production build until tasks can be created |
+| A task for one of the 12 mapped clients with no Duda site on record | They have no active module |
+| A task in SEO, AEO, authority or AI visibility for anyone but Sunshine State | Those modules are not assigned |
 | Anyone seeing Verified Experts | Flag off |
 
 ## Next, in order
 
-### 1. Make tasks work in production
-
-This is the one chain that unblocks approvals, QA requests and real client work.
+### 1. Prove tasks in production
 
 | # | Step | Waits on | Status |
 |---|---|---|---|
-| 1.1 | Record which modules each client has bought (website, SEO, AEO, local, ads, AI visibility, authority) | Garrett: the list, or a rule such as "everyone on a retainer gets website and SEO" | `[!]` |
-| 1.2 | Verify the 39 ClickUp mappings | Garrett: one yes to mark them verified in his name, or he clicks through them in the client dialog | `[!]` |
-| 1.3 | Deploy `fulfillment-worker` and the changed `clickup-webhook` to production; apply the schedule migration `20261214100000`; register the webhook on the Clients space | A yes for the production database change | `[ ]` staged in the repo |
-| 1.4 | Turn the task tools on in the production agent and redeploy it | 1.1 to 1.3 | `[ ]` |
-| 1.5 | First real task end to end on O'Hanlon Construction: created by the agent, appears in ClickUp, status read back, one approval carried out | 1.4 | `[ ]` |
+| 1.1 | Mappings verified, worker, schedule, webhook, agent task tools | | `[x]` 2026-12-13 |
+| 1.2 | First real task end to end on Spearlance Media: created by the agent in `/agent`, appears in its ClickUp list, status changed in ClickUp and read back, then closed | Garrett asks the agent (it needs a signed-in admin) | `[ ]` |
+| 1.3 | Ask the agent to read a client's Duda site (it failed before the Website module was active) | Same | `[ ]` |
+| 1.4 | Assign the other modules (SEO, AEO, authority, AI visibility) per client, and a module for the 12 mapped clients with no Duda site | Garrett: the list, or a rule | `[!]` |
 
 ### 2. Prove the agent on real work
 
@@ -98,11 +96,10 @@ This is the one chain that unblocks approvals, QA requests and real client work.
 
 ## Decisions needed from Garrett, shortest first
 
-1. Mark the 39 ClickUp mappings verified? (1.2)
 2. Mark the three former clients inactive in production? (3.1)
 3. Kassthetics Studio and MPC Engineering: are those their folders? (3.2)
 4. May the agent read lead contact details? (4.3)
-5. Which modules does each client have? (1.1)
+5. Which other modules does each client have? (1.4)
 6. Perry's Duda site, the 13 unmatched sites, the five unmatched folders. (3.3 to 3.5)
 7. When to show Verified Experts. (4.1)
 8. AI Visibility provider and cost ceiling. (5.2)
