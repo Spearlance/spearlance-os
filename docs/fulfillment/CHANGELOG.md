@@ -2,6 +2,16 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-13: Tasks switched on in production (approved by Garrett)
+
+- **Functions:** `fulfillment-worker` and `clickup-webhook` deployed to production from `main`.
+- **Webhook:** registered on the Clients space (`1800230000007350`) for the same seven task events as Dev, pointing at production's `clickup-webhook`; its signing secret is stored as `CLICKUP_WEBHOOK_SECRET`. An unsigned delivery is refused (401).
+- **Database:** `20261221100000` run (recorded on Dev without running there): all 39 ClickUp mappings are `verified`, after each was checked against ClickUp (list exists, not archived, in the mapped folder and space, board view present); `verified_by` is empty because no signed-in person ran it. The Website module is active for the 27 clients with a Duda site on record. `20261214100000` run: the worker is scheduled every two minutes. Its first run answered 200 with ClickUp connected and nothing to send.
+- **Agent:** `TASK_TOOLS=on` set on the production deployment and the agent redeployed; the task tools sit behind that setting (PR #86).
+- **Why the agent could not read Duda before this:** it finds a client's site through `list_monitored_sites`, which needs the client's Website module active, and no client had it.
+- **Not tested:** creating a real task, and a Duda read by the production agent. Both need an agent key or a signed-in admin; the production keys are held only in Vercel and cannot be read back.
+- **Not changed:** other modules. Only Sunshine State has SEO, AEO, authority and AI visibility. The 12 mapped clients with no Duda site on record have no module, so no task can be created for them yet.
+
 ## 2026-12-12: Verified Experts in main and on production; 11 ClickUp client folders; writer and QA clients, Duda sites and Duda editing in production
 
 Directed by Garrett 2026-12-12; the production database changes and deploys approved by him the same day.
