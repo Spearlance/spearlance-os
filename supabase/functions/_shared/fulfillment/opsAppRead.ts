@@ -10,6 +10,7 @@ import { READ_TOOL } from "./opsKit.ts";
 import type { OpsCaller, OpsFactory, OpsHelpers, OpsTool } from "./opsKit.ts";
 
 const uuid = z.string().uuid();
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 const schemas = {
   list_app_areas: z.object({ client_id: uuid }).strict(),
@@ -22,6 +23,7 @@ const schemas = {
     limit: z.number().int().min(1).max(100).default(25),
     before: z.string().datetime({ offset: true }).optional(),
   }).strict(),
+  get_reporting_summary: z.object({ client_id: uuid, from: day.optional(), to: day.optional() }).strict(),
 };
 type In<K extends keyof typeof schemas> = z.infer<(typeof schemas)[K]>;
 
@@ -34,6 +36,8 @@ export const appReadOps: OpsFactory = (h: OpsHelpers) => {
         _area: i.area, _client_id: i.client_id ?? null, _record_id: i.record_id ?? null, _parent_id: i.parent_id ?? null,
         _search: i.search ?? null, _limit: i.limit, _before: i.before ?? null,
       }),
+    get_reporting_summary: (caller: OpsCaller, i: In<"get_reporting_summary">) =>
+      h.call(caller, "fulfillment_get_reporting_summary", { _client_id: i.client_id, _from: i.from ?? null, _to: i.to ?? null }),
   };
 
   const tools: OpsTool[] = [
@@ -64,6 +68,21 @@ export const appReadOps: OpsFactory = (h: OpsHelpers) => {
           before: { type: "string", format: "date-time", description: "Only records older than this time, to page back." },
         },
         required: ["area"],
+        additionalProperties: false,
+      },
+    },
+    {
+      name: "get_reporting_summary",
+      description: "The client's Reporting page as numbers for a date range: leads by status (new, MQL, SQL, sales and sales value) and by channel and source, across every channel including Google Ads, Facebook Ads and phone calls; Search Console clicks, impressions, average position, top queries and pages; Google Ads spend, clicks, conversions and campaigns; and recorded metrics such as website calls and Google Ads calls. Counts and totals only, no contact details. Use this, not the leads area, for any question about how many leads, calls, clicks or how much ad spend a client had. Default range: the last 30 days.",
+      annotations: READ_TOOL,
+      inputSchema: {
+        type: "object",
+        properties: {
+          client_id: { type: "string", format: "uuid", description: "Client id from list_clients." },
+          from: { type: "string", description: "First day, YYYY-MM-DD. Default: 30 days before `to`." },
+          to: { type: "string", description: "Last day, YYYY-MM-DD. Default: today (UTC)." },
+        },
+        required: ["client_id"],
         additionalProperties: false,
       },
     },

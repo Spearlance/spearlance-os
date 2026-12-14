@@ -2,6 +2,13 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-14: Agent fixes and wider reach
+
+- **Thinking-signature error fixed (PR #88, production agent):** the memory slots now append changed recall notes (`supersede: "append"`) instead of replacing the earlier one, which broke the second message of a conversation on Claude Sonnet 5.5.
+- **Duda statistics (PR #89, production agent):** `duda_read` gains `what: stats` (visitors, visits, page views, click-to-call, click-to-email, form submissions for a date range). The guide says website call numbers come from Duda.
+- **Reporting read (Dev only):** migration `20261222100000` adds `fulfillment_get_reporting_summary` and the service gains `get_reporting_summary`: leads by status, channel and source, Search Console, Google Ads and recorded metrics for one client and a date range. Counts and totals only. Applied to Dev; `fulfillment-api` and `fulfillment-mcp` redeployed on Dev; Dev preview agent redeployed. Checked on Dev against direct totals; an unassigned agent and a signed-out caller are refused.
+- **Production still to do for the reporting read:** run `20261222100000`, deploy `fulfillment-api` and `fulfillment-mcp`, redeploy the agent. Do the agent last: its guide names the new tool.
+
 ## 2026-12-13: Tasks switched on in production (approved by Garrett)
 
 - **Functions:** `fulfillment-worker` and `clickup-webhook` deployed to production from `main`.
