@@ -15,6 +15,8 @@ export const READ_TOOLS = [
   // The rest of a client's records in SpearlanceOS (tasks, blog, tickets, leads, meetings, brand...)
   "list_app_areas",
   "read_app_records",
+  // The Reporting page as numbers: leads funnel, Search Console, Google Ads, recorded metrics.
+  "get_reporting_summary",
   "get_client_context",
   "list_website_pages",
   "list_buyer_questions",
