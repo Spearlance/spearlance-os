@@ -2,6 +2,14 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-16: The agent can manage locations and measure local rankings
+
+- **New operations, on `fulfillment-api` and `fulfillment-mcp`:** `list_client_locations`, `save_client_location`, `find_google_listing`, `sync_google_listing`. `collect_local_rank_run`, people-only until now, is also an agent tool.
+- **Migration `20261223100000`:** two functions, no table change. An agent may add a location or fill blank fields for a client it is assigned. Replacing a value on record is refused (APPROVAL_REQUIRED); it cannot delete, clear or change the primary location. A QA agent can read only.
+- **Spend limits for an agent:** grids up to 7 by 7, and 500 measured points a day per agent account, on top of 500 a client. The caps cover grids only: `find_google_listing` ($0.002) and `sync_google_listing` ($0.005) have no daily cap.
+- **`sync_google_listing`** records the Google listing as a Business Profile record, and this month's review count and average rating.
+- **Agent:** the orchestrator has the new tools; the content and QA agents can only read locations. Checked on Dev in chat: it added a location, found its Place ID, recorded the listing, measured a 3 by 3 grid, and reported a refused phone change correctly. Test records removed.
+
 ## 2026-12-16: Local rank grids measured through DataForSEO (Dev)
 
 - **New operation `collect_local_rank_run`** (`fulfillment-api`): searches Google Maps for one keyword from every point of a 3, 5, 7 or 9 square grid and stores the result with the existing rank run writer. No migration.
@@ -12,7 +20,7 @@ Newest first. Records what changed in the repository and in any environment.
 - **Failed searches** are stored as "not measured", never as "not found".
 - **Setting that matters:** `search_this_area: false`. With the provider's default, only places inside the visible map come back, and the first live run showed a business ranking third as "not found".
 - **Dev:** secrets `DATAFORSEO_EMAIL` and `DATAFORSEO_API_KEY` set; `fulfillment-api` redeployed. Checked with a live 5 by 5 grid for a real Concord business (25 of 25 points, 17 seconds, $0.052), then the test records were removed.
-- **Not changed:** production. Local SEO is still unavailable there and no client has a Business Profile record.
+- **Production (approved by Garrett 2026-12-16, PR #92):** the two secrets set, `fulfillment-api` and the site deployed, then `fulfillment_modules.is_available` set to true for `local_seo`. Then, also approved: seven `client_locations` rows holding a label and Google Place ID, and Local SEO set to active, for Sunshine State, PPT4kids (Boca Raton, West Palm Beach, Lake Worth), Mor Sports Group, O'Hanlon Construction and Oliveira Painting & Carpentry. M&P Consulting Engineers has no Google listing yet. O'Hanlon's listing hides its address and Google places it in San Francisco Bay, so its first grid needs a typed centre. No grid has been run in production.
 
 ## 2026-12-14: Agent fixes and wider reach
 

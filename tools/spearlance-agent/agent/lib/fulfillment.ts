@@ -33,6 +33,7 @@ export const READ_TOOLS = [
   "list_check_types",
   // Local SEO, Google Ads, AI Visibility (summaries; no account or spend operations)
   "get_local_seo",
+  "list_client_locations",
   "get_google_ads",
   "get_ai_visibility",
   // Tasks, runs, routines, approvals
@@ -51,6 +52,10 @@ export const READ_TOOLS = [
 // Create and edit draft records across SpearlanceOS (blog drafts, internal ticket notes, leads, meetings...).
 // The database refuses anything that publishes, schedules, sends to a client or deletes. Both environments since 2026-12-12.
 export const APP_WRITE_TOOLS = ["write_app_record"];
+
+// Client locations and Google Maps: add a location, look a listing up, record it, measure a rank grid.
+// The lookups are paid; the service caps them and refuses the QA account. Orchestrator only.
+export const LOCAL_SEO_TOOLS = ["save_client_location", "find_google_listing", "sync_google_listing", "collect_local_rank_run"];
 
 // Ask a person to approve one exact publish or client-facing action. The system carries it out when they approve.
 export const APP_APPROVAL_TOOLS = ["request_app_approval"];

@@ -47,7 +47,8 @@ async function handle(caller: Caller, msg: RpcRequest): Promise<unknown | null> 
           "In the health log 'unknown' means not tested. Use record_health_check to report measurements; it never runs a check. " +
           "list_routines is a register only: being listed does not start or approve a routine. " +
           "Tasks live in ClickUp: update_client_task, assign_client_task and add_task_comment are queued for the ClickUp task, and get_task_history shows what happened. " +
-          "Local SEO and Google Ads tools only record and read data. Nothing is sent to Google, no post is published and no campaign is changed from here. " +
+          "Local SEO and Google Ads tools record and read data: no post is published, no listing edited and no campaign changed from here. " +
+          "find_google_listing, sync_google_listing and collect_local_rank_run are paid lookups: run them when a person asks, and say what they cost. " +
           "If a call answers RATE_LIMITED, wait the stated seconds before retrying.",
       });
     }

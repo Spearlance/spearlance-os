@@ -11,6 +11,9 @@ export const SEARCH_COST_USD = 0.002;
 export const GRID_SIZES = [3, 5, 7, 9] as const;
 /** Most points one client may have measured in a day: about $1.00. */
 export const DAILY_POINT_LIMIT = 500;
+/** Most points one agent account may have measured in a day, over all its clients: about $1.00. */
+export const AGENT_DAILY_POINT_LIMIT = 500;
+export const AGENT_MAX_GRID_SIZE = 7;
 
 const MAPS_SEARCH = "https://api.dataforseo.com/v3/serp/google/maps/live/advanced";
 // One listing by its Place ID ($0.0054).
@@ -42,6 +45,36 @@ export interface MapsItem {
   address?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+}
+
+/** A listing as Google shows it, from a lookup by Place ID. */
+export interface Listing extends MapsItem {
+  url?: string | null;
+  category?: string | null;
+  additional_categories?: string[] | null;
+  address_info?: { address?: string | null; city?: string | null; region?: string | null; zip?: string | null; country_code?: string | null } | null;
+  rating?: { value?: number | null; votes_count?: number | null } | null;
+  is_claimed?: boolean | null;
+  work_time?: { work_hours?: { timetable?: Record<string, { open: ClockTime; close: ClockTime }[] | null> | null } | null } | null;
+}
+interface ClockTime {
+  hour: number;
+  minute: number;
+}
+
+const DAYS = { mon: "monday", tue: "tuesday", wed: "wednesday", thu: "thursday", fri: "friday", sat: "saturday", sun: "sunday" };
+const clock = (t: ClockTime) => `${String(t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}`;
+
+/** The listing's hours in our shape, a closed day as "closed"; null when Google gives none. */
+export function listingHours(listing: Listing): Record<string, "closed" | { open: string; close: string }[]> | null {
+  const week = listing.work_time?.work_hours?.timetable;
+  if (!week) return null;
+  return Object.fromEntries(
+    Object.entries(DAYS).map(([key, day]) => {
+      const periods = week[day];
+      return [key, periods?.length ? periods.map((p) => ({ open: clock(p.open), close: clock(p.close) })) : "closed"];
+    }),
+  );
 }
 
 export interface Business {
@@ -188,16 +221,9 @@ export async function locateBusiness(
   business: Business,
   fetcher: typeof fetch = fetch,
 ): Promise<{ matches: MapsItem[]; cost: number }> {
-  const signal = AbortSignal.timeout(30_000);
   if (business.google_place_id) {
-    const { items, cost } = await search(
-      credentials,
-      LISTING,
-      { keyword: `place_id:${business.google_place_id}`, location_code: LOCATION_CODES.US },
-      signal,
-      fetcher,
-    );
-    return { matches: items.filter((i) => i.place_id === business.google_place_id).slice(0, 1), cost };
+    const { listing, cost } = await fetchListing(credentials, business.google_place_id, fetcher);
+    return { matches: listing ? [listing] : [], cost };
   }
   const locationCode = LOCATION_CODES[business.country ?? "US"];
   if (!locationCode) return { matches: [], cost: 0 };
@@ -208,10 +234,43 @@ export async function locateBusiness(
     credentials,
     MAPS_SEARCH,
     { ...SEARCH_SETTINGS, keyword, location_code: locationCode },
-    signal,
+    AbortSignal.timeout(30_000),
     fetcher,
   );
   return { matches: matchBusiness(items, business), cost };
+}
+
+/** The listing with this Place ID, or null. One paid lookup. */
+export async function fetchListing(
+  credentials: Credentials,
+  placeId: string,
+  fetcher: typeof fetch = fetch,
+): Promise<{ listing: Listing | null; cost: number }> {
+  const { items, cost } = await search(
+    credentials,
+    LISTING,
+    { keyword: `place_id:${placeId}`, location_code: LOCATION_CODES.US },
+    AbortSignal.timeout(30_000),
+    fetcher,
+  );
+  return { listing: (items as Listing[]).find((i) => i.place_id === placeId) ?? null, cost };
+}
+
+/** Listings that answer a typed search, best first. One paid search. */
+export async function findListings(
+  credentials: Credentials,
+  query: string,
+  country = "US",
+  fetcher: typeof fetch = fetch,
+): Promise<{ listings: Listing[]; cost: number }> {
+  const { items, cost } = await search(
+    credentials,
+    MAPS_SEARCH,
+    { ...SEARCH_SETTINGS, keyword: query, location_code: LOCATION_CODES[country] ?? LOCATION_CODES.US, depth: 20 },
+    AbortSignal.timeout(30_000),
+    fetcher,
+  );
+  return { listings: (listings(items) as Listing[]).filter((i) => i.place_id), cost };
 }
 
 /** Runs one search per grid point. Points that could not be measured are counted, not guessed. */
