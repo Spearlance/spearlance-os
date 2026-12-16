@@ -108,6 +108,15 @@ export function RankRunForm({
               maxLength={60}
               disabled={busy}
             />
+            <TextField
+              control={form.control}
+              name="area_name"
+              label="Location name (optional)"
+              placeholder="Jacksonville, FL"
+              description="Where the grid is centred. Left empty, the town Google shows there is used."
+              maxLength={80}
+              disabled={busy}
+            />
           </FormGrid>
           <FormActions
             saveLabel={busy ? "Measuring, up to two minutes" : `Measure (${cost})`}

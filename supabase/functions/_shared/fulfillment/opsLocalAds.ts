@@ -258,6 +258,7 @@ const schemas = {
     center_lat: z.number().min(-85).max(85).optional(),
     center_lng: z.number().min(-180).max(180).optional(),
     repeat: z.enum(["monthly", "weekly", "none"]).default("monthly"),
+    area_name: text(80).optional(),
   }).strict()
     .refine((v) => (v.center_lat === undefined) === (v.center_lng === undefined), {
       message: "Give both center_lat and center_lng, or neither.",
@@ -267,6 +268,7 @@ const schemas = {
       message: "Give gbp_profile_id or client_location_id, not both.",
       path: ["gbp_profile_id"],
     }),
+  name_grid_area: z.object({ client_id: uuid, run_id: uuid, area_name: text(80) }).strict(),
   set_grid_monitor: z.object({ client_id: uuid, monitor_id: uuid, action: z.enum(["pause", "resume"]) }).strict(),
   record_gbp_metrics: z.object({
     client_id: uuid,
@@ -529,7 +531,7 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
           .order("keyword").order("id").range(offset, end)) as Query;
         if (error) throw h.upstream("local_grid_monitors", error);
         const page = paged(data, offset, input.limit);
-        return { section: "grid_monitors", grid_monitors: page.rows, next_cursor: page.next_cursor };
+        return { section: "grid_monitors", grid_monitors: await withAreas(caller, clientId, page.rows), next_cursor: page.next_cursor };
       }
       case "rank_runs": {
         if (input.include_points && !input.run_id) {
@@ -545,6 +547,7 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
         const { data, error } = (await q) as Query;
         if (error) throw h.upstream("local_rank_runs", error);
         const page = paged(data, offset, input.limit);
+        page.rows = await withAreas(caller, clientId, page.rows);
         if (!input.include_points) return { section: "rank_runs", rank_runs: page.rows, next_cursor: page.next_cursor };
         if (!page.rows.length) return { section: "rank_runs", rank_runs: [], next_cursor: null };
         const points = (await db.from("local_rank_grid_points").select(POINT_COLUMNS).eq("client_id", clientId).eq("run_id", input.run_id as string)
@@ -890,8 +893,23 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
       console.error("[fulfillment] finish measured grid:", e);
       return null;
     });
+    const nameArea = (name: string, onlyIfMissing: boolean) =>
+      h.call(caller, "fulfillment_name_grid_area", {
+        _client_id: i.client_id, _run_id: (saved.run as Row).id, _name: name, _only_if_missing: onlyIfMissing,
+      }).then((r) => r.area_name as string);
+    let area: string | null = null;
+    try {
+      if (i.area_name) area = await nameArea(i.area_name, false);
+      else {
+        area = ((await withAreas(caller, i.client_id, [{ center_lat: lat, center_lng: lng }]))[0].area_name as string | null);
+        if (!area && measured.town) area = await nameArea(measured.town, true);
+      }
+    } catch (e) {
+      console.error("[fulfillment] name grid area:", e);
+    }
     return {
       ...saved,
+      area_name: area,
       monitor: finished?.monitor ?? null,
       repeat_failed: finished === null && i.repeat !== "none",
       points_not_measured: measured.failed,
@@ -899,6 +917,21 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
       place_id: placeId,
       cost_usd: Math.round(cost * 1e4) / 1e4,
     };
+  }
+
+  /** Adds area_name, the recorded name of each grid's centre, to runs or repeating grids. */
+  async function withAreas(caller: OpsCaller, clientId: string, rows: Row[]): Promise<Row[]> {
+    if (!rows.length) return rows;
+    const { data, error } = (await caller.db.from("local_grid_areas").select("center_lat, center_lng, name")
+      .eq("client_id", clientId).limit(1000)) as Query;
+    if (error) throw h.upstream("local_grid_areas", error);
+    const key = (r: Row) => `${Number(r.center_lat).toFixed(6)},${Number(r.center_lng).toFixed(6)}`;
+    const names = new Map((data ?? []).map((a) => [key(a), a.name]));
+    return rows.map((r) => ({ ...r, area_name: r.center_lat == null ? null : names.get(key(r)) ?? null }));
+  }
+
+  function nameGridArea(caller: OpsCaller, i: In<"name_grid_area">) {
+    return h.call(caller, "fulfillment_name_grid_area", { _client_id: i.client_id, _run_id: i.run_id, _name: i.area_name });
   }
 
   function setGridMonitor(caller: OpsCaller, i: In<"set_grid_monitor">) {
@@ -1272,6 +1305,7 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
           center_lat: { type: "number", minimum: -85, maximum: 85, description: "Only to set the centre by hand. Left out, the last run's centre or the listing's place is used." },
           center_lng: { type: "number", minimum: -180, maximum: 180 },
           repeat: { type: "string", enum: ["monthly", "weekly", "none"], default: "monthly", description: "none for a one-off." },
+          area_name: { type: "string", maxLength: 80, description: "Name of the place the grid is centred on, such as Jacksonville, FL. Left out, the town of the nearest business found is used." },
         },
         required: ["client_id", "keyword", "grid_size", "grid_spacing_m"],
         additionalProperties: false,
@@ -1628,6 +1662,7 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
       record_local_rank_run: recordLocalRankRun,
       collect_local_rank_run: collectLocalRankRun,
       set_grid_monitor: setGridMonitor,
+      name_grid_area: nameGridArea,
       list_client_locations: async (caller: OpsCaller, i: In<"list_client_locations">) => ({ locations: (await clientLocations(caller, i.client_id)).locations }),
       save_client_location: saveClientLocation,
       find_google_listing: findGoogleListing,

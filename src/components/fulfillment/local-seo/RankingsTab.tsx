@@ -12,11 +12,14 @@ import {
   buildRankGrid,
   competitorPoints,
   foundShare,
+  gridPlace,
+  gridPlaceText,
   gridSizeLabel,
   rankTargets,
   runTargetLabel,
   type GbpProfile,
   type GridCell,
+  type GridMonitor,
   type LocalRankRun,
   type RankBand,
 } from "@/lib/fulfillment/localSeo";
@@ -28,6 +31,7 @@ import { VerificationBadge } from "../shared/badges";
 import { EmptyCard } from "../shared/states";
 import { InlineError } from "../work/badges";
 import { Competitors } from "./Competitors";
+import { GridAreaName } from "./GridAreaName";
 import { GridMonitors } from "./GridMonitors";
 import { RankRunForm } from "./RankRunForm";
 import { linkButton } from "./common";
@@ -63,7 +67,7 @@ const cellText = (cell: GridCell) =>
 
 const cellBox = "flex h-9 w-9 items-center justify-center rounded border text-xs tabular-nums";
 
-function RankGrid({ run, clientId, target }: { run: LocalRankRun; clientId: string | undefined; target: string | null }) {
+function RankGrid({ run, clientId, where }: { run: LocalRankRun; clientId: string | undefined; where: string }) {
   const points = useRankRunPoints(clientId, run.id);
   const measuredHere = run.collector === "dataforseo-maps-grid";
   const competitors = useRunCompetitors(clientId, measuredHere ? run.id : null);
@@ -82,8 +86,9 @@ function RankGrid({ run, clientId, target }: { run: LocalRankRun; clientId: stri
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base">
-          Grid for "{run.keyword}"{target ? `, ${target}` : ""}, {formatDate(run.snapshot_date)}
+          Grid for "{run.keyword}"{where ? `, ${where}` : ""}, {formatDate(run.snapshot_date)}
         </CardTitle>
+        {run.center_lat != null && <GridAreaName key={run.area_name ?? ""} clientId={clientId} run={run} />}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span>Grid {gridSizeLabel(run)}</span>
           {run.grid_spacing_m ? <span>{run.grid_spacing_m.toLocaleString("en-US")} m between points</span> : null}
@@ -180,11 +185,13 @@ export function RankingsTab({
   const locations = useRankLocations(clientId);
   const targets = rankTargets(locations.data ?? [], profiles);
   const monitors = useGridMonitors(clientId);
+  const placeOf = (grid: LocalRankRun | GridMonitor) =>
+    gridPlace(grid, targets.length > 1 ? runTargetLabel(grid, locations.data ?? [], profiles) : null);
   const repeating = (
     <GridMonitors
       clientId={clientId}
       query={monitors}
-      nameOf={(m) => (targets.length > 1 ? runTargetLabel(m, locations.data ?? [], profiles) : null)}
+      nameOf={(m) => gridPlaceText(placeOf(m)) || null}
     />
   );
 
@@ -225,8 +232,6 @@ export function RankingsTab({
     );
   }
 
-  const targetOf = (run: LocalRankRun) => runTargetLabel(run, locations.data ?? [], profiles);
-  const severalTargets = targets.length > 1;
   // The latest run is shown until a person picks another.
   const selected = runs.find((r) => r.id === selectedId) ?? runs[0];
 
@@ -243,7 +248,7 @@ export function RankingsTab({
           <TableHeader>
             <TableRow>
               <TableHead scope="col" className="h-10 px-3">Keyword</TableHead>
-              {severalTargets && <TableHead scope="col" className="h-10 whitespace-nowrap px-3">Location</TableHead>}
+              <TableHead scope="col" className="h-10 whitespace-nowrap px-3">Location</TableHead>
               <TableHead scope="col" className="h-10 whitespace-nowrap px-3">Date</TableHead>
               <TableHead scope="col" className="h-10 whitespace-nowrap px-3">Grid</TableHead>
               <TableHead scope="col" className="h-10 whitespace-nowrap px-3 text-right">Avg. position</TableHead>
@@ -254,6 +259,7 @@ export function RankingsTab({
           <TableBody>
             {runs.map((run) => {
               const isSelected = run.id === selected.id;
+              const where = placeOf(run);
               return (
                 <TableRow key={run.id} data-state={isSelected ? "selected" : undefined}>
                   <th scope="row" className="px-3 py-2.5 text-left font-medium">
@@ -261,7 +267,10 @@ export function RankingsTab({
                       {run.keyword}
                     </button>
                   </th>
-                  {severalTargets && <TableCell className="whitespace-nowrap px-3 py-2.5">{targetOf(run) ?? NOT_RECORDED}</TableCell>}
+                  <TableCell className="whitespace-nowrap px-3 py-2.5">
+                    {where.place ?? NOT_RECORDED}
+                    {where.business && <span className="block text-xs text-muted-foreground">for {where.business}</span>}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap px-3 py-2.5">{formatDate(run.snapshot_date)}</TableCell>
                   <TableCell className="whitespace-nowrap px-3 py-2.5">{gridSizeLabel(run)}</TableCell>
                   <TableCell className="px-3 py-2.5 text-right tabular-nums">{averagePositionLabel(run.average_position)}</TableCell>
@@ -275,7 +284,7 @@ export function RankingsTab({
           </TableBody>
         </Table>
       </div>
-      <RankGrid key={selected.id} run={selected} clientId={clientId} target={severalTargets ? targetOf(selected) : null} />
+      <RankGrid key={selected.id} run={selected} clientId={clientId} where={gridPlaceText(placeOf(selected))} />
     </div>
   );
 }
