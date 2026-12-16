@@ -9,6 +9,7 @@ Newest first. Records what changed in the repository and in any environment.
 - **Spend limits for an agent:** grids up to 7 by 7, and 500 measured points a day per agent account, on top of 500 a client. The caps cover grids only: `find_google_listing` ($0.002) and `sync_google_listing` ($0.005) have no daily cap.
 - **`sync_google_listing`** records the Google listing as a Business Profile record, and this month's review count and average rating.
 - **Agent:** the orchestrator has the new tools; the content and QA agents can only read locations. Checked on Dev in chat: it added a location, found its Place ID, recorded the listing, measured a 3 by 3 grid, and reported a refused phone change correctly. Test records removed.
+- **Production (approved by Garrett 2026-12-16, PR #93):** migration applied, `fulfillment-api`, `fulfillment-mcp` and the agent deployed. Loaded for the seven locations of Sunshine State, PPT4kids, Mor Sports Group, O'Hanlon and Oliveira: 35 rank grids (5 by 5, 875 points), 7 Business Profile records, December review counts and ratings, and blank phone, address and hours fields filled from Google. Mor Sports' address is left blank with a note (Google shows Estero, the website also shows Fort Myers); O'Hanlon publishes none. Loaded by SQL, so `created_by` is empty. The production agent has not been checked in chat with the new tools.
 
 ## 2026-12-16: Local rank grids measured through DataForSEO (Dev)
 
