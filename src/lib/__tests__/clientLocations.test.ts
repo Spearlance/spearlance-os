@@ -64,6 +64,12 @@ describe("locationProblem / normalizeLocation", () => {
     expect(locationProblem({ ...EMPTY_LOCATION, hours: { mon: [{ open: "8am", close: "17:00" }] } })).toMatch(/HH:MM/);
   });
 
+  it("accepts a Google Place ID alone and refuses a link or a name in its place", () => {
+    expect(locationProblem({ ...EMPTY_LOCATION, google_place_id: " ChIJN1t_tDeuEmsRUsoyG83frY4 " })).toBeNull();
+    expect(locationProblem({ ...EMPTY_LOCATION, google_place_id: "https://maps.app.goo.gl/abc123" })).toMatch(/Place ID/);
+    expect(locationProblem({ ...EMPTY_LOCATION, phone: "6035550100", google_place_id: "Acme Roofing" })).toMatch(/Place ID/);
+  });
+
   it("normalizes blanks, casing and phone format", () => {
     const n = normalizeLocation({
       ...EMPTY_LOCATION,

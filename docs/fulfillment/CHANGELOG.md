@@ -2,6 +2,18 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-16: Local rank grids measured through DataForSEO (Dev)
+
+- **New operation `collect_local_rank_run`** (`fulfillment-api`): searches Google Maps for one keyword from every point of a 3, 5, 7 or 9 square grid and stores the result with the existing rank run writer. No migration.
+- **Screen:** Local SEO, Rankings, "Measure a rank grid". The button states the price before the run.
+- **Cost:** $0.002 a point (5 by 5 is about $0.05, 9 by 9 about $0.16), plus one lookup when the business has to be located first. Limits: people only (agent accounts are refused, and it is not an agent tool), one full run per keyword and grid a day, 500 points a client a day. No retries and no schedule.
+- **Google Place ID on the client account:** editable in the admin Edit Client window, beside the Site ID. The field in Marketing Profile, Locations is now shown on the card, available before Discovery is done, checked when saved, and can be saved alone. The column (`client_locations.google_place_id`) already existed. A grid can be started from such a location; no Business Profile record is needed.
+- **Matching:** by Google Place ID, looked up directly ($0.0054, first run only). A Business Profile record without one uses its linked location's, or the client's only location's. With none anywhere, the business is found by website, phone or exact name, and refused when several listings match.
+- **Failed searches** are stored as "not measured", never as "not found".
+- **Setting that matters:** `search_this_area: false`. With the provider's default, only places inside the visible map come back, and the first live run showed a business ranking third as "not found".
+- **Dev:** secrets `DATAFORSEO_EMAIL` and `DATAFORSEO_API_KEY` set; `fulfillment-api` redeployed. Checked with a live 5 by 5 grid for a real Concord business (25 of 25 points, 17 seconds, $0.052), then the test records were removed.
+- **Not changed:** production. Local SEO is still unavailable there and no client has a Business Profile record.
+
 ## 2026-12-14: Agent fixes and wider reach
 
 - **Thinking-signature error fixed (PR #88, production agent):** the memory slots now append changed recall notes (`supersede: "append"`) instead of replacing the earlier one, which broke the second message of a conversation on Claude Sonnet 5.5.

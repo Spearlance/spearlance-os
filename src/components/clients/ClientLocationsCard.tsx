@@ -25,6 +25,7 @@ import {
   DAY_KEYS,
   DAY_LABELS,
   EMPTY_LOCATION,
+  PLACE_ID_FINDER_URL,
   formatAddress,
   formatHours,
   isHoursKnown,
@@ -245,6 +246,14 @@ export function ClientLocationsCard({ clientId, description }: ClientLocationsCa
                     <dt className="text-muted-foreground">Address</dt>
                     <dd>{address || <span className="text-muted-foreground">not set</span>}</dd>
                     {row.email && (<><dt className="text-muted-foreground">Email</dt><dd>{row.email}</dd></>)}
+                    <dt className="text-muted-foreground">Google Place ID</dt>
+                    <dd className="min-w-0 break-all">
+                      {row.google_place_id ? (
+                        <span className="font-mono text-xs">{row.google_place_id}</span>
+                      ) : (
+                        <span className="text-muted-foreground">not set</span>
+                      )}
+                    </dd>
                     <dt className="text-muted-foreground">Hours</dt>
                     <dd>
                       {hoursLines.length ? (
@@ -287,6 +296,17 @@ export function ClientLocationsCard({ clientId, description }: ClientLocationsCa
                   <Label htmlFor="loc-email">Email</Label>
                   <Input id="loc-email" type="email" value={editing.draft.email ?? ""} onChange={(e) => updateDraft({ email: e.target.value })} placeholder="office@client.com" />
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="loc-place">Google Place ID</Label>
+                <Input id="loc-place" aria-describedby="loc-place-help" value={editing.draft.google_place_id ?? ""} onChange={(e) => updateDraft({ google_place_id: e.target.value })} className="font-mono text-xs" placeholder="ChIJ…" autoComplete="off" />
+                <p id="loc-place-help" className="text-xs text-muted-foreground">
+                  Identifies the exact Google listing. Local rank grids use it to find the business.{" "}
+                  <a href={PLACE_ID_FINDER_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                    Find it on Google
+                  </a>
+                </p>
               </div>
 
               <div className="grid grid-cols-6 gap-3">
@@ -355,15 +375,9 @@ export function ClientLocationsCard({ clientId, description }: ClientLocationsCa
                 <Input value={editing.draft.hours_note ?? ""} onChange={(e) => updateDraft({ hours_note: e.target.value })} placeholder="Hours note, e.g. Closed on federal holidays" />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="loc-place">Google Place ID</Label>
-                  <Input id="loc-place" value={editing.draft.google_place_id ?? ""} onChange={(e) => updateDraft({ google_place_id: e.target.value })} className="font-mono text-xs" placeholder="ChIJ…" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="loc-notes">Notes</Label>
-                  <Textarea id="loc-notes" value={editing.draft.notes ?? ""} onChange={(e) => updateDraft({ notes: e.target.value })} className="min-h-[38px]" placeholder="Anything the agent should know about this location" />
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="loc-notes">Notes</Label>
+                <Textarea id="loc-notes" value={editing.draft.notes ?? ""} onChange={(e) => updateDraft({ notes: e.target.value })} className="min-h-[38px]" placeholder="Anything the agent should know about this location" />
               </div>
             </div>
           )}

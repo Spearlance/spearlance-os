@@ -4,6 +4,7 @@ import { useClient } from "@/contexts/ClientContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ClientLocationsCard } from "@/components/clients/ClientLocationsCard";
 import { OverviewTab } from "@/pages/marketing-profile/OverviewTab";
 import { BusinessModelTab } from "@/pages/marketing-profile/BusinessModelTab";
 import { GoalsTab } from "@/pages/marketing-profile/GoalsTab";
@@ -685,8 +686,8 @@ export default function MarketingProfile() {
 
   if (!discoveryData || (!discoveryData.company.legal_name && !discoveryData.company.brand_name)) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <Card className="p-6 text-center max-w-md">
+      <div className="mx-auto max-w-2xl space-y-6">
+        <Card className="p-6 text-center">
           <CardTitle className="mb-2">No Profile Data</CardTitle>
           <CardDescription className="mb-4">
             Complete the Discovery stage in Launchpad to populate your marketing profile
@@ -695,6 +696,8 @@ export default function MarketingProfile() {
             Go to Launchpad
           </Button>
         </Card>
+        {/* Locations do not come from Discovery, so they can be kept before it is done. */}
+        <ClientLocationsCard clientId={selectedClient.id} />
       </div>
     );
   }
