@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { assess, isPublicUrl } from "@/lib/sales/prospect";
+import { GridInput, SearchMap } from "./SearchMap";
+import { currentImage, mapKey, type MapImage } from "@/lib/sales/mapImage";
 import { reportHtml } from "@/lib/sales/report";
 import { download, moveProspect, normalized, recoverCsv, saveResearch } from "@/lib/sales/store";
 import { fieldsOf, type Prospect, type SalesRow, type Stage } from "@/lib/sales/types";
@@ -29,15 +31,19 @@ type Props = {
 
 export function ProspectEditor({ initial, row, onSave, onBack }: Props) {
   const [draft, setDraft] = useState<Prospect>(initial);
+  const [image, setImage] = useState<MapImage>();
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState(false);
   const [verified, setVerified] = useState(false);
   const locked = !!row && row.stage !== "research";
   const dirty = JSON.stringify(initial) !== JSON.stringify(draft);
   const p = normalized(draft);
+  const mapped = currentImage(p, image);
   const { score, blockers, intro, subject, findings, closing } = assess({
     ...p, verified: locked ? p.verified : verified,
   });
+
+  if (!mapped && mapKey(p)) blockers.push("Preview the current street map.");
 
   useEffect(() => {
     if (!dirty) return;
@@ -102,7 +108,7 @@ export function ProspectEditor({ initial, row, onSave, onBack }: Props) {
 
   function makeReport() {
     try {
-      download(reportHtml(p), (p.domain || "prospect") + "-visibility.html", "text/html;charset=utf-8");
+      download(reportHtml(p, image), (p.domain || "prospect") + "-visibility.html", "text/html;charset=utf-8");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Check the report inputs.");
     }
@@ -168,25 +174,31 @@ export function ProspectEditor({ initial, row, onSave, onBack }: Props) {
                 {field("checked_on", "Date checked")}
               </div>
               {field("maps", "Nine Google Maps ranks", "Enter ranks 1 to 100 separated by commas, from top left to bottom right. X means outside the first 100.")}
+              {!locked && <GridInput onChange={map_coordinates => {
+                setVerified(false);
+                setDraft(old => ({ ...old, map_coordinates }));
+              }} />}
+              {field("map_coordinates", "Search coordinates", "Paste nine latitude,longitude pairs, one per line in the same order as the ranks. Use the actual search locations.", true)}
               {field("organic", "Organic position", "Enter 1 to 10 for the service page, or 11 for outside the top ten.")}
               <div className={grid}>
                 {field("prompts", "ChatGPT answers tested")}
                 {field("mentions", "Answers naming the business")}
               </div>
-              {field("evidence", "Private evidence", "Include the result URLs, nine coordinates, service page and exact prompts. Keep patient information out.", true)}
+              {field("evidence", "Private evidence", "Include the result URLs, service page and exact prompts. Keep patient information out.", true)}
               {field("opportunity", "What stood out", "Shown in both the report and the email.", true)}
               {field("recommendation", "First recommended change", "Shown in the prospect’s report.", true)}
             </div>}
             {tab === 2 && <div className={section}>
               <h2 className="font-semibold">Review the report</h2>
               <p className={supporting}>Download and check the HTML report. Host the reviewed copy separately and test its link before approval.</p>
-              {!locked && <Button variant="outline" onClick={makeReport}><Download /> Download report</Button>}
+
               {field("report_url", "Hosted report URL", "Use a unique HTTPS link.")}
               {field("proof", "Relevant case study", "Use a verified result from a similar business.", true)}
             </div>}
           </fieldset>
           {row?.stage === "exported" && <Button disabled={busy} variant="outline" onClick={recover}>Recover CSV</Button>}
-          {locked && <Button variant="outline" onClick={makeReport}><Download /> Download report</Button>}
+          {tab > 0 && <SearchMap key={mapKey(p)} prospect={p} image={image} onReady={setImage} />}
+          {tab === 2 && <Button variant="outline" disabled={!mapped} onClick={makeReport}><Download /> Download report</Button>}
           {tab === 2 && <div className={section + " break-words text-sm"}>
             <p className="font-semibold">{subject}</p>
             <p>Hey {p.first_name || "[first name]"},</p>
@@ -215,8 +227,8 @@ export function ProspectEditor({ initial, row, onSave, onBack }: Props) {
             </ul>
             {tab === 2 && <>
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={verified}
-                disabled={busy || !row || dirty} onChange={e => setVerified(e.target.checked)} />
-                I checked the contact, client conflicts, opt-outs, evidence, case study and report link.</label>
+                disabled={!mapped || busy || !row || dirty} onChange={e => setVerified(e.target.checked)} />
+                I checked the contact, client conflicts, opt-outs, evidence, case study and the map in the hosted report.</label>
               {(!row || dirty) && <p className={supporting}>Save research before confirming.</p>}
               <Button disabled={busy || dirty || !row || blockers.length > 0} onClick={() => save("approved")}><Check /> Approve for export</Button>
             </>}

@@ -21,7 +21,27 @@ reset role;
 update public.feature_flags set enabled=true where key='outbound_sales';
 set local role authenticated;
 insert into public.sales_prospects(company, domain) values ('Demo', 'test.sales.example');
-update public.sales_prospects set industry='dentist',market='Denver',first_name='Jane',email='test@test.sales.example',expert='Jane',credentials='DDS',expert_url='https://test.sales.example',scale='big',growth='hiring',keyword='dentist',checked_on='2026-01-01',maps='1,2,3,4,5,6,7,8,X',organic=8,prompts=5,mentions=0,evidence='grid',opportunity='gap',recommendation='fix it',proof='case',report_url='https://example.com/foo',stage='approved',verified=true where domain='test.sales.example';
+update public.sales_prospects set industry='dentist',market='Denver',first_name='Jane',email='test@test.sales.example',expert='Jane',credentials='DDS',expert_url='https://test.sales.example',scale='big',growth='hiring',keyword='dentist',checked_on='2026-01-01',maps='1,2,3,4,5,6,7,8,X',organic=8,prompts=5,mentions=0,evidence='grid',opportunity='gap',recommendation='fix it',proof='case',report_url='https://example.com/foo' where domain='test.sales.example';
+do $$
+declare
+  coords constant text := E'39.76,-105.01\n39.76,-105\n39.76,-104.99\n39.75,-105.01\n39.75,-105\n39.75,-104.99\n39.74,-105.01\n39.74,-105\n39.74,-104.99';
+  bad text;
+begin
+  foreach bad in array array[
+    '',
+    replace(coords, '39.76,-105.01', '39.750,-105.00'),
+    replace(coords, '39.76,-105.01', '40e0,-105.01'),
+    replace(coords, '39.76,-105.01', '42,-105.01'),
+    E'0,0\n0.1,0.1\n0.2,0.2\n0.3,0.3\n0.4,0.4\n0.5,0.5\n0.6,0.6\n0.7,0.7\n0.8,0.8'
+  ] loop
+    update public.sales_prospects set map_coordinates=bad where domain='test.sales.example';
+    begin
+      update public.sales_prospects set stage='approved',verified=true where domain='test.sales.example';
+      raise exception 'Invalid map coordinates passed approval';
+    exception when check_violation then null; end;
+  end loop;
+  update public.sales_prospects set map_coordinates=coords,stage='approved',verified=true where domain='test.sales.example';
+end $$;
 do $$ declare batch jsonb;
 begin
   select jsonb_agg(jsonb_build_object('id',id,'updated_at',updated_at)) into batch from sales_prospects where domain='test.sales.example';

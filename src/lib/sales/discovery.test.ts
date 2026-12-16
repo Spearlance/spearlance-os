@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { discover, normalizeDomain } from "./discovery";
+import { discover, normalizeDomain, relatedSites } from "./discovery";
 import { blankProspect } from "./types";
 
 const listing = {
@@ -14,6 +14,25 @@ function task(...items: unknown[]) {
 }
 
 describe("Maps discovery", () => {
+  it("keeps related websites separate and flags a suppressed sibling across the whole pipeline", () => {
+    const incoming = discover({ status_code: 20000, tasks: [task(
+      { ...listing, domain: "south.practice.co.uk" }, { ...listing, domain: "north.practice.co.uk" },
+    )] }, ["practice.co.uk"]);
+    const suppressed = { domain: "east.practice.co.uk", stage: "suppressed" as const };
+    const related = relatedSites([{ domain: "practice.co.uk", stage: "research" }, suppressed], incoming);
+    expect(incoming).toHaveLength(2);
+    expect(related.get("practice.co.uk")).toEqual(suppressed);
+    for (const row of incoming) expect(related.get(row.domain)).toEqual(suppressed);
+  });
+
+  it("respects private suffixes, exact duplicates and related sites inside the same import", () => {
+    const incoming = ["a.github.io", "b.github.io", "west.b.github.io", "other.com", "www.other.com", "bad site"];
+    const related = relatedSites([], incoming.map(domain => ({ domain })));
+    expect(related.size).toBe(2);
+    expect(related.get("b.github.io")).toEqual({ domain: "west.b.github.io", stage: "import" });
+    expect(related.get("west.b.github.io")?.domain).toBe("b.github.io");
+  });
+
   it("prefills only supported fields without assuming audit results or approval", () => {
     const payload = { status_code: 20000, tasks: [task(listing)] };
     expect(discover(payload, [])).toEqual([{

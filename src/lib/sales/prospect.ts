@@ -1,3 +1,4 @@
+import { parseLocations } from "./locations";
 import { z } from "zod";
 import type { Prospect } from "./types";
 
@@ -53,6 +54,7 @@ export function assess(p: Prospect) {
   // X is a completed check outside the first 100. Missing points are never losses.
   const ranks = p.maps.split(",").map(s => s.trim());
   const validMaps = ranks.length === 9 && ranks.every(s => /^(?:[1-9]\d?|100|X)$/.test(s));
+  if (!parseLocations(p.map_coordinates)) blockers.push("Include nine distinct, valid search locations for the map.");
   if (validMaps) {
     const top = ranks.filter(s => Number(s) <= 3).length;
     findings.push(`You appeared in the top three Google Maps results at ${top} of the 9 locations I checked.`);

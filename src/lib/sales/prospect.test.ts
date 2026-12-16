@@ -1,9 +1,10 @@
+import { locationsFromGrid } from "./locations";
 import { describe, expect, it } from "vitest";
 import { assess, instantlyCsv, isPublicUrl } from "./prospect";
 import { blankProspect, type Prospect, stages } from "./types";
 
 const ready: Prospect = {
-  ...blankProspect,
+  ...blankProspect, map_coordinates: locationsFromGrid(43.20725, -71.5361, 1400),
   company: "Example Dental", market: "Phoenix, AZ", industry: "Dentistry", domain: "example.test",
   expert: "Dr. First Last", credentials: "DDS, owner", expert_url: "https://example.test/about",
   first_name: "First", email: "first@example.test", scale: "Internal size estimate", growth: "Adding a clinician",
@@ -36,6 +37,13 @@ describe("prospect qualification", () => {
     expect(result.subject).toContain(ready.company);
     expect(result.intro).toContain(ready.market);
     expect(result.intro).toContain(ready.keyword);
+  });
+
+  it("prevents approval and CSV handoff when measurement locations are missing", () => {
+    const missing = { ...ready, map_coordinates: "" };
+    expect(assess(missing).blockers.join(" ")).toContain("search locations");
+    expect(() => instantlyCsv([missing])).toThrow(/approved/);
+    expect(instantlyCsv([ready])).not.toContain("43.20725");
   });
 
   it("requires an actual gap regardless of the company's fit", () => {

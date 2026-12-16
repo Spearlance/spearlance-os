@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { blankProspect, fieldsOf, stages, type Prospect, type SalesRow } from "@/lib/sales/types";
-import { discover } from "@/lib/sales/discovery";
+import { discover, relatedSites } from "@/lib/sales/discovery";
 import { assess } from "@/lib/sales/prospect";
 import { loadQueue, claimCsv, download } from "@/lib/sales/store";
 import { ProspectEditor } from "./ProspectEditor";
@@ -37,6 +37,15 @@ export function SalesWorkspace() {
     }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; mounted.current = false; };
   }, [revision]);
+
+  const related = useMemo(() => relatedSites(rows, candidates), [rows, candidates]);
+  function relatedNotice(domain: string) {
+    const match = related.get(domain);
+    if (!match) return null;
+    return <span className={`block break-all text-xs font-medium ${match.stage === "suppressed" ? "text-destructive" : "text-amber-800 dark:text-amber-300"}`}>
+      Related site · {match.domain} ({match.stage}) · {match.stage === "suppressed" ? "Check opt-outs before outreach" : "Check ownership"}
+    </span>;
+  }
 
   const ranked = useMemo(() => rows.map(row => ({ row, score: assess(row).score }))
     .sort((a, b) => b.score - a.score || b.row.updated_at.localeCompare(a.row.updated_at)), [rows]);
@@ -88,6 +97,7 @@ export function SalesWorkspace() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6">
+      {editor && relatedNotice(editor.initial.domain)}
       {editor ? <ProspectEditor {...editor} onBack={() => setEditor(undefined)} onSave={saved => {
         setRows(old => [saved, ...old.filter(row => row.id !== saved.id)]);
         setCandidates(old => old.filter(p => p.domain !== editor.initial.domain && p.domain !== saved.domain));
@@ -109,7 +119,8 @@ export function SalesWorkspace() {
           <div className="mt-3 max-h-56 divide-y overflow-y-auto">
             {candidates.map(item => <button key={item.domain} className="flex w-full flex-wrap justify-between gap-2 p-2 text-left text-sm hover:bg-muted"
               onClick={() => setEditor({ initial: item })}>
-              <strong className="break-all">{item.company}</strong>
+              <span className="min-w-0 break-all"><strong>{item.company}</strong> · {item.domain}
+                {relatedNotice(item.domain)}</span>
               <span>{item.market} · {item.reviews ?? "Unknown"} reviews</span>
             </button>)}
           </div>
@@ -153,7 +164,8 @@ export function SalesWorkspace() {
                   <button onClick={() => setEditor({ initial: fieldsOf(row), row })}
                     className="grid w-full grid-cols-[1fr_auto] items-center gap-3 px-4 py-4 text-left text-sm hover:bg-muted md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_8rem_5rem]">
                     <span className="min-w-0"><strong className="block truncate">{row.company}</strong>
-                      <span className="block truncate text-muted-foreground">{row.domain}</span></span>
+                      <span className="block truncate text-muted-foreground">{row.domain}</span>
+                      {relatedNotice(row.domain)}</span>
                     <span className="min-w-0 truncate">{row.market}<span className="block truncate text-muted-foreground">{row.industry}</span></span>
                     <span className="w-fit rounded-md bg-muted px-2 py-1 text-xs capitalize">{row.stage}</span>
                     <span className="text-right font-medium tabular-nums">{score} / 100</span>

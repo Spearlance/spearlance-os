@@ -1,3 +1,4 @@
+import { getDomain } from "tldts";
 import { blankProspect, type Prospect } from "./types";
 
 // Shared profiles cannot identify the company's own site for review or deduplication.
@@ -23,6 +24,33 @@ export function normalizeDomain(input: string): string {
   } catch {
     return "";
   }
+}
+
+// A shared registrable domain is a review signal, not proof of common ownership.
+// Keep one related example per host, preferring a suppressed record over any other.
+export function relatedSites(saved: Pick<Prospect, "domain" | "stage">[], incoming: Pick<Prospect, "domain">[]) {
+  type Site = { domain: string; stage: Prospect["stage"] | "import" };
+  const groups = new Map<string, Map<string, Site>>();
+  function add(input: string, stage: Site["stage"]) {
+    const domain = normalizeDomain(input);
+    const root = domain && getDomain(domain, { allowPrivateDomains: true });
+    if (!root) return;
+    const group = groups.get(root) ?? new Map<string, Site>();
+    if (!group.has(domain) || stage === "suppressed") group.set(domain, { domain, stage });
+    groups.set(root, group);
+  }
+  saved.forEach(row => add(row.domain, row.stage));
+  incoming.forEach(row => add(row.domain, "import"));
+  const related = new Map<string, Site>();
+  for (const group of groups.values()) {
+    if (group.size < 2) continue;
+    const sites = Array.from(group.values());
+    const suppressed = sites.filter(site => site.stage === "suppressed");
+    const first = suppressed[0] ?? sites[0];
+    const other = suppressed[1] ?? (first === sites[0] ? sites[1] : sites[0]);
+    for (const site of sites) related.set(site.domain, site === first ? other : first);
+  }
+  return related;
 }
 
 function record(value: unknown): Record<string, unknown> {

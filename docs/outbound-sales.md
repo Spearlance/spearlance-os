@@ -4,19 +4,21 @@ Sales is an internal prospect queue at `/sales`. Admins can research a company, 
 
 ## Rollout
 
-1. Apply only the new outbound_sales migration in Dev. It registers the feature disabled by default. Existing client and reporting tables stay unchanged.
+1. Apply outbound_sales and then outbound_map_coordinates in Dev. It registers the feature disabled by default. Existing client and reporting tables stay unchanged.
 2. Run the matching SQL test under `supabase/migrations/tests` in Dev with an existing administrator. It rolls back the test records and the temporary flag change. Verify the result shows passed and both anonymous permissions are false.
 3. Enable `outbound_sales` in the Dev feature flags and reload the preview. Check the Sales menu and direct URL with an administrator and a client. Only the administrator should see the queue. The database independently requires the admin role and the enabled flag.
 4. Use a fictional prospect to check the review and download flow. Keep demo data out of campaigns. Production rollout requires separate approval.
-5. Disable the flag to stop reads and writes without losing opt-outs. The matching down migration refuses to drop a populated table. Keep any downloaded CSVs private and remove obsolete copies.
+5. Disable the flag to stop reads and writes without losing opt-outs. Roll back in reverse order. The down migrations preserve populated records. Keep any downloaded CSVs private and remove obsolete copies.
 
 ## Research
 
-Use **New prospect** or **Import Maps JSON**. Import accepts completed DataForSEO Google Maps Advanced JSON responses up to 10 MB. It filters shared directories and known domains. Review suggestions one at a time. Only saved records persist. A single search result never fills in a grid.
+Use **New prospect** or **Import Maps JSON**. Import accepts completed DataForSEO Google Maps Advanced JSON responses up to 10 MB. It filters shared directories and known domains. Review suggestions one at a time. Only saved records persist. A single search result never fills in a grid. Related domains are flagged for manual ownership and opt-out checks. They stay separate.
 
 Prioritize established owner-led firms with expert credentials, hiring or expansion signals and a weak search presence. Capture the supporting profile, size and growth evidence. Label estimates. Company size, revenue and growth plans must be verified in conversation. Do not include patient information.
 
 - Use one exact service query, market and date. Enter nine Maps positions in grid order. X means outside the first 100. Leave incomplete results blank and rerun them. These positions measure Maps, not a Google local pack.
+- For each rank, supply the exact latitude and longitude of that search on the corresponding line. For a standard SpearlanceOS grid, enter the original center and spacing in meters to reproduce the same nine points. Do not estimate either from a city, address or discovery listing.
+- Choose **Preview map** and check placement. The renderer uses WebGL and fetches street data from OpenFreeMap on demand. It embeds the finished image into the report for offline viewing and printing. Only the area needed for the map is requested. Prospect contact and campaign fields stay out of the request. Changing a rank or location invalidates the old preview. Map errors block download.
 - Enter the service page's organic rank from 1 to 10, or 11 for a completed check outside the first ten.
 - Record completed ChatGPT answers and the number naming the company. Keep prompts, coordinates and URLs in private evidence. Include only measured conclusions in the opportunity and recommendation.
 - The score prioritizes review. Expertise earns up to 20 points, scale 15, growth 15, reputation 10, Maps gaps 15, organic gaps 15 and AI gaps 10. The score cannot authorize outreach.
@@ -50,3 +52,14 @@ Track interested, booked, won and closed stages manually. Suppressions are perma
 ## Checks
 
 Use the repository's npm lockfile and test environment variables. Run the Sales unit and route checks with `npm test -- src/lib/sales src/pages/Sales.test.tsx`, then run the full test suite and build. No provider or production credentials are necessary.
+
+## Open-source choices
+
+Before adding a discovery or reporting component, check GitHub for existing implementations. Review maintenance, license, runtime compatibility, privacy and operating cost. Document what was reused and why.
+
+| Project | Decision |
+| --- | --- |
+| [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) and [OpenFreeMap](https://github.com/hyperknot/openfreemap) | Used for the report. Keep [printed attribution](https://openfreemap.org/) visible. On-demand map rendering is isolated from the existing client Leaflet map. |
+| [tldts](https://github.com/remusao/tldts) | Used for related domain checks, including private suffix handling for tenants on shared hosts. |
+| [Crawlee](https://github.com/apify/crawlee) and [Cheerio](https://github.com/cheeriojs/cheerio) | Candidates for a separate Node worker to find owner biographies, credentials and hiring evidence. Preserve source URLs and structured data. Require review before accepting an inferred claim. |
+| [DataForSEO TypeScript client](https://github.com/dataforseo/TypeScriptClient) and [Google Maps Scraper](https://github.com/gosom/google-maps-scraper) | Keep the DataForSEO input format and current rank collector. The other tool is a discovery candidate only, subject to data rights and operating cost review. No live collection enabled. |

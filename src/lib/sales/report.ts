@@ -1,3 +1,4 @@
+import { credit, currentImage, nearbyLabels, type MapImage } from "./mapImage";
 import { z } from "zod";
 import { assess } from "./prospect";
 import type { Prospect } from "./types";
@@ -8,7 +9,7 @@ function escape(value: string) {
 }
 
 /** Portable review copy. No tracking, active content or embedded prospect records. */
-export function reportHtml(p: Prospect): string {
+export function reportHtml(p: Prospect, image?: MapImage): string {
   const { findings } = assess(p);
   const required = [p.company, p.market, p.keyword, p.evidence, p.opportunity, p.recommendation];
   if (required.some(value => !value.trim()) || findings.length !== 3
@@ -16,13 +17,7 @@ export function reportHtml(p: Prospect): string {
     throw new Error("Complete the company, market, search term, date, three measurements, evidence, opportunity and recommendation first.");
   }
 
-  // assess emits a Maps finding only for nine completed measurements.
-  const cells = p.maps.split(",").map(value => {
-    const rank = value.trim();
-    const tone = rank === "X" ? "absent" : Number(rank) <= 3 ? "top" : Number(rank) <= 10 ? "ten" : "other";
-    return `<td class="${tone}">${escape(rank)}</td>`;
-  });
-  const grid = [0, 3, 6].map(i => `<tr>${cells.slice(i, i + 3).join("")}</tr>`).join("");
+  if (!currentImage(p, image)) throw new Error("Preview the street map for these exact measurements first.");
   const checked = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" })
     .format(new Date(p.checked_on));
   const [maps, organic, ai] = findings.map(escape);
@@ -33,7 +28,7 @@ export function reportHtml(p: Prospect): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>${company} | Search visibility | Spearlance</title>
 <style>
 *{box-sizing:border-box}
@@ -48,23 +43,25 @@ h2{font-size:18px;line-height:1.25;letter-spacing:-.02em;margin:0 0 6px}
 p{margin:0}
 .eyebrow{margin-top:28px;text-transform:uppercase;letter-spacing:.12em;font-weight:750;font-size:12px;color:#11643a}
 .query{color:#44544e}
-.results{display:grid;grid-template-columns:1fr 235px;align-items:center;gap:28px;margin:24px 0;border-block:1px solid #cdd6d1;padding:22px 0}
+.results{display:grid;grid-template-columns:minmax(0,1fr) 60%;align-items:center;gap:22px;margin:24px 0;border-block:1px solid #cdd6d1;padding:22px 0}
 .results article+article{margin-top:18px}
-figure{margin:0;background:#f4f7f5;padding:16px;border-radius:12px}
-table{table-layout:fixed;width:100%;border-spacing:4px;text-align:center;font-variant-numeric:tabular-nums}
-caption{text-align:left;font-size:13px;font-weight:bold;margin:0 4px 6px}
-td{height:44px;font-weight:700;border-radius:6px;border:1px solid #d2ddd7;background:white}
-.top{background:#baf4cd;color:#113d23;border:2px solid #1f8850}
-.ten{background:#e4eee8;border-color:#91ac9d}
-.absent{border-style:dashed;color:#637069}
-figcaption{font-size:12px;margin:6px 4px 0;color:#34463e}
+figure{margin:0;min-width:0}
+img{width:100%;height:auto;display:block;border:1px solid #c5d0cf;border-radius:9px}
+figcaption{font-size:12px;margin:6px 0 0;color:#34463e}
+.key{display:flex;flex-wrap:wrap;gap:4px 13px;font-weight:650;margin:7px 0}
+.key span{display:inline-flex;align-items:center;gap:4px}
+.key i{border-radius:50%;background:#08764f;width:10px;height:10px;display:inline-block}
+.key span:nth-child(2) i{background:#995700}
+.key span:nth-child(3) i{background:#ad354b}
+.key span:nth-child(4) i{background:#454f63}
+.credit{font-size:11px}
 .action{border-left:4px solid #0fc65c;padding:16px 20px;margin:18px 0;background:#f1faf4}
 small{display:block;margin:20px 0}
 footer{padding-top:16px;border-top:1px solid #cdd6d1}
-@media screen and (max-width:640px){
+@media screen and (max-width:720px){
   main{margin:0;padding:22px}
   .results{grid-template-columns:1fr;gap:18px}
-  figure{max-width:310px;width:100%;justify-self:center}
+  figure{max-width:540px;width:100%;justify-self:center}
 }
 @page{margin:15mm}
 @media print{
@@ -72,8 +69,8 @@ footer{padding-top:16px;border-top:1px solid #cdd6d1}
   main{margin:0;padding:12px 0 0;max-width:none}
   h1{font-size:26pt}
   .eyebrow{margin-top:18px}
-  .results{margin:16px 0;padding:16px 0;grid-template-columns:1fr 204px}
-  td{height:36px}
+  .results{margin:16px 0;padding:16px 0;grid-template-columns:minmax(0,1fr) 60%;gap:16px}
+  .credit{font-size:8pt}
   article,figure,footer{break-inside:avoid}
 }
 </style></head><body><main>
@@ -87,8 +84,13 @@ footer{padding-top:16px;border-top:1px solid #cdd6d1}
 <article><h2>Google organic search</h2><p>${organic}</p></article>
 <article><h2>ChatGPT</h2><p>${ai}</p></article>
 </div>
-<figure><table><caption>Maps rank by search location</caption><tbody>${grid}</tbody></table>
-<figcaption>Each square shows one test location. Lower numbers rank higher. Green marks the top three. X means outside the first 100.</figcaption></figure>
+<figure>
+<img src="${image.png}" alt="Google Maps positions by search location. ${escape(nearbyLabels(p))}" width="1080" height="808">
+<figcaption>
+<div class="key"><span><i></i>1–3</span><span><i></i>4–10</span><span><i></i>11–100</span><span><i></i>X outside top 100</span></div>
+<p>Each pin marks a search location. Lower numbers rank higher.</p>
+<p class="credit">${credit}</p>
+</figcaption></figure>
 </section>
 <article><h2>What stood out</h2><p>${escape(p.opportunity)}</p></article>
 <article class="action"><h2>What I’d change first</h2><p>${escape(p.recommendation)}</p></article>

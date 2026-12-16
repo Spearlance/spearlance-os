@@ -1,3 +1,4 @@
+import { locationsFromGrid } from "./locations";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { blankProspect, type SalesRow } from "./types";
 import { claimCsv, moveProspect, recoverCsv, saveResearch } from "./store";
@@ -8,7 +9,7 @@ const mock = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mock }));
 
 const approved: SalesRow = {
-  ...blankProspect, id: "abc", updated_at: "2026-01-03T01:00:00Z", stage: "approved",
+  ...blankProspect, map_coordinates: locationsFromGrid(43.20725, -71.5361, 1400), id: "abc", updated_at: "2026-01-03T01:00:00Z", stage: "approved",
   company: "Example", domain: "example.test", industry: "Engineering", market: "Concord",
   first_name: "Test", email: "test@example.test", expert: "Principal", credentials: "PE",
   expert_url: "https://example.test/about", scale: "Team", growth: "Hiring", keyword: "engineering",
