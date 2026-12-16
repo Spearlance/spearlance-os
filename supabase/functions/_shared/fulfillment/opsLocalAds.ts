@@ -1,21 +1,36 @@
 // Fulfillment operations for Local SEO (module key local_seo) and Google Ads
 // (module key google_ads).
 //
-// Nothing in this file calls Google. Every operation either reads what is
-// stored, or records what a collector or a person supplies, through the typed
-// database functions of migration 20261211120000. A post is never published
-// from here, a listing is never edited, a campaign is never changed and no
-// money is spent. "published" (post) and "applied" (ads change) are records
-// that a person did the thing somewhere else.
+// Every operation but one either reads what is stored, or records what a
+// collector or a person supplies, through the typed database functions of
+// migration 20261211120000. The exception is collect_local_rank_run: it runs
+// paid Google Maps searches through DataForSEO (localRankGrid.ts) and records
+// the result. A post is never published from here, a listing is never edited
+// and a campaign is never changed. "published" (post) and "applied" (ads
+// change) are records that a person did the thing somewhere else.
 //
 // People-only operations (not offered as agent tools, and refused for agent
 // accounts here and again in the database):
 //   decide_ads_change, record_ads_change_applied,
+//   collect_local_rank_run (it spends money; refused here only),
 //   set_gbp_post_state with approved / rejected / published.
 
 import { z } from "https://esm.sh/zod@3.23.8";
 import { READ_TOOL, WRITE_TOOL } from "./opsKit.ts";
 import type { OpsCaller, OpsFactory, OpsHelpers, OpsTool } from "./opsKit.ts";
+import {
+  COLLECTOR,
+  DAILY_POINT_LIMIT,
+  GRID_SIZES,
+  gridKey,
+  gridSpots,
+  locateBusiness,
+  measureGrid,
+  normalizeKeyword,
+  positionOf,
+  RankProviderError,
+  type Business,
+} from "./localRankGrid.ts";
 
 // ---------------------------------------------------------------------------
 // Shared pieces (same rules as core.ts)
@@ -197,6 +212,25 @@ const schemas = {
     .refine((v) => new Set(v.points.map((p) => `${p.row},${p.col}`)).size === v.points.length, {
       message: "Two points share the same row and column.",
       path: ["points"],
+    }),
+  collect_local_rank_run: z.object({
+    client_id: uuid,
+    // Who to look for: a Business Profile record, or a location on the client account.
+    gbp_profile_id: uuid.optional(),
+    client_location_id: uuid.optional(),
+    keyword: text(300),
+    grid_size: z.number().int().refine((n) => (GRID_SIZES as readonly number[]).includes(n), `Use a grid size of ${GRID_SIZES.join(", ")}.`),
+    grid_spacing_m: z.number().int().min(100).max(20_000),
+    center_lat: z.number().min(-85).max(85).optional(),
+    center_lng: z.number().min(-180).max(180).optional(),
+  }).strict()
+    .refine((v) => (v.center_lat === undefined) === (v.center_lng === undefined), {
+      message: "Give both center_lat and center_lng, or neither.",
+      path: ["center_lat"],
+    })
+    .refine((v) => (v.gbp_profile_id === undefined) !== (v.client_location_id === undefined), {
+      message: "Give gbp_profile_id or client_location_id, not both.",
+      path: ["gbp_profile_id"],
     }),
   record_gbp_metrics: z.object({
     client_id: uuid,
@@ -571,6 +605,131 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
       _source_url: i.source_url ?? null,
       _verification_status: i.verification_status ?? null,
     });
+  }
+
+  // Measures a grid now. Everything that can refuse the run is checked before
+  // the first paid search.
+  async function collectLocalRankRun(caller: OpsCaller, i: In<"collect_local_rank_run">) {
+    peopleOnly(caller, "start a paid rank measurement");
+    await h.requireModule(caller, i.client_id, "local_seo");
+    const credentials = { login: Deno.env.get("DATAFORSEO_EMAIL") ?? "", password: Deno.env.get("DATAFORSEO_API_KEY") ?? "" };
+    if (!credentials.login || !credentials.password) {
+      h.fail("UPSTREAM_UNAVAILABLE", "DataForSEO is not connected in this environment.");
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const targetId = (i.gbp_profile_id ?? i.client_location_id) as string;
+    const [profiles, locations, todays, earlier] = (await Promise.all([
+      i.gbp_profile_id
+        ? caller.db.from("gbp_profiles")
+          .select("business_name, address_line1, city, region, postal_code, country, phone, website_url, google_place_id, client_location_id")
+          .eq("client_id", i.client_id).eq("id", i.gbp_profile_id).limit(1)
+        : Promise.resolve({ data: [], error: null }),
+      caller.db.from("client_locations")
+        .select("id, label, business_name, address_line1, city, region:state, postal_code, country, phone, google_place_id")
+        .eq("client_id", i.client_id).limit(200),
+      caller.db.from("local_rank_runs").select("keyword, grid_key, points_recorded")
+        .eq("client_id", i.client_id).eq("collector", COLLECTOR).eq("snapshot_date", today).limit(1000),
+      caller.db.from("local_rank_runs").select("center_lat, center_lng")
+        .eq("client_id", i.client_id).eq("collector", COLLECTOR).like("grid_key", `%:${targetId.slice(0, 8)}`)
+        .order("snapshot_date", { ascending: false }).order("created_at", { ascending: false }).limit(1),
+    ])) as Query[];
+    if (profiles.error) throw h.upstream("gbp_profiles", profiles.error);
+    if (locations.error) throw h.upstream("client_locations", locations.error);
+    if (todays.error) throw h.upstream("local_rank_runs today", todays.error);
+    if (earlier.error) throw h.upstream("local_rank_runs earlier", earlier.error);
+    const onAccount = locations.data ?? [];
+    let business: Business;
+    if (i.gbp_profile_id) {
+      const profile = profiles.data?.[0];
+      if (!profile) h.fail("INVALID_INPUT", "The profile was not found for this client.");
+      // A profile without a Place ID uses the client account's: the linked location's, or the only location's.
+      const location = profile.client_location_id
+        ? onAccount.find((l) => l.id === profile.client_location_id)
+        : onAccount.length === 1 ? onAccount[0] : undefined;
+      business = { ...profile, google_place_id: profile.google_place_id ?? location?.google_place_id ?? null } as unknown as Business;
+    } else {
+      const location = onAccount.find((l) => l.id === i.client_location_id);
+      if (!location) h.fail("INVALID_INPUT", "The location was not found for this client.");
+      if (!location.google_place_id) h.fail("INVALID_INPUT", "This location has no Google Place ID. Add it on the client account, under Locations.");
+      business = { ...location, business_name: location.business_name ?? location.label, website_url: null } as unknown as Business;
+    }
+
+    const total = i.grid_size * i.grid_size;
+    const used = (todays.data ?? []).reduce((sum, r) => sum + Number(r.points_recorded ?? 0), 0);
+    if (used + total > DAILY_POINT_LIMIT) {
+      h.fail("CONFLICT", `This client's limit of ${DAILY_POINT_LIMIT} measured points a day would be passed (${used} used today). Try a smaller grid, or tomorrow.`);
+    }
+
+    // The centre: what was asked for, else the last run's, else the listing's own place on the map.
+    const last = earlier.data?.[0];
+    let lat = i.center_lat ?? (last ? Number(last.center_lat) : undefined);
+    let lng = i.center_lng ?? (last ? Number(last.center_lng) : undefined);
+    const refuseRepeat = () => {
+      if (lat === undefined || lng === undefined) return;
+      const name = gridKey(i.grid_size, i.grid_spacing_m, lat, lng, targetId);
+      const same = (todays.data ?? []).find((r) => r.grid_key === name && normalizeKeyword(String(r.keyword)) === normalizeKeyword(i.keyword));
+      // A run with missing points may be measured again.
+      if (same && Number(same.points_recorded) >= total) {
+        h.fail("CONFLICT", "This keyword and grid were already measured today. The result is in the list.");
+      }
+    };
+    refuseRepeat();
+
+    let placeId = business.google_place_id;
+    let cost = 0;
+    if (!placeId || lat === undefined || lng === undefined) {
+      const located = await locateBusiness(credentials, business).catch((e: unknown) => {
+        const reason = e instanceof RankProviderError ? e.message : "DataForSEO could not be reached.";
+        return h.fail("UPSTREAM_UNAVAILABLE", `${reason} Nothing was saved.`);
+      });
+      cost += located.cost;
+      if (located.matches.length > 1) {
+        h.fail("INVALID_INPUT", "More than one Google listing matches this profile. Add its Google Place ID on the client account, then try again.");
+      }
+      const match = located.matches[0];
+      if (!match?.place_id) {
+        h.fail("INVALID_INPUT", placeId
+          ? "The Google Place ID was not found on Google Maps. Check it on the client account or the profile."
+          : "This business was not found on Google Maps. Add its Google Place ID on the client account, then try again.");
+      }
+      placeId = match.place_id;
+      const position = positionOf(match);
+      lat ??= position?.lat;
+      lng ??= position?.lng;
+      if (lat === undefined || lng === undefined) h.fail("INVALID_INPUT", "Google Maps gives no position for this business. Give the grid centre.");
+      refuseRepeat();
+    }
+
+    const spots = gridSpots(i.grid_size, i.grid_spacing_m, lat, lng);
+    const measured = await measureGrid(credentials, i.keyword, placeId, spots);
+    cost += measured.cost;
+    if (!measured.points.length) {
+      h.fail("UPSTREAM_UNAVAILABLE", `${measured.error?.message ?? "No point could be measured."} Nothing was saved.`);
+    }
+    const saved = await h.call(caller, "fulfillment_record_local_rank_run", {
+      _client_id: i.client_id,
+      _snapshot_date: today,
+      _grid_rows: i.grid_size,
+      _grid_cols: i.grid_size,
+      _center_lat: lat,
+      _center_lng: lng,
+      _collector: COLLECTOR,
+      _points: measured.points,
+      _keyword: i.keyword,
+      _grid_key: gridKey(i.grid_size, i.grid_spacing_m, lat, lng, targetId),
+      _grid_spacing_m: i.grid_spacing_m,
+      _gbp_profile_id: i.gbp_profile_id ?? null,
+      _data_source: "dataforseo",
+      _verification_status: "provider_reported",
+    });
+    return {
+      ...saved,
+      points_not_measured: measured.failed,
+      provider_message: measured.error?.message ?? null,
+      place_id: placeId,
+      cost_usd: Math.round(cost * 1e4) / 1e4,
+    };
   }
 
   function recordGbpMetrics(caller: OpsCaller, i: In<"record_gbp_metrics">) {
@@ -1192,6 +1351,7 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
       upsert_gbp_post: upsertGbpPost,
       set_gbp_post_state: setGbpPostState,
       record_local_rank_run: recordLocalRankRun,
+      collect_local_rank_run: collectLocalRankRun,
       record_gbp_metrics: recordGbpMetrics,
       get_google_ads: getGoogleAds,
       upsert_ads_account: upsertAdsAccount,

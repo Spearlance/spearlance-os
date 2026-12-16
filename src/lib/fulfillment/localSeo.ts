@@ -1,7 +1,8 @@
 /**
  * Local SEO (module key local_seo): the shapes the Fulfillment API returns,
  * labels, and the pure rules the screens use. Everything here describes
- * stored records. Nothing reads from or writes to Google.
+ * stored records. Only measuring a rank grid looks at Google Maps, through
+ * the API, and nothing writes to Google.
  */
 import { z } from "zod";
 import {
@@ -280,6 +281,91 @@ export function averagePositionLabel(value: number | string | null | undefined):
 }
 
 export const gridSizeLabel = (run: Pick<LocalRankRun, "grid_rows" | "grid_cols">) => `${run.grid_rows} × ${run.grid_cols}`;
+
+// Measuring a grid (the limits and the price restate the API's, which decides)
+export const RANK_GRID_SIZES = [3, 5, 7, 9] as const;
+export const RANK_GRID_SPACINGS = [
+  { metres: 500, label: "500 m (0.3 mi)" },
+  { metres: 1000, label: "1 km (0.6 mi)" },
+  { metres: 1600, label: "1.6 km (1 mi)" },
+  { metres: 3200, label: "3.2 km (2 mi)" },
+  { metres: 8000, label: "8 km (5 mi)" },
+] as const;
+const RANK_SEARCH_COST_USD = 0.002;
+
+export const rankRunCostLabel = (size: number) => `about $${(size * size * RANK_SEARCH_COST_USD).toFixed(2)}`;
+
+/** "43.2081, -71.5376" as numbers, or null when it is not a place on the map. */
+export function parseCentre(value: string): { lat: number; lng: number } | null {
+  const match = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(value);
+  if (!match) return null;
+  const lat = Number(match[1]);
+  const lng = Number(match[2]);
+  return Math.abs(lat) <= 85 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+
+export const rankRunFormSchema = z.object({
+  keyword: z.string().trim().min(1, "Enter the keyword to search for.").max(300, "Use at most 300 characters."),
+  target: z.string().min(1, "Choose the business to look for."),
+  grid_size: z.string(),
+  grid_spacing_m: z.string(),
+  center: z.string().refine((v) => v.trim() === "" || parseCentre(v) !== null, "Use latitude, longitude, such as 43.2081, -71.5376."),
+});
+export type RankRunFormValues = z.infer<typeof rankRunFormSchema>;
+
+/** A location on the client account, as far as a rank grid needs it. */
+export interface RankLocation {
+  id: string;
+  label: string;
+  business_name: string | null;
+  city: string | null;
+  google_place_id: string | null;
+}
+
+/**
+ * The businesses a grid can look for: the client account's locations that have
+ * a Place ID, and the Business Profile records. A listing in both is offered once.
+ */
+export function rankTargets(locations: RankLocation[], profiles: GbpProfile[]): { value: string; label: string }[] {
+  const placed = locations.filter((l) => l.google_place_id);
+  const known = new Set(placed.map((l) => l.google_place_id));
+  const name = (...parts: (string | null)[]) => parts.filter(Boolean).join(", ");
+  return [
+    ...placed.map((l) => ({ value: `location:${l.id}`, label: name(l.business_name, l.label, l.city) })),
+    ...profiles
+      .filter((p) => !p.google_place_id || !known.has(p.google_place_id))
+      .map((p) => ({ value: `profile:${p.id}`, label: name(p.business_name, p.city) })),
+  ];
+}
+
+export const rankRunFormDefaults = (targets: { value: string }[]): RankRunFormValues => ({
+  keyword: "",
+  target: targets.length === 1 ? targets[0].value : "",
+  grid_size: "5",
+  grid_spacing_m: "1600",
+  center: "",
+});
+
+export function rankRunInput(clientId: string, values: RankRunFormValues): Record<string, unknown> {
+  const centre = parseCentre(values.center);
+  const [kind, id] = values.target.split(":");
+  return {
+    client_id: clientId,
+    [kind === "location" ? "client_location_id" : "gbp_profile_id"]: id,
+    keyword: values.keyword.trim(),
+    grid_size: Number(values.grid_size),
+    grid_spacing_m: Number(values.grid_spacing_m),
+    ...(centre ? { center_lat: centre.lat, center_lng: centre.lng } : {}),
+  };
+}
+
+export interface RankRunResult {
+  run: LocalRankRun;
+  created: boolean;
+  points_not_measured: number;
+  provider_message: string | null;
+  cost_usd: number;
+}
 
 // ---------------------------------------------------------------------------
 // Hours, months, addresses

@@ -7,9 +7,10 @@ const api = vi.hoisted(() => ({
   handlers: {},
   calls: [],
   toastSuccess: vi.fn(),
-})) as ApiState & { toastSuccess: ReturnType<typeof vi.fn> };
+  toastWarning: vi.fn(),
+})) as ApiState & { toastSuccess: ReturnType<typeof vi.fn>; toastWarning: ReturnType<typeof vi.fn> };
 
-vi.mock("sonner", () => ({ toast: { success: api.toastSuccess, error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: api.toastSuccess, warning: api.toastWarning, error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", async () => (await import("./localAdsTestKit")).supabaseMock(api));
 
 import { LocalSeo } from "../local-seo/LocalSeo";
@@ -143,7 +144,7 @@ describe("Local SEO screen", () => {
 
   it("says plainly that nothing here changes the live profile", async () => {
     await open();
-    expect(screen.getByText(/Records only\. Nothing here changes the live Google Business Profile/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing here changes the live Google Business Profile/)).toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Profiles", "Rankings", "Posts", "Monthly figures"]);
   });
 
@@ -252,6 +253,73 @@ describe("Local SEO screen", () => {
     fireEvent.click(within(runs).getByRole("button", { name: "roof repair concord nh" }));
     await waitFor(() => expect(callsTo("get_local_seo").some((i) => i.run_id === "r2")).toBe(true));
     expect(within(runs).getByRole("button", { name: "roof repair concord nh" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  async function openMeasureForm() {
+    await open();
+    openTab("Rankings");
+    const start = screen.getByRole("button", { name: "Measure a rank grid" });
+    await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.click(start);
+    return screen.getByRole("form", { name: "Measure a rank grid" });
+  }
+
+  it("measures a grid, states the price first and opens the new run", async () => {
+    api.handlers.collect_local_rank_run = () =>
+      ok({ run: { ...RUN, id: "r2" }, created: true, points_not_measured: 0, provider_message: null, cost_usd: 0.1 });
+    const form = await openMeasureForm();
+
+    fireEvent.click(within(form).getByRole("button", { name: "Measure (about $0.05)" }));
+    expect(await within(form).findByText("Enter the keyword to search for.")).toBeInTheDocument();
+    expect(callsTo("collect_local_rank_run")).toHaveLength(0);
+
+    fireEvent.change(within(form).getByLabelText("Keyword"), { target: { value: " roof repair " } });
+    fireEvent.change(within(form).getByLabelText("Grid size"), { target: { value: "7" } });
+    fireEvent.change(within(form).getByLabelText("Grid centre (optional)"), { target: { value: "43.2, -71.5" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Measure (about $0.10)" }));
+
+    await waitFor(() => expect(api.toastSuccess).toHaveBeenCalledWith("Rank grid measured. Cost $0.100."));
+    expect(callsTo("collect_local_rank_run")).toEqual([
+      { client_id: CLIENT, gbp_profile_id: "g1", keyword: "roof repair", grid_size: 7, grid_spacing_m: 1600, center_lat: 43.2, center_lng: -71.5 },
+    ]);
+    expect(screen.queryByRole("form", { name: "Measure a rank grid" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "roof repair concord nh" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("looks for a client account location by its Place ID, without a Business Profile record", async () => {
+    seed({ profiles: [], rank_runs: [] });
+    api.tables.client_locations = [
+      { id: "l1", client_id: CLIENT, label: "Main location", business_name: "Demo Co", city: "Concord", google_place_id: "ChIJdemo000001" },
+      { id: "l2", client_id: CLIENT, label: "Dover", business_name: null, city: "Dover", google_place_id: null },
+    ];
+    api.handlers.collect_local_rank_run = () =>
+      ok({ run: RUN, created: true, points_not_measured: 0, provider_message: null, cost_usd: 0.055 });
+    const form = await openMeasureForm();
+    // Only the location with a Place ID is offered, so it is already chosen.
+    expect(within(form).getByLabelText("Business")).toHaveDisplayValue("Demo Co, Main location, Concord");
+    fireEvent.change(within(form).getByLabelText("Keyword"), { target: { value: "roof repair" } });
+    fireEvent.click(within(form).getByRole("button", { name: /^Measure/ }));
+    await waitFor(() => expect(callsTo("collect_local_rank_run")).toHaveLength(1));
+    expect(callsTo("collect_local_rank_run")[0]).toMatchObject({ client_location_id: "l1", grid_size: 5 });
+    expect(callsTo("collect_local_rank_run")[0]).not.toHaveProperty("gbp_profile_id");
+  });
+
+  it("warns when some points could not be measured", async () => {
+    api.handlers.collect_local_rank_run = () =>
+      ok({ run: RUN, created: true, points_not_measured: 4, provider_message: "DataForSEO did not answer.", cost_usd: 0.042 });
+    const form = await openMeasureForm();
+    fireEvent.change(within(form).getByLabelText("Keyword"), { target: { value: "roof repair" } });
+    fireEvent.click(within(form).getByRole("button", { name: /^Measure/ }));
+    await waitFor(() => expect(api.toastWarning).toHaveBeenCalledWith(expect.stringMatching(/^4 points could not be measured/)));
+    expect(api.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("keeps the form open with the server's reason when a grid is refused", async () => {
+    api.handlers.collect_local_rank_run = () => refused("CONFLICT", "This keyword and grid were already measured today.");
+    const form = await openMeasureForm();
+    fireEvent.change(within(form).getByLabelText("Keyword"), { target: { value: "roof repair" } });
+    fireEvent.click(within(form).getByRole("button", { name: /^Measure/ }));
+    expect(await within(form).findByText(/already measured today/)).toBeInTheDocument();
   });
 
   it("shows posts in every state and filters them", async () => {
@@ -372,12 +440,15 @@ describe("Local SEO screen", () => {
     expect(screen.getByText(/means the figure was not reported for that month\. It does not mean zero\./)).toBeInTheDocument();
   });
 
-  it("explains each empty tab and that live collection is not connected", async () => {
+  it("explains each empty tab and what is not connected", async () => {
     seed({ profiles: [], posts: [], rank_runs: [], metrics: [] });
     await open();
     expect(screen.getByText(/No Business Profile is recorded for this client yet.*Live collection from Google is not connected yet/)).toBeInTheDocument();
     openTab("Rankings");
-    expect(screen.getByText(/No local rank grids are recorded.*Live collection is not connected yet/)).toBeInTheDocument();
+    expect(screen.getByText(/No local rank grids are recorded/)).toBeInTheDocument();
+    // Without a Place ID or a profile there is no business to look for.
+    expect(await screen.findByText(/Add the business's Google Place ID on the client account first/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Measure a rank grid" })).toBeDisabled();
     openTab("Posts");
     expect(screen.getByText(/No posts are recorded.*live collection is not connected yet/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Write a post draft" })).toBeDisabled();

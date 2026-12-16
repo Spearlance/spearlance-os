@@ -17,8 +17,8 @@ const TABS = [
 
 /**
  * Local SEO for one client: Business Profile records, local rank grids, post
- * drafts and monthly figures. Stored records only: nothing on this screen
- * publishes a post, edits a listing or contacts Google.
+ * drafts and monthly figures. Nothing on this screen publishes a post or edits
+ * a listing. Measuring a rank grid runs paid Google Maps searches.
  */
 export function LocalSeo({ clientId }: { clientId: string | undefined }) {
   const { data, isLoading, isError, error, refetch, isFetching } = useLocalSeo(clientId);
@@ -28,7 +28,8 @@ export function LocalSeo({ clientId }: { clientId: string | undefined }) {
   return (
     <div className="space-y-4">
       <RecordsOnlyNotice>
-        Records only. Nothing here changes the live Google Business Profile, publishes a post or contacts Google.
+        Nothing here changes the live Google Business Profile or publishes a post. Measuring a rank grid runs paid Google Maps
+        searches; everything else is stored records.
       </RecordsOnlyNotice>
       {isLoading ? (
         <LoadingCard label="Loading the Local SEO records" />
@@ -52,7 +53,7 @@ export function LocalSeo({ clientId }: { clientId: string | undefined }) {
             <ProfilesTab clientId={clientId} profiles={data.profiles} refs={refs.data} />
           </TabsContent>
           <TabsContent value="rankings" className="mt-0">
-            <RankingsTab clientId={clientId} runs={data.rankRuns} />
+            <RankingsTab clientId={clientId} runs={data.rankRuns} profiles={data.profiles} />
           </TabsContent>
           <TabsContent value="posts" className="mt-0">
             <PostsTab clientId={clientId} posts={data.posts} profiles={data.profiles} refs={refs.data} />

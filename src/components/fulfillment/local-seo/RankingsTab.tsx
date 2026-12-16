@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Grid3x3, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useRankRunPoints } from "@/hooks/useLocalSeo";
+import { useRankLocations, useRankRunPoints } from "@/hooks/useLocalSeo";
 import {
   RANK_BANDS,
   RANK_BAND_LABELS,
@@ -11,6 +12,8 @@ import {
   buildRankGrid,
   foundShare,
   gridSizeLabel,
+  rankTargets,
+  type GbpProfile,
   type GridCell,
   type LocalRankRun,
   type RankBand,
@@ -22,6 +25,7 @@ import { ExternalAddress } from "../shared/DetailPanel";
 import { VerificationBadge } from "../shared/badges";
 import { EmptyCard } from "../shared/states";
 import { InlineError } from "../work/badges";
+import { RankRunForm } from "./RankRunForm";
 import { linkButton } from "./common";
 
 /**
@@ -116,7 +120,7 @@ function RankGrid({ run, clientId }: { run: LocalRankRun; clientId: string | und
             <p className="text-xs text-muted-foreground">
               Each cell is one measured point, placed by its row and column in the grid. The number is the position the business was
               found at. "Not found" means the point was measured and the business did not appear. "Not measured" means
-              no result was recorded for that point.
+              no result was recorded for that point.{run.data_source === "dataforseo" ? " North is at the top." : ""}
             </p>
           </>
         )}
@@ -125,15 +129,53 @@ function RankGrid({ run, clientId }: { run: LocalRankRun; clientId: string | und
   );
 }
 
-export function RankingsTab({ clientId, runs }: { clientId: string | undefined; runs: LocalRankRun[] }) {
+export function RankingsTab({
+  clientId,
+  runs,
+  profiles,
+}: {
+  clientId: string | undefined;
+  runs: LocalRankRun[];
+  profiles: GbpProfile[];
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [measuring, setMeasuring] = useState(false);
+  const locations = useRankLocations(clientId);
+  const targets = rankTargets(locations.data ?? [], profiles);
+
+  const measure = measuring ? (
+    <RankRunForm
+      clientId={clientId}
+      targets={targets}
+      onClose={() => setMeasuring(false)}
+      onMeasured={(runId) => {
+        setSelectedId(runId);
+        setMeasuring(false);
+      }}
+    />
+  ) : (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button size="sm" onClick={() => setMeasuring(true)} disabled={locations.isLoading || targets.length === 0}>
+        <Grid3x3 className="mr-2 h-4 w-4" aria-hidden="true" />
+        Measure a rank grid
+      </Button>
+      {!locations.isLoading && targets.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          Add the business's Google Place ID on the client account first: Admin, Client Management, Edit, or Marketing Profile, Locations.
+        </p>
+      )}
+    </div>
+  );
 
   if (runs.length === 0) {
     return (
-      <EmptyCard>
-        No local rank grids are recorded for this client yet. Each run will appear here with its keyword, date, grid
-        size and the position found at every point. Live collection is not connected yet.
-      </EmptyCard>
+      <div className="space-y-4">
+        {measure}
+        <EmptyCard>
+          No local rank grids are recorded for this client yet. Each run will appear here with its keyword, date, grid
+          size and the position found at every point.
+        </EmptyCard>
+      </div>
     );
   }
 
@@ -142,6 +184,7 @@ export function RankingsTab({ clientId, runs }: { clientId: string | undefined; 
 
   return (
     <div className="space-y-4">
+      {measure}
       <p className="text-xs text-muted-foreground">
         {runs.length} {runs.length === 1 ? "run" : "runs"} recorded, newest first. Select a keyword to see its grid.
       </p>

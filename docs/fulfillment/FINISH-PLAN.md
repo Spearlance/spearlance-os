@@ -78,7 +78,8 @@ Standing rule: anything with the access already on hand gets done, not listed. A
 |---|---|---|---|
 | 5.1 | Connect the Daily Client Site Check to the health log (reporting step written, proven on mocks) | Viktor's answers on collector output and key storage | `[!]` |
 | 5.2 | AI Visibility collection: provider, platforms, frequency, monthly cost ceiling | Garrett | `[!]` |
-| 5.3 | Local SEO and Google Ads live collection | Validated API access and contract scope | `[!]` |
+| 5.3 | Local rank grids through DataForSEO: on demand from the Rankings tab, proven on Dev 2026-12-16 | A yes for production: the two secrets, the API deploy, the Local SEO module and each client's Business Profile record | `[~]` |
+| 5.3a | Google Business Profile and Google Ads live collection | Validated API access and contract scope | `[!]` |
 | 5.4 | Execution Engine Phase 1: cost ledger, rate card, kill switches | Allocation rule; dollar value of a Viktor credit | `[!]` |
 
 ### 6. Later

@@ -162,6 +162,14 @@ export function formatHours(hours: HoursMap | null | undefined): string[] {
   return lines;
 }
 
+/** Google's own page for looking up a Place ID by business name. */
+export const PLACE_ID_FINDER_URL = "https://developers.google.com/maps/documentation/places/web-service/place-id";
+// Letters, digits, dash and underscore. A pasted link or business name does not fit.
+const PLACE_ID_RE = /^[A-Za-z0-9_-]{10,300}$/;
+export const isPlaceId = (value: string) => PLACE_ID_RE.test(value.trim());
+export const PLACE_ID_PROBLEM =
+  "That isn't a Google Place ID. It is a code such as ChIJN1t_tDeuEmsRUsoyG83frY4, not a link or a name.";
+
 const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
 
 /** Validation message for the form, or null when the location is saveable. */
@@ -169,6 +177,8 @@ export function locationProblem(loc: ClientLocationInput): string | null {
   if (!loc.label.trim()) return "Give the location a label.";
   if (loc.phone && !phoneDigits(loc.phone)) return "The phone number has no digits.";
   if (loc.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loc.email.trim())) return "That email address doesn't look valid.";
+  const placeId = loc.google_place_id?.trim();
+  if (placeId && !isPlaceId(placeId)) return PLACE_ID_PROBLEM;
   for (const day of DAY_KEYS) {
     for (const i of loc.hours[day] ?? []) {
       if (!TIME_RE.test(i.open) || !TIME_RE.test(i.close)) return `${DAY_LABELS[day]}: times must be HH:MM (24h).`;
@@ -176,8 +186,8 @@ export function locationProblem(loc: ClientLocationInput): string | null {
     }
   }
   const hasAny =
-    loc.business_name || loc.phone || loc.address_line1 || loc.city || isHoursKnown(loc.hours);
-  if (!hasAny) return "Add at least a phone, an address or hours.";
+    loc.business_name || loc.phone || loc.address_line1 || loc.city || placeId || isHoursKnown(loc.hours);
+  if (!hasAny) return "Add at least a phone, an address, hours or a Google Place ID.";
   return null;
 }
 

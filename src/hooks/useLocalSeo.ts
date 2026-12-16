@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/hooks/useBuyerQuestionMap";
 import { callFulfillmentApi } from "@/hooks/useTaskLifecycle";
-import type { GbpMetricReport, GbpPost, GbpProfile, GridPoint, LocalRankRun, LocalSeoData } from "@/lib/fulfillment/localSeo";
+import type { GbpMetricReport, GbpPost, GbpProfile, GridPoint, LocalRankRun, LocalSeoData, RankLocation, RankRunResult } from "@/lib/fulfillment/localSeo";
 
 const PAGE_LIMIT = 200;
 /** A screen never asks for more than this many pages of one section (5,000 records). */
@@ -98,6 +98,29 @@ export function useFulfillmentWrite<TResult = Record<string, unknown>>(
 
 export const useSaveGbpProfile = (clientId: string | undefined) =>
   useFulfillmentWrite<{ profile: GbpProfile; created: boolean }>("upsert_gbp_profile", localSeoQueryKey(clientId));
+
+/** The client account's locations, whose Place IDs say which listing a rank grid looks for. */
+export function useRankLocations(clientId: string | undefined) {
+  return useQuery({
+    queryKey: [...localSeoQueryKey(clientId), "locations"] as const,
+    queryFn: async (): Promise<RankLocation[]> => {
+      const { data, error } = await supabase
+        .from("client_locations")
+        .select("id, label, business_name, city, google_place_id")
+        .eq("client_id", clientId as string)
+        .order("is_primary", { ascending: false })
+        .order("label");
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!clientId,
+    retry: false,
+  });
+}
+
+/** Measures a rank grid now. Paid: each grid point is one search. */
+export const useCollectRankRun = (clientId: string | undefined) =>
+  useFulfillmentWrite<RankRunResult>("collect_local_rank_run", localSeoQueryKey(clientId));
 
 export const useSaveGbpPost = (clientId: string | undefined) =>
   useFulfillmentWrite<{ post: GbpPost; created: boolean; changed: boolean }>("upsert_gbp_post", localSeoQueryKey(clientId));

@@ -38,6 +38,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2, Building2, Globe, Calendar, Clock, Copy, CreditCard } from "lucide-react";
 import { ClientLogoUpload } from "./ClientLogoUpload";
 import { AssetShareSettings } from "./AssetShareSettings";
+import { GooglePlaceIdSection } from "./GooglePlaceIdSection";
 import { FulfillmentModulesSection } from "./FulfillmentModulesSection";
 import { useFeatureFlag } from "@/contexts/FeatureFlagContext";
 import { FULFILLMENT_FLAG } from "@/lib/fulfillment/modules";
@@ -542,6 +543,10 @@ export function EditClientDialog({ client, assignedUsers, onClientUpdated }: Edi
                 )}
               </div>
             </div>
+
+            <Separator />
+
+            <GooglePlaceIdSection clientId={client.id} />
 
             <Separator />
 
