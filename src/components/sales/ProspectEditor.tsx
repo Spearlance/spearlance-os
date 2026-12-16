@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { assess, isPublicUrl } from "@/lib/sales/prospect";
+import { assess } from "@/lib/sales/prospect";
 import { GridInput, SearchMap } from "./SearchMap";
 import { currentImage, mapKey, type MapImage } from "@/lib/sales/mapImage";
 import { reportHtml } from "@/lib/sales/report";
@@ -39,7 +39,7 @@ export function ProspectEditor({ initial, row, onSave, onBack }: Props) {
   const dirty = JSON.stringify(initial) !== JSON.stringify(draft);
   const p = normalized(draft);
   const mapped = currentImage(p, image);
-  const { score, blockers, intro, subject, findings, closing } = assess({
+  const { score, blockers, draft: email } = assess({
     ...p, verified: locked ? p.verified : verified,
   });
 
@@ -185,29 +185,29 @@ export function ProspectEditor({ initial, row, onSave, onBack }: Props) {
                 {field("mentions", "Answers naming the business")}
               </div>
               {field("evidence", "Private evidence", "Include the result URLs, service page and exact prompts. Keep patient information out.", true)}
-              {field("opportunity", "What stood out", "Shown in both the report and the email.", true)}
+              {field("opportunity", "What stood out", "Shown in the report.", true)}
               {field("recommendation", "First recommended change", "Shown in the prospect’s report.", true)}
             </div>}
             {tab === 2 && <div className={section}>
               <h2 className="font-semibold">Review the report</h2>
-              <p className={supporting}>Download and check the HTML report. Host the reviewed copy separately and test its link before approval.</p>
+              <p className={supporting}>Keep the report for people who ask for it. The first email includes the findings and offers to send the details.</p>
 
-              {field("report_url", "Hosted report URL", "Use a unique HTTPS link.")}
-              {field("proof", "Relevant case study", "Use a verified result from a similar business.", true)}
+              {field("report_url", "Hosted report URL", "For follow-up only. Check the HTTPS link before manual export.")}
+              {field("proof", "Relevant case study", "Use a verified result from a similar business. Leave out links.", true)}
             </div>}
           </fieldset>
           {row?.stage === "exported" && <Button disabled={busy} variant="outline" onClick={recover}>Recover CSV</Button>}
           {tab > 0 && <SearchMap key={mapKey(p)} prospect={p} image={image} onReady={setImage} />}
           {tab === 2 && <Button variant="outline" disabled={!mapped} onClick={makeReport}><Download /> Download report</Button>}
           {tab === 2 && <div className={section + " break-words text-sm"}>
-            <p className="font-semibold">{subject}</p>
-            <p>Hey {p.first_name || "[first name]"},</p>
-            <p>{intro}</p>
-            <ul className="list-disc space-y-1 pl-5">{findings.map(line => <li key={line}>{line}</li>)}</ul>
-            <p>{p.opportunity}</p>
-            {isPublicUrl(p.report_url) && <a className="inline-block underline" href={p.report_url} target="_blank" rel="noopener noreferrer">View the full report</a>}
-            <p>{p.proof}</p><p>{closing}</p>
-            <p className={supporting}>Configure sender details and opt-out in Instantly. Sales never sends email.</p>
+            <h2 className="text-base font-semibold">First email</h2>
+            {email.blockers.length ? <p className={supporting}>{email.blockers[0]}</p> : <>
+              <p className="font-semibold">{email.subject}</p>
+              <p>Hey {p.first_name.trim()},</p>
+              {email.paragraphs.map((text, index) => <p key={index}>{text}</p>)}
+              <p>{email.closing}</p>
+              <p className={supporting}>Use plain text with tracking off. Configure sender details and opt-out in Instantly.</p>
+            </>}
           </div>}
           {tab < 2 && <Button variant="outline" onClick={() => setTab(tab + 1)}>{tabs[tab+1]} <ArrowRight /></Button>}
         </section>

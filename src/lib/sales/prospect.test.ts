@@ -1,6 +1,6 @@
 import { locationsFromGrid } from "./locations";
 import { describe, expect, it } from "vitest";
-import { assess, instantlyCsv, isPublicUrl } from "./prospect";
+import { assess, firstTouch, instantlyCsv, isPublicUrl } from "./prospect";
 import { blankProspect, type Prospect, stages } from "./types";
 
 const ready: Prospect = {
@@ -34,9 +34,9 @@ describe("prospect qualification", () => {
     expect(result.findings[0]).toContain("3 of the 9");
     expect(result.findings[1]).toContain("#8");
     expect(result.findings[2]).toContain("0 of the 5 answers");
-    expect(result.subject).toContain(ready.company);
-    expect(result.intro).toContain(ready.market);
-    expect(result.intro).toContain(ready.keyword);
+    expect(result.draft.subject).toContain(ready.company);
+    expect(result.draft.paragraphs[0]).toContain(ready.market);
+    expect(result.draft.paragraphs[0]).toContain(ready.keyword);
   });
 
   it("prevents approval and CSV handoff when measurement locations are missing", () => {
@@ -69,18 +69,76 @@ describe("prospect qualification", () => {
   });
 });
 
+describe("First email", () => {
+  it("offers the map without exposing report fields or requiring manual approval", () => {
+    const p = { ...ready, stage: "research" as const, verified: false, report_url: "",
+      opportunity: "Read https://private.example/ideas", recommendation: "Visit an internal source." };
+    const draft = firstTouch(p);
+    expect(draft.blockers).toEqual([]);
+    expect(draft.variables).toEqual({
+      subjectLine: draft.subject, observations: draft.paragraphs[0], caseStudy: ready.proof, closing: draft.closing,
+    });
+    expect(draft.paragraphs).toHaveLength(2);
+    expect(draft.paragraphs[0]).toContain("4.8-star rating from 172 Google reviews");
+    expect(draft.paragraphs[0]).toContain("3 of the 9");
+    expect(draft.paragraphs[0]).toContain("any of the 5 answers");
+    expect(draft.closing).toBe("Would it help if I sent you the map?");
+    expect(JSON.stringify(draft)).not.toMatch(/https|private|internal|verified/i);
+    expect(assess(p).blockers).toHaveLength(2);
+    expect(() => instantlyCsv([p])).toThrow(/approved/);
+  });
+
+  it("avoids invented numbers, proof, and claims about missing data", () => {
+    const p = { ...ready, reviews: null, rating: null, proof: "", maps: "1,1,1,1,1,1,1,1,1", organic: 11, mentions: 5 };
+    const draft = firstTouch(p);
+    expect(draft.paragraphs).toHaveLength(1);
+    expect(draft.variables.caseStudy).toBe("");
+    expect(draft.paragraphs[0]).toContain("outside the first 10");
+    expect(draft.paragraphs[0]).not.toMatch(/#11|rating|reviews|ChatGPT|Google Maps/);
+    expect(draft.closing).toContain("report");
+    expect(firstTouch({ ...p, organic: 2, mentions: 0, prompts: 1 }).paragraphs[0]).toContain("the one answer");
+    expect(firstTouch({ ...p, organic: 2 }).paragraphs).toEqual([]);
+    expect(firstTouch({ ...p, mentions: null }).paragraphs).toEqual([]);
+  });
+
+  it.each([
+    { first_name: "First www.example.com" }, { first_name: "Jane\nBCC: Bob" },
+    { company: "Dental.Example" }, { company: "clinic。example" }, { company: "{{email}}" },
+    { market: "Concord, NH //host" }, { keyword: "dental implants HTTPS://bad" },
+    { proof: "Source clinic.co.uk/a" }, { proof: "See 127.0.0.1" }, { proof: "utm_source=email" },
+    { proof: "Link to cli\u200bnic.com" }, { proof: "<img src='pixel'>" }, { proof: "Book via {RANDOM|a|b}" },
+  ])("rejects risky substitutions before preview, approval or export for %j", patch => {
+    const p = { ...ready, ...patch };
+    const draft = firstTouch(p);
+    expect(draft.blockers.join(" ")).toContain("links");
+    expect(draft.paragraphs).toEqual([]);
+    expect(Object.values(draft.variables).every(field => field === "")).toBe(true);
+    expect(assess(p).blockers).toEqual(draft.blockers);
+    expect(() => instantlyCsv([p])).toThrow(/approved/);
+  });
+});
+
 describe("Instantly CSV", () => {
   it("exports only public fields, flattens line breaks and protects spreadsheet cells", () => {
     const csv = instantlyCsv([{
-      ...ready, company: 'Dental, "PLLC"', proof: " =1+1", opportunity: "\r\n@source\nnext",
+      ...ready, company: 'Dental, "PLLC"', proof: " =1+1\r\nnext", opportunity: "Private report note",
     }]);
     expect(csv.trim().split("\n")).toHaveLength(2);
     expect(csv).toContain('"Dental, ""PLLC"""');
-    expect(csv).toContain(`"'=1+1"`);
-    expect(csv).toContain(`"'@source next"`);
-    expect(csv).toContain(ready.report_url);
+    expect(csv).toContain(`"'=1+1 next"`);
+    expect(csv).not.toContain("Private report note");
+    expect(csv).not.toContain(ready.report_url);
+    expect(csv).not.toContain("reportURL");
     expect(csv).not.toContain("Internal");
     expect(csv).not.toContain(ready.expert_url);
+  });
+
+  it("uses exactly the first email variables in the preview order", () => {
+    const [header, row] = instantlyCsv([ready]).split("\r\n");
+    expect(header).toBe("Email,First Name,Company Name,subjectLine,observations,caseStudy,closing");
+    const draft = firstTouch(ready);
+    const fields = [ready.email, ready.first_name, ready.company, draft.subject, ...draft.paragraphs, draft.closing];
+    expect(row).toBe(fields.map(value => `"${value}"`).join(","));
   });
 
   it("rejects empty or duplicate selections, including domain aliases", () => {

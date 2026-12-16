@@ -171,9 +171,10 @@ function completeness(row: Prospect) {
 
 export function compareDiscovery(payloads: unknown[], knownDomains: string[]): Suggestion[] {
   const excluded = new Set(knownDomains.map(normalizeDomain));
+  const optOuts = new Set<string>();
   const byDomain = new Map<string, { matches: Map<Source, Prospect>; places: Set<string> }>();
   for (const payload of payloads) {
-    const listings = Array.isArray(payload) ? datasetListings(payload, excluded) : mapsListings(record(payload));
+    const listings = Array.isArray(payload) ? datasetListings(payload, optOuts) : mapsListings(record(payload));
     for (const item of listings) {
       const prospect = candidate(item);
       if (!prospect || excluded.has(prospect.domain)) continue;
@@ -184,7 +185,11 @@ export function compareDiscovery(payloads: unknown[], knownDomains: string[]): S
       byDomain.set(prospect.domain, group);
     }
   }
-  for (const domain of excluded) byDomain.delete(domain);
+  if (optOuts.size) {
+    const root = (site: string) => getDomain(site, { allowPrivateDomains: true }) || site;
+    const families = new Set([...optOuts].map(root));
+    for (const domain of byDomain.keys()) if (families.has(root(domain))) byDomain.delete(domain);
+  }
   return Array.from(byDomain.values(), ({ matches, places }) => {
     const sources = priority.filter(source => matches.has(source));
     const maps = sources.filter(source => source === "DataForSEO Maps" || source === "Apify Maps");

@@ -1,6 +1,22 @@
 # Outbound sales pilot
 
-Sales is an internal prospect queue at `/sales`. Admins can research a company, approve a report and export email fields. It uses the signed-in app session. It never creates a client, starts a campaign, publishes a report, calls a paid provider or sends an email.
+Sales at `/sales` opens on **Automation preview**. A fictional batch runs as soon as the screen loads. Watch the decisions and first emails, try different campaign limits, pause the simulation or inspect what happens after a reply. No person needs to enter, choose or approve individual contacts for this simulation. **Research tools** preserves the separate admin queue and reviewed CSV fallback.
+
+No live discovery, report delivery, scheduled worker, account changes or sends are enabled. The simulation uses in-memory inputs and has no connection to the saved queue. It never marks a record approved or exported. Both views sit behind the admin and feature checks.
+
+## Unattended operation
+
+1. Set the specialty, area, fit criteria, evidence standards, case study, daily contact and research limits and allowed Instantly inbox pool once per campaign. The example uses 4.5 stars, 100 reviews and up to ten new contacts per day. These are adjustable examples. They are not live limits.
+2. `planOutreach` compares provider exports by website, checks the target area, industry and reputation, excludes clients, opt-outs and prior contact, and limits a batch to one eligible owner per domain family. A missing exclusion snapshot holds the batch. Different tenants on a private suffix stay separate.
+3. Match one office to its own search results and a verified owner with a business email on that domain. Require scale and growth evidence, same-day measurements and a real visibility gap. Imported names, approval flags and estimates cannot prove ownership. Incomplete research or stale measurements wait for fresh data. The score cannot authorize a send.
+4. `planInstantlyImport` prepares only the eligible contact fields and plain-text first email variables. No per-recipient sender choice or approval. The campaign pause, research budget status, remaining first-contact limit and healthy inbox capacity bound this batch. No report URL is required or exported by the planner.
+5. `responsePlan` stops the sequence on a reply. An explicit request can receive the report once in the same thread. A meeting request goes to Sales. A bounce or opt-out takes precedence and suppresses further contact. An unclear reply stops the sequence without releasing a report.
+
+**Before going live.** Connect a scheduled server worker to the Maps, profile, contact verification, organic and AI sources. Use a durable ledger for reservations and actual spend before each billable call. The current planner consumes externally supplied research and budget availability. It cannot verify a provider or reserve money on its own. Keep prospect data separate from client fulfillment. Reuse the existing rank collector's grid math and require all nine measured points.
+
+Connect the Instantly API to a specifically authorized campaign. Read campaign settings and sender health, check the required footer and opt-out behavior and fail closed if a check is unavailable. Rotate the configured pool, stop on reply and suppress across campaigns. Recheck client conflicts, contact history and blocklists before dispatch. Reserve capacity and company identity atomically. Record provider receipts, reconcile uncertain responses before retrying and deduplicate reply events. A planned import has no campaign ID, makes no request and supplies no evidence of delivery. Add reply ingestion, classification, fresh exclusion checks and private, on-demand report hosting before releasing any reports.
+
+References include the [official Instantly starter kit](https://github.com/Instantly-ai/instantly-starter-kit/tree/main/docs/api), [campaign settings](https://help.instantly.ai/en/articles/6222396-campaign-settings) and [deliverability guidance](https://help.instantly.ai/en/articles/16034903-deliverability-guide).
 
 ## Rollout
 
@@ -10,9 +26,9 @@ Sales is an internal prospect queue at `/sales`. Admins can research a company, 
 4. Use a fictional prospect to check the review and download flow. Keep demo data out of campaigns. Production rollout requires separate approval.
 5. Disable the flag to stop reads and writes without losing opt-outs. Roll back in reverse order. The down migrations preserve populated records. Keep any downloaded CSVs private and remove obsolete copies.
 
-## Discovery
+## Research tools and discovery
 
-Use **New prospect** or **Import discovery JSON**. Select files together to compare their coverage in one preview. The combined limit is 10 MB. The browser reads each file locally. Only the business fields you review and save enter Sales.
+For manual troubleshooting, open **Research tools** and use **New prospect** or **Import discovery JSON**. Select files together to compare their coverage in one preview. The combined limit is 10 MB. The browser reads each file locally. Only the business fields you review and save enter Sales.
 
 | Export | Format |
 | --- | --- |
@@ -40,7 +56,9 @@ Prioritize established owner-led firms with expert credentials, hiring or expans
 - Download the self-contained report, verify its content and publish only the reviewed report separately at a unique HTTPS URL. Noindex is a crawler hint. Keep private information out of public fields. Recheck the URL after editing.
 - Add a relevant case study you can substantiate. Save, confirm the contact, client conflicts, opt-outs, evidence and report, then approve. The database checks exact normalized domains and client primary email. Check parent brands, alternate domains, in-flight campaigns and external suppression lists manually.
 
-## Instantly
+## Instantly fallback
+
+The separate legacy CSV path still requires a reviewed, hosted report and manual approval. The report stays internal until requested. Older campaigns using introduction, findings, opportunity or reportURL must be remapped and tested while paused before importing the new first-email fields. Disable open and click tracking, enable plain text and retain sender identification, mailing address and unsubscribe handling.
 
 Filter by market, industry or stage. Export includes only approved prospects on the current page, up to 25. A changed record cancels the batch. Approval locks the record until withdrawn. Exported means a file was claimed. Sending and reply tracking occur separately. If a download was interrupted, open the exported record and choose **Recover CSV** after confirming it has not been imported. Recovery checks the current version and client conflicts.
 
@@ -49,13 +67,7 @@ Import into a paused campaign. Map Email, First Name and Company Name to native 
 ```text
 Hey {{firstName}},
 
-{{introduction}}
-
-{{findings}}
-
-{{opportunity}}
-
-Here’s the full report. {{reportURL}}
+{{observations}}
 
 {{caseStudy}}
 
@@ -66,7 +78,7 @@ Track interested, booked, won and closed stages manually. Suppressions are perma
 
 ## Checks
 
-Use the repository's npm lockfile and test environment variables. Run the Sales unit and route checks with `npm test -- src/lib/sales src/pages/Sales.test.tsx`, then run the full test suite and build. No provider or production credentials are necessary.
+Use the repository's npm lockfile and test environment variables. Run the Sales unit and route checks with `npm test -- src/lib/sales src/components/sales src/pages/Sales.test.tsx`, then run the full test suite and build. No provider or production credentials are necessary.
 
 ## Open-source choices
 
