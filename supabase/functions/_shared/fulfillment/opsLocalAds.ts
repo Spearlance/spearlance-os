@@ -3,27 +3,31 @@
 //
 // Every operation but one either reads what is stored, or records what a
 // collector or a person supplies, through the typed database functions of
-// migration 20261211120000. The exception is collect_local_rank_run: it runs
-// paid Google Maps searches through DataForSEO (localRankGrid.ts) and records
-// the result. A post is never published from here, a listing is never edited
+// migration 20261211120000. The exceptions look at Google Maps through
+// DataForSEO (localRankGrid.ts), which is paid: collect_local_rank_run,
+// sync_google_listing and find_google_listing. A post is never published from here, a listing is never edited
 // and a campaign is never changed. "published" (post) and "applied" (ads
 // change) are records that a person did the thing somewhere else.
 //
 // People-only operations (not offered as agent tools, and refused for agent
 // accounts here and again in the database):
 //   decide_ads_change, record_ads_change_applied,
-//   collect_local_rank_run (it spends money; refused here only),
 //   set_gbp_post_state with approved / rejected / published.
 
 import { z } from "https://esm.sh/zod@3.23.8";
 import { READ_TOOL, WRITE_TOOL } from "./opsKit.ts";
 import type { OpsCaller, OpsFactory, OpsHelpers, OpsTool } from "./opsKit.ts";
 import {
+  AGENT_DAILY_POINT_LIMIT,
+  AGENT_MAX_GRID_SIZE,
   COLLECTOR,
   DAILY_POINT_LIMIT,
+  fetchListing,
+  findListings,
   GRID_SIZES,
   gridKey,
   gridSpots,
+  listingHours,
   locateBusiness,
   measureGrid,
   normalizeKeyword,
@@ -213,6 +217,36 @@ const schemas = {
       message: "Two points share the same row and column.",
       path: ["points"],
     }),
+  list_client_locations: z.object({ client_id: uuid }).strict(),
+  save_client_location: z.object({
+    client_id: uuid,
+    location_id: uuid.optional(),
+    values: z.object({
+      label: text(120).optional(),
+      business_name: text(200).optional(),
+      phone: text(40).optional(),
+      email: text(254).optional(),
+      address_line1: text(200).optional(),
+      address_line2: text(200).optional(),
+      city: text(120).optional(),
+      state: text(60).optional(),
+      postal_code: text(20).optional(),
+      country: z.string().regex(/^[A-Z]{2}$/, "Use a two-letter country code such as US.").optional(),
+      hours: z.record(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]), z.array(z.object({
+        open: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:MM."),
+        close: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:MM."),
+      }).strict()).max(4)).optional(),
+      hours_note: text(300).optional(),
+      google_place_id: text(255).optional(),
+      notes: text(2000).optional(),
+    }).strict(),
+  }).strict(),
+  find_google_listing: z.object({
+    client_id: uuid,
+    query: z.string().trim().min(3).max(200),
+    country: z.enum(["US", "CA", "GB", "AU", "NZ", "IE"]).default("US"),
+  }).strict(),
+  sync_google_listing: z.object({ client_id: uuid, client_location_id: uuid }).strict(),
   collect_local_rank_run: z.object({
     client_id: uuid,
     // Who to look for: a Business Profile record, or a location on the client account.
@@ -607,38 +641,143 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
     });
   }
 
+  // ---- Client locations and the Google listing behind them ------------------
+  // Read through the database function: agents have no direct access to the table.
+  async function clientLocations(caller: OpsCaller, clientId: string) {
+    return (await h.call(caller, "fulfillment_list_client_locations", { _client_id: clientId })) as unknown as { locations: Row[]; can_write: boolean };
+  }
+
+  function saveClientLocation(caller: OpsCaller, i: In<"save_client_location">) {
+    return h.call(caller, "fulfillment_save_client_location", { _client_id: i.client_id, _values: i.values, _location_id: i.location_id ?? null });
+  }
+
+  function providerCredentials() {
+    const credentials = { login: Deno.env.get("DATAFORSEO_EMAIL") ?? "", password: Deno.env.get("DATAFORSEO_API_KEY") ?? "" };
+    if (!credentials.login || !credentials.password) h.fail("UPSTREAM_UNAVAILABLE", "DataForSEO is not connected in this environment.");
+    return credentials;
+  }
+
+  const providerFailure = (e: unknown): never =>
+    h.fail("UPSTREAM_UNAVAILABLE", `${e instanceof RankProviderError ? e.message : "DataForSEO could not be reached."} Nothing was saved.`);
+
+  // Paid lookups are for accounts that do the work, not for the one that checks it.
+  const refuseVerifier = (canWrite: boolean) => {
+    if (!canWrite) h.fail("FORBIDDEN", "A QA account checks work and cannot run paid lookups.");
+  };
+
+  async function findGoogleListing(caller: OpsCaller, i: In<"find_google_listing">) {
+    refuseVerifier((await clientLocations(caller, i.client_id)).can_write);
+    const found = await findListings(providerCredentials(), i.query, i.country).catch(providerFailure);
+    return {
+      listings: found.listings.slice(0, 8).map((l) => ({
+        google_place_id: l.place_id,
+        name: l.title,
+        address: l.address ?? null,
+        phone: l.phone ?? null,
+        website: l.url ?? null,
+        category: l.category ?? null,
+        review_count: l.rating?.votes_count ?? null,
+        average_rating: l.rating?.value ?? null,
+      })),
+      cost_usd: found.cost,
+      note: "Nothing was saved. A similar name is not a match: check the address, phone or website against the client's own.",
+    };
+  }
+
+  // Records what Google shows for a location's listing: the profile record and this month's review figures.
+  async function syncGoogleListing(caller: OpsCaller, i: In<"sync_google_listing">) {
+    await h.requireModule(caller, i.client_id, "local_seo");
+    const account = await clientLocations(caller, i.client_id);
+    refuseVerifier(account.can_write);
+    const location = account.locations.find((l) => l.id === i.client_location_id);
+    if (!location) h.fail("INVALID_INPUT", "The location was not found for this client.");
+    const placeId = location.google_place_id as string | null;
+    if (!placeId) h.fail("INVALID_INPUT", "This location has no Google Place ID yet.");
+    const existing = (await caller.db.from("gbp_profiles").select("record_key").eq("client_id", i.client_id).eq("google_place_id", placeId).limit(1)) as Query;
+    if (existing.error) throw h.upstream("gbp_profiles", existing.error);
+
+    const { listing, cost } = await fetchListing(providerCredentials(), placeId).catch(providerFailure);
+    if (!listing?.title) h.fail("INVALID_INPUT", "The Google Place ID was not found on Google Maps. Check it on the client account.");
+    const rating = listing.rating ?? {};
+    const saved = await h.call(caller, "fulfillment_upsert_gbp_profile", {
+      _client_id: i.client_id,
+      _record_key: existing.data?.[0]?.record_key ?? `gbp:${placeId}`,
+      _business_name: listing.title.slice(0, 200),
+      _address_line1: listing.address_info?.address ?? null,
+      _city: listing.address_info?.city ?? null,
+      _region: listing.address_info?.region ?? null,
+      _postal_code: listing.address_info?.zip ?? null,
+      _country: listing.address_info?.country_code ?? null,
+      _phone: listing.phone ?? null,
+      _website_url: listing.url ?? null,
+      _gbp_primary_category: listing.category ?? null,
+      _gbp_additional_categories: listing.additional_categories?.slice(0, 9) ?? null,
+      _hours_observed: listingHours(listing),
+      _google_place_id: placeId,
+      _client_location_id: i.client_location_id,
+      _data_source: "dataforseo",
+      _verification_status: "provider_reported",
+    });
+    const profile = saved.profile as Row;
+    const hasFigures = typeof rating.votes_count === "number" || typeof rating.value === "number";
+    const month = `${new Date().toISOString().slice(0, 7)}-01`;
+    if (hasFigures) {
+      await h.call(caller, "fulfillment_record_gbp_metrics", {
+        _client_id: i.client_id,
+        _gbp_profile_id: profile.id,
+        _reporting_month: month,
+        _review_count: rating.votes_count ?? null,
+        _average_rating: rating.value ?? null,
+        _data_source: "dataforseo",
+        _verification_status: "provider_reported",
+      });
+    }
+    return {
+      profile,
+      created: saved.created,
+      claimed: listing.is_claimed ?? null,
+      reporting_month: hasFigures ? month : null,
+      review_count: rating.votes_count ?? null,
+      average_rating: rating.value ?? null,
+      cost_usd: cost,
+    };
+  }
+
   // Measures a grid now. Everything that can refuse the run is checked before
   // the first paid search.
   async function collectLocalRankRun(caller: OpsCaller, i: In<"collect_local_rank_run">) {
-    peopleOnly(caller, "start a paid rank measurement");
     await h.requireModule(caller, i.client_id, "local_seo");
-    const credentials = { login: Deno.env.get("DATAFORSEO_EMAIL") ?? "", password: Deno.env.get("DATAFORSEO_API_KEY") ?? "" };
-    if (!credentials.login || !credentials.password) {
-      h.fail("UPSTREAM_UNAVAILABLE", "DataForSEO is not connected in this environment.");
+    const credentials = providerCredentials();
+    const account = await clientLocations(caller, i.client_id);
+    refuseVerifier(account.can_write);
+    const onAccount = account.locations;
+    const byAgent = caller.role === "agent";
+    if (byAgent && i.grid_size > AGENT_MAX_GRID_SIZE) {
+      h.fail("FORBIDDEN", `An agent can measure up to ${AGENT_MAX_GRID_SIZE} by ${AGENT_MAX_GRID_SIZE}. A person can run a larger grid in the app.`);
     }
 
     const today = new Date().toISOString().slice(0, 10);
     const targetId = (i.gbp_profile_id ?? i.client_location_id) as string;
-    const [profiles, locations, todays, earlier] = (await Promise.all([
+    const [profiles, todays, earlier, agentToday] = (await Promise.all([
       i.gbp_profile_id
         ? caller.db.from("gbp_profiles")
           .select("business_name, address_line1, city, region, postal_code, country, phone, website_url, google_place_id, client_location_id")
           .eq("client_id", i.client_id).eq("id", i.gbp_profile_id).limit(1)
         : Promise.resolve({ data: [], error: null }),
-      caller.db.from("client_locations")
-        .select("id, label, business_name, address_line1, city, region:state, postal_code, country, phone, google_place_id")
-        .eq("client_id", i.client_id).limit(200),
       caller.db.from("local_rank_runs").select("keyword, grid_key, points_recorded")
         .eq("client_id", i.client_id).eq("collector", COLLECTOR).eq("snapshot_date", today).limit(1000),
       caller.db.from("local_rank_runs").select("center_lat, center_lng")
         .eq("client_id", i.client_id).eq("collector", COLLECTOR).like("grid_key", `%:${targetId.slice(0, 8)}`)
         .order("snapshot_date", { ascending: false }).order("created_at", { ascending: false }).limit(1),
+      byAgent
+        ? caller.db.from("local_rank_runs").select("points_recorded")
+          .eq("created_by", caller.userId).eq("collector", COLLECTOR).eq("snapshot_date", today).limit(1000)
+        : Promise.resolve({ data: [], error: null }),
     ])) as Query[];
     if (profiles.error) throw h.upstream("gbp_profiles", profiles.error);
-    if (locations.error) throw h.upstream("client_locations", locations.error);
     if (todays.error) throw h.upstream("local_rank_runs today", todays.error);
     if (earlier.error) throw h.upstream("local_rank_runs earlier", earlier.error);
-    const onAccount = locations.data ?? [];
+    if (agentToday.error) throw h.upstream("local_rank_runs agent", agentToday.error);
     let business: Business;
     if (i.gbp_profile_id) {
       const profile = profiles.data?.[0];
@@ -652,11 +791,15 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
       const location = onAccount.find((l) => l.id === i.client_location_id);
       if (!location) h.fail("INVALID_INPUT", "The location was not found for this client.");
       if (!location.google_place_id) h.fail("INVALID_INPUT", "This location has no Google Place ID. Add it on the client account, under Locations.");
-      business = { ...location, business_name: location.business_name ?? location.label, website_url: null } as unknown as Business;
+      business = { ...location, region: location.state, business_name: location.business_name ?? location.label, website_url: null } as unknown as Business;
     }
 
     const total = i.grid_size * i.grid_size;
-    const used = (todays.data ?? []).reduce((sum, r) => sum + Number(r.points_recorded ?? 0), 0);
+    const points = (rows: Row[] | null) => (rows ?? []).reduce((sum, r) => sum + Number(r.points_recorded ?? 0), 0);
+    if (byAgent && points(agentToday.data) + total > AGENT_DAILY_POINT_LIMIT) {
+      h.fail("CONFLICT", `The agent's limit of ${AGENT_DAILY_POINT_LIMIT} measured points a day would be passed. A person can run it in the app, or ask again tomorrow.`);
+    }
+    const used = points(todays.data);
     if (used + total > DAILY_POINT_LIMIT) {
       h.fail("CONFLICT", `This client's limit of ${DAILY_POINT_LIMIT} measured points a day would be passed (${used} used today). Try a smaller grid, or tomorrow.`);
     }
@@ -679,10 +822,7 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
     let placeId = business.google_place_id;
     let cost = 0;
     if (!placeId || lat === undefined || lng === undefined) {
-      const located = await locateBusiness(credentials, business).catch((e: unknown) => {
-        const reason = e instanceof RankProviderError ? e.message : "DataForSEO could not be reached.";
-        return h.fail("UPSTREAM_UNAVAILABLE", `${reason} Nothing was saved.`);
-      });
+      const located = await locateBusiness(credentials, business).catch(providerFailure);
       cost += located.cost;
       if (located.matches.length > 1) {
         h.fail("INVALID_INPUT", "More than one Google listing matches this profile. Add its Google Place ID on the client account, then try again.");
@@ -1018,6 +1158,92 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
 
   const tools: OpsTool[] = [
     {
+      name: "list_client_locations",
+      description: "The client's locations as kept on its account: label, which one is primary, name, address, phone, hours and Google Place ID. A null field is not recorded. Location ids from here are used by save_client_location, sync_google_listing and collect_local_rank_run.",
+      annotations: READ_TOOL,
+      inputSchema: { type: "object", properties: { client_id: clientIdProp }, required: ["client_id"], additionalProperties: false },
+    },
+    {
+      name: "save_client_location",
+      description: "Add a location to a client's account, or fill in what is missing on one. Without location_id it adds a location and needs a label. With location_id it fills blank fields; a field that already holds a different value is refused with APPROVAL_REQUIRED, because a person changes the business details on record. It cannot delete, clear a field or change which location is primary. Use only facts a person gave you or that you read from the client's own listing or website.",
+      annotations: WRITE_TOOL,
+      inputSchema: {
+        type: "object",
+        properties: {
+          client_id: clientIdProp,
+          location_id: idProp("The location to add to, from list_client_locations. Leave out to add a new one."),
+          values: {
+            type: "object",
+            properties: {
+              label: { type: "string", maxLength: 120, description: "What staff call it, such as the town." },
+              business_name: { type: "string", maxLength: 200 },
+              phone: { type: "string", maxLength: 40 },
+              email: { type: "string", maxLength: 254 },
+              address_line1: { type: "string", maxLength: 200 },
+              address_line2: { type: "string", maxLength: 200 },
+              city: { type: "string", maxLength: 120 },
+              state: { type: "string", maxLength: 60, description: "Two-letter abbreviation for a US state." },
+              postal_code: { type: "string", maxLength: 20 },
+              country: { type: "string", description: "Two letters, such as US." },
+              hours: { type: "object", description: "By day (mon to sun), a list of {open, close} in 24-hour HH:MM. An empty list is closed that day." },
+              hours_note: { type: "string", maxLength: 300 },
+              google_place_id: { type: "string", maxLength: 255, description: "From find_google_listing." },
+              notes: { type: "string", maxLength: 2000 },
+            },
+            additionalProperties: false,
+          },
+        },
+        required: ["client_id", "values"],
+        additionalProperties: false,
+      },
+    },
+    {
+      name: "find_google_listing",
+      description: "Search Google Maps for a business to get its Google Place ID. Give the name with the town and state. Returns up to 8 listings with address, phone, website and reviews. Saves nothing. Paid: about $0.002 a search. Google returns similar businesses when there is no exact one, so match the address, phone or website before using a Place ID, and ask when it is not certain.",
+      annotations: { ...READ_TOOL, openWorldHint: true },
+      inputSchema: {
+        type: "object",
+        properties: {
+          client_id: clientIdProp,
+          query: { type: "string", minLength: 3, maxLength: 200, description: "For example 'Acme Roofing Concord NH'." },
+          country: { type: "string", enum: ["US", "CA", "GB", "AU", "NZ", "IE"], default: "US" },
+        },
+        required: ["client_id", "query"],
+        additionalProperties: false,
+      },
+    },
+    {
+      name: "sync_google_listing",
+      description: "Read one location's Google listing and record it under Local SEO: the Business Profile record (name, address, phone, categories, hours) and this month's review count and average rating. Needs the Local SEO module and a Google Place ID on the location. Changes nothing on Google and nothing on the client's own location record. Paid: about $0.005.",
+      annotations: { ...WRITE_TOOL, openWorldHint: true },
+      inputSchema: {
+        type: "object",
+        properties: { client_id: clientIdProp, client_location_id: idProp("Location id from list_client_locations.") },
+        required: ["client_id", "client_location_id"],
+        additionalProperties: false,
+      },
+    },
+    {
+      name: "collect_local_rank_run",
+      description: "Measure now where a business ranks on Google Maps for ONE keyword, from every point of a square grid, and save the result. Paid: $0.002 a point, so 3x3 is $0.02, 5x5 $0.05 and 7x7 $0.10. Run it only when a person asks for a measurement; to answer how a client ranks, read get_local_seo (section rank_runs) first. Takes 10 to 60 seconds. The same keyword and grid is measured once a day. Keep the size and spacing of earlier runs so they can be compared. A point that could not be measured is not the same as not found.",
+      annotations: { ...WRITE_TOOL, openWorldHint: true },
+      inputSchema: {
+        type: "object",
+        properties: {
+          client_id: clientIdProp,
+          client_location_id: idProp("Location id from list_client_locations. Give this or gbp_profile_id."),
+          gbp_profile_id: idProp("Profile id from get_local_seo, when there is no location with a Place ID."),
+          keyword: { type: "string", maxLength: 300, description: "What a customer would type into Google Maps, without the town." },
+          grid_size: { type: "integer", enum: GRID_SIZES.filter((n) => n <= AGENT_MAX_GRID_SIZE), description: "Points on each side. 5 is usual." },
+          grid_spacing_m: { type: "integer", minimum: 100, maximum: 20000, description: "Metres between points. 1600 is usual; 3200 to 8000 for a wide service area." },
+          center_lat: { type: "number", minimum: -85, maximum: 85, description: "Only to set the centre by hand. Left out, the last run's centre or the listing's place is used." },
+          center_lng: { type: "number", minimum: -180, maximum: 180 },
+        },
+        required: ["client_id", "keyword", "grid_size", "grid_spacing_m"],
+        additionalProperties: false,
+      },
+    },
+    {
       name: "get_local_seo",
       description: "Read one section of a client's Local SEO records: summary, profiles (Google Business Profile records with linked service areas and pages), posts (drafts and their review state), rank_runs (local rank grids; give run_id with include_points for one run's points) or metrics (monthly profile figures). Read-only. Needs an active Local SEO module. These are stored records: nothing is read from Google. A null figure or position means not reported or not found, never zero.",
       annotations: READ_TOOL,
@@ -1352,6 +1578,10 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
       set_gbp_post_state: setGbpPostState,
       record_local_rank_run: recordLocalRankRun,
       collect_local_rank_run: collectLocalRankRun,
+      list_client_locations: async (caller: OpsCaller, i: In<"list_client_locations">) => ({ locations: (await clientLocations(caller, i.client_id)).locations }),
+      save_client_location: saveClientLocation,
+      find_google_listing: findGoogleListing,
+      sync_google_listing: syncGoogleListing,
       record_gbp_metrics: recordGbpMetrics,
       get_google_ads: getGoogleAds,
       upsert_ads_account: upsertAdsAccount,

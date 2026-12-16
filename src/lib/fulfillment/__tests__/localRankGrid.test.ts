@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   GRID_SIZES,
   SEARCH_COST_USD,
+  fetchListing,
+  findListings,
   gridKey,
   gridSpots,
+  listingHours,
   locateBusiness,
   matchBusiness,
   measureGrid,
@@ -155,5 +158,35 @@ describe("measuring", () => {
     expect(f.mock.calls.length).toBeLessThanOrEqual(12);
     expect(result.points).toEqual([]);
     expect(result.error?.message).toMatch(/balance/);
+  });
+});
+
+describe("Google listings", () => {
+  it("looks one up by Place ID and ignores any other listing returned", async () => {
+    const tasks: Record<string, unknown>[] = [];
+    const f = fetcher((task) => {
+      tasks.push(task);
+      return answer([item("other", 1), item("a", 2, { title: "Acme" })]);
+    });
+    expect((await fetchListing(CREDS, "a", f)).listing?.title).toBe("Acme");
+    expect(tasks[0].keyword).toBe("place_id:a");
+    expect((await fetchListing(CREDS, "missing", f)).listing).toBeNull();
+  });
+
+  it("searches the whole country, not the visible map", async () => {
+    const tasks: Record<string, unknown>[] = [];
+    const f = fetcher((task) => {
+      tasks.push(task);
+      return answer([item("a", 1)]);
+    });
+    expect((await findListings(CREDS, "Acme Concord NH", "CA", f)).listings).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({ keyword: "Acme Concord NH", location_code: 2124, search_this_area: false });
+  });
+
+  it("turns Google's hours into ours, and leaves unknown hours unknown", () => {
+    const nine = { open: { hour: 8, minute: 0 }, close: { hour: 17, minute: 30 } };
+    const hours = listingHours(item("a", 1, { work_time: { work_hours: { timetable: { monday: [nine], sunday: null } } } } as Partial<MapsItem>));
+    expect(hours).toMatchObject({ mon: [{ open: "08:00", close: "17:30" }], sun: "closed" });
+    expect(listingHours(item("a", 1))).toBeNull();
   });
 });
