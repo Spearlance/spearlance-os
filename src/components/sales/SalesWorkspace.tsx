@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { blankProspect, fieldsOf, stages, type Prospect, type SalesRow } from "@/lib/sales/types";
-import { discover, relatedSites } from "@/lib/sales/discovery";
+import { compareDiscovery, relatedSites, type Suggestion } from "@/lib/sales/discovery";
 import { assess } from "@/lib/sales/prospect";
 import { loadQueue, claimCsv, download } from "@/lib/sales/store";
 import { ProspectEditor } from "./ProspectEditor";
@@ -14,7 +14,8 @@ const pageSize = 25;
 
 export function SalesWorkspace() {
   const [rows, setRows] = useState<SalesRow[]>([]);
-  const [candidates, setCandidates] = useState<Prospect[]>([]);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [importing, setImporting] = useState(false);
   const [editor, setEditor] = useState<{ initial: Prospect; row?: SalesRow }>();
   const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
@@ -38,7 +39,14 @@ export function SalesWorkspace() {
     return () => { active = false; mounted.current = false; };
   }, [revision]);
 
-  const related = useMemo(() => relatedSites(rows, candidates), [rows, candidates]);
+  const candidates = useMemo(() => {
+    const saved = new Set(rows.map(row => row.domain));
+    return suggestions.filter(item => !saved.has(item.prospect.domain));
+  }, [rows, suggestions]);
+  const related = useMemo(() => relatedSites(rows, candidates.map(item => item.prospect)), [rows, candidates]);
+  const dataForSeo = candidates.filter(item => item.sources.includes("DataForSEO Maps")).length;
+  const apify = candidates.filter(item => item.sources.includes("Apify Maps")).length;
+  const overlap = candidates.filter(item => item.sources.includes("DataForSEO Maps") && item.sources.includes("Apify Maps")).length;
   function relatedNotice(domain: string) {
     const match = related.get(domain);
     if (!match) return null;
@@ -56,15 +64,20 @@ export function SalesWorkspace() {
   const shown = visible.slice(index * pageSize, (index + 1) * pageSize);
   const approved = shown.filter(item => item.row.stage === "approved").map(item => item.row);
 
-  async function importFile(input: File) {
+  async function importFiles(files: File[]) {
+    setImporting(true);
+    setSuggestions([]);
     try {
-      if (input.size > 10 * 1024 * 1024) throw new Error("Choose a JSON file up to 10 MB.");
-      const payload = JSON.parse(await input.text());
-      const pool = discover(payload, rows.map(row => row.domain));
-      if (!pool.length) throw new Error("No new websites found. Choose a completed DataForSEO Maps advanced JSON response.");
-      setCandidates(pool);
+      if (files.reduce((sum, file) => sum + file.size, 0) > 10 * 1024 * 1024)
+        throw new Error("Choose JSON files totaling up to 10 MB.");
+      const payloads = await Promise.all(files.map(async input => JSON.parse(await input.text())));
+      const pool = compareDiscovery(payloads, rows.map(row => row.domain));
+      if (!pool.length) throw new Error("No new business websites found. Check the export format and existing prospects.");
+      setSuggestions(pool);
     } catch (e) {
-      toast.error(e instanceof SyntaxError ? "Choose a valid JSON file." : (e as Error).message);
+      toast.error(e instanceof SyntaxError ? "Choose valid JSON files." : (e as Error).message);
+    } finally {
+      setImporting(false);
     }
   }
 
@@ -85,13 +98,15 @@ export function SalesWorkspace() {
   }
 
   const controls = <div className="flex flex-wrap gap-2">
-    <input type="file" ref={file} hidden accept=".json,application/json" aria-label="Maps JSON"
+    <input type="file" ref={file} hidden multiple accept=".json,application/json" aria-label="Discovery JSON files"
       onChange={e => {
-        const input = e.target.files?.[0];
+        const files = Array.from(e.target.files ?? []);
         e.target.value = "";
-        if (input) void importFile(input);
+        if (files.length) void importFiles(files);
       }} />
-    <Button variant="outline" disabled={busy || !!error} onClick={() => file.current?.click()}><Upload /> Import Maps JSON</Button>
+    <Button variant="outline" disabled={importing || busy || !!error} onClick={() => file.current?.click()}>
+      <Upload /> {importing ? "Reading files…" : "Import discovery JSON"}
+    </Button>
     <Button disabled={busy || !!error} onClick={() => setEditor({ initial: blankProspect })}><Plus /> New prospect</Button>
   </div>;
 
@@ -100,7 +115,7 @@ export function SalesWorkspace() {
       {editor && relatedNotice(editor.initial.domain)}
       {editor ? <ProspectEditor {...editor} onBack={() => setEditor(undefined)} onSave={saved => {
         setRows(old => [saved, ...old.filter(row => row.id !== saved.id)]);
-        setCandidates(old => old.filter(p => p.domain !== editor.initial.domain && p.domain !== saved.domain));
+        setSuggestions(old => old.filter(({ prospect }) => prospect.domain !== editor.initial.domain && prospect.domain !== saved.domain));
         setEditor({ initial: fieldsOf(saved), row: saved });
       }} /> : <>
         <header className="flex flex-wrap items-center justify-between gap-4">
@@ -110,18 +125,26 @@ export function SalesWorkspace() {
           </div>
           {controls}
         </header>
+        <p className={muted}>Compare DataForSEO Maps, Apify Maps, Leads Finder or company lists. Select JSON files together, up to 10 MB total. Contact details stay out of the import.</p>
         {candidates.length > 0 && <section className="rounded-xl border p-4">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="font-semibold">Review {candidates.length} new websites</h2>
-            <Button size="sm" variant="ghost" onClick={() => setCandidates([])}>Dismiss</Button>
+            <h2 className="font-semibold">Review {candidates.length} new {candidates.length === 1 ? "website" : "websites"}</h2>
+            <Button size="sm" variant="ghost" onClick={() => setSuggestions([])}>Dismiss</Button>
           </div>
-          <p className={muted}>Choose a company to review. These suggestions stay in this tab until you save a prospect.</p>
+          {dataForSeo > 0 && apify > 0 && <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+            <span>DataForSEO Maps {dataForSeo}</span><span>Apify Maps {apify}</span><span>Both {overlap}</span>
+          </div>}
+          <p className={muted}>Details come from the first source listed. Review the location before saving.</p>
           <div className="mt-3 max-h-56 divide-y overflow-y-auto">
-            {candidates.map(item => <button key={item.domain} className="flex w-full flex-wrap justify-between gap-2 p-2 text-left text-sm hover:bg-muted"
+            {candidates.map(({ prospect: item, sources, multiplePlaces }) => <button key={item.domain} className="flex w-full flex-wrap justify-between gap-2 p-2 text-left text-sm hover:bg-muted"
               onClick={() => setEditor({ initial: item })}>
-              <span className="min-w-0 break-all"><strong>{item.company}</strong> · {item.domain}
+              <span className="min-w-0 [overflow-wrap:anywhere]"><strong>{item.company}</strong>
+                <span className="block md:inline"><span className="hidden md:inline"> · </span>{item.domain}</span>
+                <span className="block text-xs text-muted-foreground">{sources.join(" · ")}</span>
+                {multiplePlaces && <span className="block text-xs font-medium text-amber-800 dark:text-amber-300">Multiple Maps listings share this website</span>}
                 {relatedNotice(item.domain)}</span>
-              <span>{item.market} · {item.reviews ?? "Unknown"} reviews</span>
+              <span className="min-w-0 break-words">{[item.market, item.rating !== null && item.rating + " ★",
+                item.reviews !== null && item.reviews + " reviews"].filter(Boolean).join(" · ")}</span>
             </button>)}
           </div>
         </section>}
@@ -157,7 +180,7 @@ export function SalesWorkspace() {
               <Telescope className="mx-auto h-8 w-8" />
               <h2 className="font-semibold">{rows.length ? "No matching prospects" : "Find your first prospect"}</h2>
               <p className={muted}>{rows.length ? "Try another stage or search term." :
-                "Add an owner-led business or load a completed DataForSEO Google Maps advanced JSON response. Start with expertise, growth and reputation."}</p>
+                "Start with an owner-led business and look for expertise, growth and strong reviews."}</p>
             </div> : <>
               <ul className="divide-y">
                 {shown.map(({row, score}) => <li key={row.id}>

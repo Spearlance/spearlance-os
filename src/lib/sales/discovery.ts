@@ -65,44 +65,135 @@ function field(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function candidate(item: Record<string, unknown>): Prospect | null {
-  if (item.type !== "maps_search" && item.type !== "maps_paid_item") return null;
-  const company = field(item.title);
-  const domain = normalizeDomain(field(item.domain) || field(item.url));
-  if (!company || !domain || sharedHosts.some(host => domain === host || domain.endsWith("." + host))) return null;
+type Source = "DataForSEO Maps" | "Apify Maps" | "Leads Finder" | "Company list";
+export type Suggestion = {
+  prospect: Prospect;
+  sources: Source[];
+  multiplePlaces: boolean;
+};
 
-  const address = record(item.address_info);
-  const { value, votes_count: votes, rating_type: scale, rating_max: max } = record(item.rating);
-  const fiveStar = (scale == null || scale === "Max5") && (max == null || max === 5);
-  return {
-    ...blankProspect,
-    company,
-    domain,
-    industry: field(item.category),
-    market: [field(address.city), field(address.region)].filter(Boolean).join(", "),
-    reviews: typeof votes === "number" && Number.isSafeInteger(votes) && votes >= 0 ? votes : null,
-    rating: fiveStar && typeof value === "number" && value >= 1 && value <= 5 ? value : null,
-  };
-}
+type Listing = {
+  source: Source;
+  company: unknown;
+  website: unknown;
+  industry?: unknown;
+  city?: unknown;
+  region?: unknown;
+  rating?: unknown;
+  reviews?: unknown;
+  placeId?: unknown;
+};
 
-/** Completed DataForSEO Google Maps task_get/advanced or live/advanced responses.
- * A single listing is discovery evidence only. It cannot establish a grid ranking. */
-export function discover(payload: unknown, knownDomains: string[]): Prospect[] {
-  const response = record(payload);
-  if (response.status_code !== 20000) return [];
-  const known = new Set(knownDomains.map(normalizeDomain));
-  const prospects: Prospect[] = [];
+function* mapsListings(response: Record<string, unknown>): Generator<Listing> {
+  if (response.status_code !== 20000) return;
   for (const task of list(response.tasks).map(record)) {
     if (task.status_code !== 20000) continue;
     for (const result of list(task.result).map(record)) {
       if (result.type !== "maps") continue;
-      for (const item of list(result.items)) {
-        const row = candidate(record(item));
-        if (!row || known.has(row.domain)) continue;
-        known.add(row.domain);
-        prospects.push(row);
+      for (const item of list(result.items).map(record)) {
+        if (item.type !== "maps_search" && item.type !== "maps_paid_item") continue;
+        if (item.is_closed || item.is_temporarily_closed) continue;
+        const address = record(item.address_info);
+        const { value, votes_count, rating_type, rating_max } = record(item.rating);
+        const fiveStar = (rating_type == null || rating_type === "Max5") && (rating_max == null || rating_max === 5);
+        yield {
+          source: "DataForSEO Maps", company: item.title, website: field(item.domain) || item.url,
+          city: address.city, region: address.region, industry: item.category,
+          rating: fiveStar ? value : null, reviews: votes_count, placeId: item.place_id,
+        };
       }
     }
   }
-  return prospects;
+}
+
+function* datasetListings(items: unknown[], excluded: Set<string>): Generator<Listing> {
+  for (const raw of items) {
+    const item = record(raw);
+    // An explicit exclusion in any selected dataset wins over every other
+    // suggestion for that domain, regardless of file order. Nothing is persisted.
+    const blocked = /^(?:suppressed|unsubscribed|do_not_contact|bounced|complained|opted_out)$/i;
+    if (item.do_not_contact || item.unsubscribed || item.suppressed || item.opted_out ||
+        blocked.test(field(item.status)) || blocked.test(field(item.stage))) {
+      for (const site of [item.company_domain, item.companyDomain, item.company_website, item.domain, item.website]) {
+        const domain = normalizeDomain(field(site));
+        if (domain) excluded.add(domain);
+      }
+      continue;
+    }
+    if (item.permanentlyClosed || item.temporarilyClosed || item.error) continue;
+    if (field(item.title) && (field(item.placeId) || "totalScore" in item || "reviewsCount" in item)) {
+      // The Maps URL points at the listing, never use it as the business website.
+      yield {
+        source: "Apify Maps", company: item.title, website: item.website,
+        industry: item.categoryName, city: item.city, region: item.state,
+        rating: item.totalScore, reviews: item.reviewsCount, placeId: item.placeId,
+      };
+    } else if ("company_domain" in item || "company_website" in item || "companyDomain" in item) {
+      // Leads Finder and its normalized form. Top-level city/state belong to the person.
+      yield {
+        source: "Leads Finder", company: field(item.company_name) || item.companyName,
+        website: field(item.company_domain) || field(item.companyDomain) || item.company_website,
+        industry: item.industry, city: item.company_city, region: item.company_state,
+      };
+    } else if (field(item.company_name) && !item.status && !item.stage) {
+      // Company-only projections. Avoid importing another queue's workflow records.
+      yield {
+        source: "Company list", company: item.company_name, website: field(item.domain) || item.website,
+        industry: item.industry, city: item.city, region: item.state,
+      };
+    }
+  }
+}
+
+function candidate(item: Listing): Prospect | null {
+  const company = field(item.company);
+  const domain = normalizeDomain(field(item.website));
+  if (!company || /^unknown$/i.test(company) || !domain ||
+    sharedHosts.some(host => domain === host || domain.endsWith("." + host))) return null;
+  const { reviews, rating } = item;
+  return {
+    ...blankProspect,
+    company,
+    domain,
+    industry: field(item.industry),
+    market: [field(item.city), field(item.region)].filter(Boolean).join(", "),
+    reviews: typeof reviews === "number" && Number.isSafeInteger(reviews) && reviews >= 0 ? reviews : null,
+    rating: typeof rating === "number" && rating >= 1 && rating <= 5 ? rating : null,
+  };
+}
+
+// Prefer a complete Maps listing. Never splice ratings, locations or reviews from
+// different offices into one record. Source labels are only for the local preview.
+const priority: Source[] = ["DataForSEO Maps", "Apify Maps", "Company list", "Leads Finder"];
+function completeness(row: Prospect) {
+  return Number(row.reviews !== null) + Number(row.rating !== null) + Number(!!row.market) + Number(!!row.industry);
+}
+
+export function compareDiscovery(payloads: unknown[], knownDomains: string[]): Suggestion[] {
+  const excluded = new Set(knownDomains.map(normalizeDomain));
+  const byDomain = new Map<string, { matches: Map<Source, Prospect>; places: Set<string> }>();
+  for (const payload of payloads) {
+    const listings = Array.isArray(payload) ? datasetListings(payload, excluded) : mapsListings(record(payload));
+    for (const item of listings) {
+      const prospect = candidate(item);
+      if (!prospect || excluded.has(prospect.domain)) continue;
+      const group = byDomain.get(prospect.domain) ?? { matches: new Map<Source, Prospect>(), places: new Set<string>() };
+      if (field(item.placeId)) group.places.add(field(item.placeId));
+      const previous = group.matches.get(item.source);
+      if (!previous || completeness(prospect) > completeness(previous)) group.matches.set(item.source, prospect);
+      byDomain.set(prospect.domain, group);
+    }
+  }
+  for (const domain of excluded) byDomain.delete(domain);
+  return Array.from(byDomain.values(), ({ matches, places }) => {
+    const sources = priority.filter(source => matches.has(source));
+    const maps = sources.filter(source => source === "DataForSEO Maps" || source === "Apify Maps");
+    const choices = maps.length ? maps : sources;
+    const first = choices.reduce((a, b) => completeness(matches.get(b)!) > completeness(matches.get(a)!) ? b : a);
+    return {
+      prospect: matches.get(first)!,
+      sources: [first, ...sources.filter(source => source !== first)],
+      multiplePlaces: places.size > 1,
+    };
+  });
 }

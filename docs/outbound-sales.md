@@ -10,9 +10,24 @@ Sales is an internal prospect queue at `/sales`. Admins can research a company, 
 4. Use a fictional prospect to check the review and download flow. Keep demo data out of campaigns. Production rollout requires separate approval.
 5. Disable the flag to stop reads and writes without losing opt-outs. Roll back in reverse order. The down migrations preserve populated records. Keep any downloaded CSVs private and remove obsolete copies.
 
-## Research
+## Discovery
 
-Use **New prospect** or **Import Maps JSON**. Import accepts completed DataForSEO Google Maps Advanced JSON responses up to 10 MB. It filters shared directories and known domains. Review suggestions one at a time. Only saved records persist. A single search result never fills in a grid. Related domains are flagged for manual ownership and opt-out checks. They stay separate.
+Use **New prospect** or **Import discovery JSON**. Select files together to compare their coverage in one preview. The combined limit is 10 MB. The browser reads each file locally. Only the business fields you review and save enter Sales.
+
+| Export | Format |
+| --- | --- |
+| DataForSEO Google Maps | Completed Advanced JSON response including tasks and results |
+| [Apify Google Maps Scraper](https://apify.com/compass/crawler-google-places) | JSON array of place details with a business website. Omit reviews, reviewer profiles and contact add-ons. |
+| [Apify Leads Finder](https://apify.com/code_crafter/leads-finder) | JSON array with company_name and company_domain or company_website. Normalized companyName and companyDomain also work. Only company_city and company_state describe the business. |
+| Company list | JSON array with company_name and domain or website. Optional city, state and industry. Export business columns only. |
+
+For a pilot, compare the same specialty, area and date across Maps providers. Count new websites at import time, before saving any. **Both** counts the overlap by exact normalized domain. Multiple offices can share a website. The preview flags distinct place IDs and uses a single listing, preferring the most complete Maps result, then DataForSEO on ties. Check the location and reviews before saving. Source labels and counts disappear with the preview.
+
+Shared directories, known domains and closed listings are skipped. Explicit opt-out flags on imported company rows exclude the domain from that batch. This does not synchronize suppression lists. Related sites stay separate for manual checks. Contact names and emails, ownership, revenue estimates, approval and measured positions never come from these imports.
+
+For contact research, shortlist firms after reviewing their reputation, expertise and search gaps. Limit a separate Leads Finder search to their domains and relevant titles such as owner, founder, managing partner or principal. Verify the role and qualifications on the firm's site. Check exclusions before outreach. Track cost per qualified business and confirmed decision-maker separately from raw result counts.
+
+## Research
 
 Prioritize established owner-led firms with expert credentials, hiring or expansion signals and a weak search presence. Capture the supporting profile, size and growth evidence. Label estimates. Company size, revenue and growth plans must be verified in conversation. Do not include patient information.
 
@@ -61,5 +76,6 @@ Before adding a discovery or reporting component, check GitHub for existing impl
 | --- | --- |
 | [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) and [OpenFreeMap](https://github.com/hyperknot/openfreemap) | Used for the report. Keep [printed attribution](https://openfreemap.org/) visible. On-demand map rendering is isolated from the existing client Leaflet map. |
 | [tldts](https://github.com/remusao/tldts) | Used for related domain checks, including private suffix handling for tenants on shared hosts. |
+| [Apify JavaScript client](https://github.com/apify/apify-client-js) | Use exported JSON for the pilot. Reserve the client for a future server-side collector with separate run and spend limits. Keep API tokens out of the browser. |
 | [Crawlee](https://github.com/apify/crawlee) and [Cheerio](https://github.com/cheeriojs/cheerio) | Candidates for a separate Node worker to find owner biographies, credentials and hiring evidence. Preserve source URLs and structured data. Require review before accepting an inferred claim. |
 | [DataForSEO TypeScript client](https://github.com/dataforseo/TypeScriptClient) and [Google Maps Scraper](https://github.com/gosom/google-maps-scraper) | Keep the DataForSEO input format and current rank collector. The other tool is a discovery candidate only, subject to data rights and operating cost review. No live collection enabled. |

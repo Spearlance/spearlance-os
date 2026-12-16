@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { discover, normalizeDomain, relatedSites } from "./discovery";
+import { compareDiscovery, normalizeDomain, relatedSites } from "./discovery";
 import { blankProspect } from "./types";
+
+function discover(payload: unknown, knownDomains: string[]) {
+  return compareDiscovery([payload], knownDomains).map(item => item.prospect);
+}
 
 const listing = {
   type: "maps_search", title: "Sample Dental", domain: "www.SampleDental.com",
@@ -79,5 +83,82 @@ describe("Maps discovery", () => {
       "localhost", "foo.local", "name..com", "-name.org", "ftp://test.com", "javascript:alert(1)"]) {
       expect(normalizeDomain(invalid)).toBe("");
     }
+  });
+});
+
+describe("Comparing discovery exports", () => {
+  const place = {
+    title: "Fictional Clinic", categoryName: "Physical therapist", website: "https://www.clinic.test/about",
+    city: "Concord", state: "NH", totalScore: 4.8, reviewsCount: 156, placeId: "one",
+    rank: 1, location: { lat: 10, lng: 11 }, emails: ["office@clinic.test"], reviews: [{ name: "Patient" }],
+    stage: "approved", verified: true,
+  };
+  const person = {
+    company_name: "Example Group", company_domain: "clinic.test", industry: "Healthcare",
+    company_city: "Boston", company_state: "MA", city: "Concord", state: "NH",
+    company_annual_revenue: 4500000, email: "private@clinic.test", first_name: "Sample",
+    job_title: "Owner", email_status: "validated",
+  };
+  const response = { status_code: 20000, tasks: [task({
+    ...listing, title: "Other office", domain: "clinic.test", place_id: "two",
+    address_info: { city: "Manchester", region: "NH" }, rating: { votes_count: 600 },
+  })] };
+
+  it("imports a whole Maps listing without contact, rank, approval or search coordinates", () => {
+    expect(discover([place], [])).toEqual([{
+      ...blankProspect, company: "Fictional Clinic", domain: "clinic.test", industry: "Physical therapist",
+      market: "Concord, NH", reviews: 156, rating: 4.8,
+    }]);
+  });
+
+  it("matches sources in either order and flags different places without combining office data", () => {
+    const files = [[person, person], [place, place], response];
+    const expected = [{
+      prospect: discover([place], [])[0],
+      sources: ["Apify Maps", "DataForSEO Maps", "Leads Finder"], multiplePlaces: true,
+    }];
+    expect(compareDiscovery(files, [])).toEqual(expected);
+    expect(compareDiscovery([...files].reverse(), [])).toEqual(expected);
+    expect(compareDiscovery(files, ["https://WWW.CLINIC.test/locations"])).toEqual([]);
+    expect(compareDiscovery([[place, place]], [])[0].multiplePlaces).toBe(false);
+  });
+
+  it("reads company fields from Leads Finder and normalized records without treating contacts as experts", () => {
+    expect(discover([person, { ...person, first_name: "Jane" }], [])).toEqual([{
+      ...blankProspect, company: "Example Group", domain: "clinic.test", industry: "Healthcare", market: "Boston, MA",
+    }]);
+    expect(discover([{
+      companyName: "Example Group", companyDomain: "clinic.test", firstName: "Sample", title: "CEO",
+      city: "Portsmouth", state: "NH", email: "sample@clinic.test",
+    }], [])).toEqual([{ ...blankProspect, company: "Example Group", domain: "clinic.test" }]);
+    expect(discover([{ ...person, company_domain: null, company_website: "https://company.test/about" }], [])[0].domain)
+      .toBe("company.test");
+  });
+
+  it("accepts company-only rows and ignores queue records, placeholders and email-only contacts", () => {
+    const company = { company_name: "Test Engineers", domain: "eng.test", city: "Concord", state: "NH" };
+    expect(discover([company, { ...company, domain: "other.test", status: "enriched" },
+      { ...person, company_name: "Unknown" }, { ...person, company_domain: null },
+      { company_name: "Other", email: "sample@other.test" }], []))
+      .toEqual([{ ...blankProspect, company: "Test Engineers", domain: "eng.test", market: "Concord, NH" }]);
+  });
+
+  it("honors opt-outs across files even when the same business appears on Maps first", () => {
+    for (const flags of [{ do_not_contact: true }, { status: "Unsubscribed" }, { stage: "suppressed" }, { opted_out: true }]) {
+      const denied = [{ ...person, ...flags }];
+      expect(compareDiscovery([response, [place], denied], [])).toEqual([]);
+      expect(compareDiscovery([denied, [place], response], [])).toEqual([]);
+    }
+  });
+
+  it("rejects closed and shared listings, missing websites and failed tasks", () => {
+    const incomplete = [
+      { ...place, permanentlyClosed: true }, { ...place, temporarilyClosed: true },
+      { ...place, website: null, url: "https://listed.test" }, { ...place, website: "https://instagram.com/clinic" },
+      { ...place, error: "No result" }, { ...person, company_domain: "facebook.com" }, null, 2,
+    ];
+    expect(compareDiscovery([incomplete, { ...response, status_code: 50000 }], [])).toEqual([]);
+    expect(discover([{ ...place, totalScore: 7, reviewsCount: 0 }], [])[0]).toMatchObject({ rating: null, reviews: 0 });
+    expect(discover([{ ...place, totalScore: "4.9", reviewsCount: -3 }], [])[0]).toMatchObject({ rating: null, reviews: null });
   });
 });
