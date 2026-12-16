@@ -20,7 +20,6 @@ import {
   publishedFormSchema,
   rankBand,
   runTargetLabel,
-  type GbpProfile,
   type LocalRankRun,
   splitList,
   type GbpProfile,
