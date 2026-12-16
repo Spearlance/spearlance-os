@@ -2,7 +2,7 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
-## 2026-12-16: Rank grids repeat by themselves and show who else ranks (Dev)
+## 2026-12-16: Rank grids repeat by themselves and show who else ranks
 
 - **Repeats:** measuring a grid now also sets it to run again every month (or weekly, or just once: `repeat` on `collect_local_rank_run`). The repeat uses the same Google Maps measurement, centre, size and spacing, so months compare point for point.
 - **Migration `20261224100000`:** `local_grid_monitors`, `local_grid_attempts`, `local_grid_point_results`, `local_rank_runs.monitor_id`, and a 5-minute cron that calls out only when a grid is due.
@@ -10,7 +10,8 @@ Newest first. Records what changed in the repository and in any environment.
 - **Competitors:** the first 20 listings at each point are kept, at no extra cost. Rankings lists who else ranks, and choosing one puts it on the map. Runs measured before this have none.
 - **Agent:** `set_grid_monitor` pauses or resumes a grid; `get_local_seo` gains the sections `grid_monitors` and `competitors`.
 - **Supersedes the unmerged branch `feat/local-seo-geo-grid`.** Its tables on Dev were empty and were removed with its own down script.
-- **Production, data only (approved by Garrett 2026-12-16):** the Mor Sports Group location now has its Estero address. Nothing else above is in production.
+- **Production, data only (approved by Garrett 2026-12-16):** the Mor Sports Group location now has its Estero address.
+- **Production (approved by Garrett 2026-12-16, PR #96):** migration run; `local-grid-collector`, `fulfillment-api` and `fulfillment-mcp` deployed; site and agent deployed; the 35 existing grids set to monthly, first repeat 2027-01-16 10:00 UTC (about $1.75 a month). Checked: the collector answers the scheduler's key and found nothing due. No scheduled grid has been measured in production yet, and the new agent tool has not been tried in chat.
 
 ## 2026-12-16: Rank grids are shown on a street map
 
