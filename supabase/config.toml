@@ -339,6 +339,9 @@ verify_jwt = false
 [functions.fulfillment-worker]
 verify_jwt = true
 
+[functions.local-grid-collector]
+verify_jwt = true
+
 # Relay between the Agent page and the hosted eve agent. It checks every
 # caller itself (signed-in admin).
 [functions.agent-chat]

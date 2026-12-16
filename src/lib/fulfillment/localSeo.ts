@@ -89,6 +89,7 @@ export interface LocalRankRun {
   center_lat: number | null;
   center_lng: number | null;
   collector: string | null;
+  monitor_id?: string | null;
   points_recorded: number | null;
   points_found: number | null;
   average_position: number | string | null;
@@ -231,6 +232,8 @@ export interface GridCell {
   row: number;
   col: number;
   position: number | null | undefined;
+  /** Where the point was measured; null when it has no recorded place. */
+  place: { lat: number; lng: number } | null;
   band: RankBand;
   /** What a screen reader hears for this cell. */
   label: string;
@@ -248,13 +251,14 @@ export function cellLabel(row: number, col: number, position: number | null | un
 export function buildRankGrid(rows: number, cols: number, points: GridPoint[]): GridCell[][] {
   const safeRows = Math.max(0, Math.min(15, Math.floor(rows) || 0));
   const safeCols = Math.max(0, Math.min(15, Math.floor(cols) || 0));
-  const byPlace = new Map<string, number | null>();
-  for (const p of points) byPlace.set(`${p.row_index},${p.col_index}`, toNumber(p.maps_position));
+  const byPlace = new Map(points.map((p) => [`${p.row_index},${p.col_index}`, p]));
   return Array.from({ length: safeRows }, (_, row) =>
     Array.from({ length: safeCols }, (_, col) => {
-      const key = `${row},${col}`;
-      const position = byPlace.has(key) ? (byPlace.get(key) as number | null) : undefined;
-      return { row, col, position, band: rankBand(position), label: cellLabel(row, col, position) };
+      const point = byPlace.get(`${row},${col}`);
+      const position = point ? toNumber(point.maps_position) : undefined;
+      const lat = toNumber(point?.lat);
+      const lng = toNumber(point?.lng);
+      return { row, col, position, place: lat === null || lng === null ? null : { lat, lng }, band: rankBand(position), label: cellLabel(row, col, position) };
     }),
   );
 }
@@ -293,6 +297,52 @@ export const RANK_GRID_SPACINGS = [
 ] as const;
 const RANK_SEARCH_COST_USD = 0.002;
 
+/** A grid that is measured again by itself. */
+export interface GridMonitor {
+  id: string;
+  keyword: string;
+  client_location_id: string | null;
+  gbp_profile_id: string | null;
+  grid_key: string;
+  grid_size: number;
+  schedule: "weekly" | "monthly";
+  status: "active" | "paused";
+  next_run_at: string;
+  last_error: string | null;
+}
+
+/** One business seen across a run, counted over the first 20 results at each point. */
+export interface Competitor {
+  place_id: string;
+  title: string;
+  is_target: boolean;
+  points_found: number;
+  top3: number;
+  average_position: number | string | null;
+  rating: number | string | null;
+  review_count: number | null;
+  /** "row:col" to position. */
+  ranks: Record<string, number>;
+}
+
+/** What the active repeating grids cost in a month. A weekly grid runs 4.33 times. */
+export function monthlyGridCost(monitors: GridMonitor[]): number {
+  return monitors
+    .filter((m) => m.status === "active")
+    .reduce((sum, m) => sum + m.grid_size ** 2 * RANK_SEARCH_COST_USD * (m.schedule === "weekly" ? 4.33 : 1), 0);
+}
+
+/** The run's points with another business's positions in place of the client's. */
+export function competitorPoints(points: GridPoint[], competitor: Competitor): GridPoint[] {
+  return points.map((p) => ({ ...p, maps_position: competitor.ranks[`${p.row_index}:${p.col_index}`] ?? null }));
+}
+
+export const RANK_REPEATS = [
+  { value: "monthly", label: "Every month" },
+  { value: "weekly", label: "Every week" },
+  { value: "none", label: "Just once" },
+] as const;
+
 export const rankRunCostLabel = (size: number) => `about $${(size * size * RANK_SEARCH_COST_USD).toFixed(2)}`;
 
 /** "43.2081, -71.5376" as numbers, or null when it is not a place on the map. */
@@ -309,6 +359,7 @@ export const rankRunFormSchema = z.object({
   target: z.string().min(1, "Choose the business to look for."),
   grid_size: z.string(),
   grid_spacing_m: z.string(),
+  repeat: z.enum(["monthly", "weekly", "none"]),
   center: z.string().refine((v) => v.trim() === "" || parseCentre(v) !== null, "Use latitude, longitude, such as 43.2081, -71.5376."),
 });
 export type RankRunFormValues = z.infer<typeof rankRunFormSchema>;
@@ -338,11 +389,24 @@ export function rankTargets(locations: RankLocation[], profiles: GbpProfile[]): 
   ];
 }
 
+/**
+ * Which business a run was measured for. A measured run's grid_key ends with
+ * the first 8 characters of its location or profile id.
+ */
+export function runTargetLabel(run: Pick<LocalRankRun, "grid_key" | "gbp_profile_id">, locations: RankLocation[], profiles: GbpProfile[]): string | null {
+  const tail = /:([0-9a-f]{8})$/.exec(run.grid_key ?? "")?.[1];
+  const location = tail && locations.find((l) => l.id.startsWith(tail));
+  if (location) return location.label ?? location.city ?? location.business_name;
+  const profile = profiles.find((p) => p.id === run.gbp_profile_id || (tail && p.id.startsWith(tail)));
+  return profile ? (profile.city ?? profile.business_name) : null;
+}
+
 export const rankRunFormDefaults = (targets: { value: string }[]): RankRunFormValues => ({
   keyword: "",
   target: targets.length === 1 ? targets[0].value : "",
   grid_size: "5",
   grid_spacing_m: "1600",
+  repeat: "monthly",
   center: "",
 });
 
@@ -355,6 +419,7 @@ export function rankRunInput(clientId: string, values: RankRunFormValues): Recor
     keyword: values.keyword.trim(),
     grid_size: Number(values.grid_size),
     grid_spacing_m: Number(values.grid_spacing_m),
+    repeat: values.repeat,
     ...(centre ? { center_lat: centre.lat, center_lng: centre.lng } : {}),
   };
 }
@@ -363,6 +428,7 @@ export interface RankRunResult {
   run: LocalRankRun;
   created: boolean;
   points_not_measured: number;
+  repeat_failed?: boolean;
   provider_message: string | null;
   cost_usd: number;
 }

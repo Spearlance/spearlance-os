@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/hooks/useBuyerQuestionMap";
 import { callFulfillmentApi } from "@/hooks/useTaskLifecycle";
-import type { GbpMetricReport, GbpPost, GbpProfile, GridPoint, LocalRankRun, LocalSeoData, RankLocation, RankRunResult } from "@/lib/fulfillment/localSeo";
+import type { Competitor, GridMonitor, GbpMetricReport, GbpPost, GbpProfile, GridPoint, LocalRankRun, LocalSeoData, RankLocation, RankRunResult } from "@/lib/fulfillment/localSeo";
 
 const PAGE_LIMIT = 200;
 /** A screen never asks for more than this many pages of one section (5,000 records). */
@@ -84,6 +84,29 @@ export function useRankRunPoints(clientId: string | undefined, runId: string | n
   });
 }
 
+/** The grids that repeat by themselves. */
+export function useGridMonitors(clientId: string | undefined) {
+  return useQuery({
+    queryKey: [...localSeoQueryKey(clientId), "grid-monitors"] as const,
+    queryFn: () => fetchApiSection<GridMonitor>("get_local_seo", { client_id: clientId, section: "grid_monitors" }, "grid_monitors"),
+    enabled: !!clientId,
+    retry: false,
+  });
+}
+
+/** Who ranks across one run. Empty for runs measured before listings were kept. */
+export function useRunCompetitors(clientId: string | undefined, runId: string | null) {
+  return useQuery({
+    queryKey: [...localSeoQueryKey(clientId), "run-competitors", runId] as const,
+    queryFn: async () =>
+      (await callFulfillmentApi<{ competitors?: Competitor[] }>("get_local_seo", { client_id: clientId as string, section: "competitors", run_id: runId as string }))
+        .competitors ?? [],
+    enabled: !!clientId && !!runId,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+}
+
 /** One write operation of the Fulfillment API; the module's records are reloaded after it. */
 export function useFulfillmentWrite<TResult = Record<string, unknown>>(
   operation: string,
@@ -121,6 +144,9 @@ export function useRankLocations(clientId: string | undefined) {
 /** Measures a rank grid now. Paid: each grid point is one search. */
 export const useCollectRankRun = (clientId: string | undefined) =>
   useFulfillmentWrite<RankRunResult>("collect_local_rank_run", localSeoQueryKey(clientId));
+
+export const useSetGridMonitor = (clientId: string | undefined) =>
+  useFulfillmentWrite<{ monitor: GridMonitor }>("set_grid_monitor", localSeoQueryKey(clientId));
 
 export const useSaveGbpPost = (clientId: string | undefined) =>
   useFulfillmentWrite<{ post: GbpPost; created: boolean; changed: boolean }>("upsert_gbp_post", localSeoQueryKey(clientId));

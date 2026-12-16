@@ -1,18 +1,20 @@
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
 import { Grid3x3, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useRankLocations, useRankRunPoints } from "@/hooks/useLocalSeo";
+import { useGridMonitors, useRankLocations, useRankRunPoints, useRunCompetitors } from "@/hooks/useLocalSeo";
 import {
   RANK_BANDS,
   RANK_BAND_LABELS,
   averagePositionLabel,
   bandCounts,
   buildRankGrid,
+  competitorPoints,
   foundShare,
   gridSizeLabel,
   rankTargets,
+  runTargetLabel,
   type GbpProfile,
   type GridCell,
   type LocalRankRun,
@@ -25,8 +27,13 @@ import { ExternalAddress } from "../shared/DetailPanel";
 import { VerificationBadge } from "../shared/badges";
 import { EmptyCard } from "../shared/states";
 import { InlineError } from "../work/badges";
+import { Competitors } from "./Competitors";
+import { GridMonitors } from "./GridMonitors";
 import { RankRunForm } from "./RankRunForm";
 import { linkButton } from "./common";
+
+// The map library is loaded only when a grid is shown.
+const RankMap = lazy(() => import("./RankMap"));
 
 /**
  * Each band has its own colour, border style and text, so the grid reads
@@ -56,17 +63,26 @@ const cellText = (cell: GridCell) =>
 
 const cellBox = "flex h-9 w-9 items-center justify-center rounded border text-xs tabular-nums";
 
-function RankGrid({ run, clientId }: { run: LocalRankRun; clientId: string | undefined }) {
+function RankGrid({ run, clientId, target }: { run: LocalRankRun; clientId: string | undefined; target: string | null }) {
   const points = useRankRunPoints(clientId, run.id);
-  const grid = useMemo(() => buildRankGrid(run.grid_rows, run.grid_cols, points.data ?? []), [run, points.data]);
+  const measuredHere = run.collector === "dataforseo-maps-grid";
+  const competitors = useRunCompetitors(clientId, measuredHere ? run.id : null);
+  const [rivalId, setRivalId] = useState<string | null>(null);
+  const rival = competitors.data?.find((c) => c.place_id === rivalId && !c.is_target);
+  const shown = useMemo(() => (rival ? competitorPoints(points.data ?? [], rival) : points.data ?? []), [points.data, rival]);
+  const grid = useMemo(() => buildRankGrid(run.grid_rows, run.grid_cols, shown), [run, shown]);
   const counts = useMemo(() => bandCounts(grid), [grid]);
-  const name = `Rank grid for "${run.keyword}" on ${formatDate(run.snapshot_date)}`;
+  const markers = useMemo(
+    () => grid.flat().flatMap((c) => (c.place ? [{ ...c.place, text: cellText(c), label: c.label, className: BAND_STYLES[c.band] }] : [])),
+    [grid],
+  );
+  const name = `Rank grid for "${run.keyword}" on ${formatDate(run.snapshot_date)}${rival ? `: ${rival.title}` : ""}`;
 
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base">
-          Grid for "{run.keyword}", {formatDate(run.snapshot_date)}
+          Grid for "{run.keyword}"{target ? `, ${target}` : ""}, {formatDate(run.snapshot_date)}
         </CardTitle>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span>Grid {gridSizeLabel(run)}</span>
@@ -87,6 +103,16 @@ function RankGrid({ run, clientId }: { run: LocalRankRun; clientId: string | und
           <InlineError message={fulfillmentErrorMessage(points.error)} />
         ) : (
           <>
+            {rival && (
+              <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                <span>
+                  Showing <strong>{rival.title}</strong>. "Not found" here means not in the first 20.
+                </span>
+                <button type="button" onClick={() => setRivalId(null)} className={linkButton}>
+                  Back to the client
+                </button>
+              </p>
+            )}
             <ul aria-label="Legend" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
               {RANK_BANDS.map((band) => (
                 <li key={band} className="flex items-center gap-2">
@@ -99,29 +125,40 @@ function RankGrid({ run, clientId }: { run: LocalRankRun; clientId: string | und
                 </li>
               ))}
             </ul>
-            <div className="max-w-full overflow-x-auto">
-              <table aria-label={name} className="border-separate border-spacing-1">
-                <tbody>
-                  {grid.map((row, r) => (
-                    <tr key={r}>
-                      {row.map((cell) => (
-                        <td key={cell.col} className="p-0">
-                          <div className={cn(cellBox, BAND_STYLES[cell.band])} title={cell.label} data-band={cell.band}>
-                            <span aria-hidden="true">{cellText(cell)}</span>
-                            <span className="sr-only">{cell.label}</span>
-                          </div>
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {markers.length > 0 && (
+              <Suspense fallback={<div className="h-[440px] w-full rounded-md border bg-muted" aria-busy="true" />}>
+                <RankMap markers={markers} name={name} />
+              </Suspense>
+            )}
+            <details open={markers.length === 0}>
+              <summary className="cursor-pointer text-sm text-muted-foreground">Show as a plain grid</summary>
+              <div className="mt-2 max-w-full overflow-x-auto">
+                <table aria-label={name} className="border-separate border-spacing-1">
+                  <tbody>
+                    {grid.map((row, r) => (
+                      <tr key={r}>
+                        {row.map((cell) => (
+                          <td key={cell.col} className="p-0">
+                            <div className={cn(cellBox, BAND_STYLES[cell.band])} title={cell.label} data-band={cell.band}>
+                              <span aria-hidden="true">{cellText(cell)}</span>
+                              <span className="sr-only">{cell.label}</span>
+                            </div>
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
             <p className="text-xs text-muted-foreground">
-              Each cell is one measured point, placed by its row and column in the grid. The number is the position the business was
+              Each marker is one place a search was run from. The number is the position the business was
               found at. "Not found" means the point was measured and the business did not appear. "Not measured" means
               no result was recorded for that point.{run.data_source === "dataforseo" ? " North is at the top." : ""}
             </p>
+            {measuredHere && (
+              <Competitors query={competitors} run={run} selectedId={rival?.place_id ?? null} onSelect={setRivalId} />
+            )}
           </>
         )}
       </CardContent>
@@ -142,6 +179,14 @@ export function RankingsTab({
   const [measuring, setMeasuring] = useState(false);
   const locations = useRankLocations(clientId);
   const targets = rankTargets(locations.data ?? [], profiles);
+  const monitors = useGridMonitors(clientId);
+  const repeating = (
+    <GridMonitors
+      clientId={clientId}
+      query={monitors}
+      nameOf={(m) => (targets.length > 1 ? runTargetLabel(m, locations.data ?? [], profiles) : null)}
+    />
+  );
 
   const measure = measuring ? (
     <RankRunForm
@@ -171,6 +216,7 @@ export function RankingsTab({
     return (
       <div className="space-y-4">
         {measure}
+        {repeating}
         <EmptyCard>
           No local rank grids are recorded for this client yet. Each run will appear here with its keyword, date, grid
           size and the position found at every point.
@@ -179,12 +225,15 @@ export function RankingsTab({
     );
   }
 
+  const targetOf = (run: LocalRankRun) => runTargetLabel(run, locations.data ?? [], profiles);
+  const severalTargets = targets.length > 1;
   // The latest run is shown until a person picks another.
   const selected = runs.find((r) => r.id === selectedId) ?? runs[0];
 
   return (
     <div className="space-y-4">
       {measure}
+      {repeating}
       <p className="text-xs text-muted-foreground">
         {runs.length} {runs.length === 1 ? "run" : "runs"} recorded, newest first. Select a keyword to see its grid.
       </p>
@@ -194,6 +243,7 @@ export function RankingsTab({
           <TableHeader>
             <TableRow>
               <TableHead scope="col" className="h-10 px-3">Keyword</TableHead>
+              {severalTargets && <TableHead scope="col" className="h-10 whitespace-nowrap px-3">Location</TableHead>}
               <TableHead scope="col" className="h-10 whitespace-nowrap px-3">Date</TableHead>
               <TableHead scope="col" className="h-10 whitespace-nowrap px-3">Grid</TableHead>
               <TableHead scope="col" className="h-10 whitespace-nowrap px-3 text-right">Avg. position</TableHead>
@@ -211,6 +261,7 @@ export function RankingsTab({
                       {run.keyword}
                     </button>
                   </th>
+                  {severalTargets && <TableCell className="whitespace-nowrap px-3 py-2.5">{targetOf(run) ?? NOT_RECORDED}</TableCell>}
                   <TableCell className="whitespace-nowrap px-3 py-2.5">{formatDate(run.snapshot_date)}</TableCell>
                   <TableCell className="whitespace-nowrap px-3 py-2.5">{gridSizeLabel(run)}</TableCell>
                   <TableCell className="px-3 py-2.5 text-right tabular-nums">{averagePositionLabel(run.average_position)}</TableCell>
@@ -224,7 +275,7 @@ export function RankingsTab({
           </TableBody>
         </Table>
       </div>
-      <RankGrid key={selected.id} run={selected} clientId={clientId} />
+      <RankGrid key={selected.id} run={selected} clientId={clientId} target={severalTargets ? targetOf(selected) : null} />
     </div>
   );
 }

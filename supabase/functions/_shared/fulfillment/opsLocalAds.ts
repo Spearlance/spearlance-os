@@ -57,7 +57,7 @@ const provenance = {
   verification_status: z.enum(VERIFICATION).optional(),
 };
 
-const LOCAL_SECTIONS = ["summary", "profiles", "posts", "rank_runs", "metrics"] as const;
+const LOCAL_SECTIONS = ["summary", "profiles", "posts", "rank_runs", "competitors", "grid_monitors", "metrics"] as const;
 const GBP_STATUS = ["verified", "unverified", "suspended", "needs_access", "unknown"] as const;
 const POST_STATES = ["draft", "ready_for_review", "approved", "published", "rejected"] as const;
 // What an agent account may ask for. Approving, rejecting and recording a
@@ -257,6 +257,7 @@ const schemas = {
     grid_spacing_m: z.number().int().min(100).max(20_000),
     center_lat: z.number().min(-85).max(85).optional(),
     center_lng: z.number().min(-180).max(180).optional(),
+    repeat: z.enum(["monthly", "weekly", "none"]).default("monthly"),
   }).strict()
     .refine((v) => (v.center_lat === undefined) === (v.center_lng === undefined), {
       message: "Give both center_lat and center_lng, or neither.",
@@ -266,6 +267,7 @@ const schemas = {
       message: "Give gbp_profile_id or client_location_id, not both.",
       path: ["gbp_profile_id"],
     }),
+  set_grid_monitor: z.object({ client_id: uuid, monitor_id: uuid, action: z.enum(["pause", "resume"]) }).strict(),
   record_gbp_metrics: z.object({
     client_id: uuid,
     gbp_profile_id: uuid,
@@ -388,7 +390,9 @@ const PROFILE_COLUMNS =
 const POST_COLUMNS =
   "id, gbp_profile_id, record_key, post_type, gbp_post_content, cta_type, cta_url, landing_page_id, state, submitted_by, submitted_at, decided_by, decided_at, decision_note, gbp_post_id, published_url, published_date, published_recorded_by, published_recorded_at, evidence_notes, data_source, source_url, created_by, created_at, updated_at";
 const RUN_COLUMNS =
-  "id, keyword, keyword_id, gbp_profile_id, snapshot_date, grid_key, grid_rows, grid_cols, grid_spacing_m, center_lat, center_lng, geo_grid_run_id, collector, points_recorded, points_found, average_position, best_position, report_url, data_source, source_url, last_verified_at, verification_status, updated_at";
+  "id, keyword, keyword_id, gbp_profile_id, snapshot_date, grid_key, grid_rows, grid_cols, grid_spacing_m, center_lat, center_lng, geo_grid_run_id, collector, monitor_id, points_recorded, points_found, average_position, best_position, report_url, data_source, source_url, last_verified_at, verification_status, updated_at";
+const MONITOR_COLUMNS =
+  "id, keyword, client_location_id, gbp_profile_id, grid_key, center_lat, center_lng, grid_size, grid_spacing_m, schedule, status, next_run_at, last_run_at, last_error";
 const POINT_COLUMNS = "row_index, col_index, lat, lng, maps_position";
 const METRIC_REPORT_COLUMNS =
   "id, gbp_profile_id, reporting_month, gbp_calls, gbp_direction_requests, gbp_website_clicks, gbp_profile_views, gbp_searches, review_count, average_rating, report_url, data_source, source_url, last_verified_at, verification_status, updated_at";
@@ -514,6 +518,18 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
         if (error) throw h.upstream("gbp_posts", error);
         const page = paged(data, offset, input.limit);
         return { section: "posts", posts: page.rows, next_cursor: page.next_cursor, note: "A post is published only when a person records it. Nothing is sent to Google." };
+      }
+      case "competitors": {
+        if (!input.run_id) h.fail("INVALID_INPUT", "Give run_id: competitors are read one run at a time.");
+        const result = await h.call(caller, "fulfillment_run_competitors", { _client_id: clientId, _run_id: input.run_id });
+        return { section: "competitors", ...result, note: "Counted over the first 20 results at each point. Empty for runs measured before listings were kept." };
+      }
+      case "grid_monitors": {
+        const { data, error } = (await db.from("local_grid_monitors").select(MONITOR_COLUMNS).eq("client_id", clientId)
+          .order("keyword").order("id").range(offset, end)) as Query;
+        if (error) throw h.upstream("local_grid_monitors", error);
+        const page = paged(data, offset, input.limit);
+        return { section: "grid_monitors", grid_monitors: page.rows, next_cursor: page.next_cursor };
       }
       case "rank_runs": {
         if (input.include_points && !input.run_id) {
@@ -863,13 +879,30 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
       _data_source: "dataforseo",
       _verification_status: "provider_reported",
     });
+    // The paid result is saved by now, so a problem here is reported, not thrown.
+    const finished = await h.call(caller, "fulfillment_finish_measured_grid", {
+      _client_id: i.client_id,
+      _run_id: (saved.run as Row).id,
+      _listings: measured.listings,
+      _client_location_id: i.client_location_id ?? null,
+      _schedule: i.repeat === "none" ? null : i.repeat,
+    }).catch((e: unknown) => {
+      console.error("[fulfillment] finish measured grid:", e);
+      return null;
+    });
     return {
       ...saved,
+      monitor: finished?.monitor ?? null,
+      repeat_failed: finished === null && i.repeat !== "none",
       points_not_measured: measured.failed,
       provider_message: measured.error?.message ?? null,
       place_id: placeId,
       cost_usd: Math.round(cost * 1e4) / 1e4,
     };
+  }
+
+  function setGridMonitor(caller: OpsCaller, i: In<"set_grid_monitor">) {
+    return h.call(caller, "fulfillment_set_grid_monitor", { _client_id: i.client_id, _monitor_id: i.monitor_id, _action: i.action });
   }
 
   function recordGbpMetrics(caller: OpsCaller, i: In<"record_gbp_metrics">) {
@@ -1225,7 +1258,7 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
     },
     {
       name: "collect_local_rank_run",
-      description: "Measure now where a business ranks on Google Maps for ONE keyword, from every point of a square grid, and save the result. Paid: $0.002 a point, so 3x3 is $0.02, 5x5 $0.05 and 7x7 $0.10. Run it only when a person asks for a measurement; to answer how a client ranks, read get_local_seo (section rank_runs) first. Takes 10 to 60 seconds. The same keyword and grid is measured once a day. Keep the size and spacing of earlier runs so they can be compared. A point that could not be measured is not the same as not found.",
+      description: "Measure now where a business ranks on Google Maps for ONE keyword, from every point of a square grid, and save the result. Paid: $0.002 a point, so 3x3 is $0.02, 5x5 $0.05 and 7x7 $0.10. The grid then repeats every month by itself at the same price, unless repeat says otherwise. Run it only when a person asks for a measurement; to answer how a client ranks, read get_local_seo (section rank_runs) first. Takes 10 to 60 seconds. The same keyword and grid is measured once a day. Keep the size and spacing of earlier runs so they can be compared. A point that could not be measured is not the same as not found.",
       annotations: { ...WRITE_TOOL, openWorldHint: true },
       inputSchema: {
         type: "object",
@@ -1238,14 +1271,30 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
           grid_spacing_m: { type: "integer", minimum: 100, maximum: 20000, description: "Metres between points. 1600 is usual; 3200 to 8000 for a wide service area." },
           center_lat: { type: "number", minimum: -85, maximum: 85, description: "Only to set the centre by hand. Left out, the last run's centre or the listing's place is used." },
           center_lng: { type: "number", minimum: -180, maximum: 180 },
+          repeat: { type: "string", enum: ["monthly", "weekly", "none"], default: "monthly", description: "none for a one-off." },
         },
         required: ["client_id", "keyword", "grid_size", "grid_spacing_m"],
         additionalProperties: false,
       },
     },
     {
+      name: "set_grid_monitor",
+      description: "Stop a rank grid from repeating (pause), or let it repeat again (resume). Its past runs stay. Resuming spends nothing at once unless a run is overdue. Find the monitor id with get_local_seo, section grid_monitors.",
+      annotations: WRITE_TOOL,
+      inputSchema: {
+        type: "object",
+        properties: {
+          client_id: clientIdProp,
+          monitor_id: idProp("The repeating grid, from get_local_seo section grid_monitors."),
+          action: { type: "string", enum: ["pause", "resume"] },
+        },
+        required: ["client_id", "monitor_id", "action"],
+        additionalProperties: false,
+      },
+    },
+    {
       name: "get_local_seo",
-      description: "Read one section of a client's Local SEO records: summary, profiles (Google Business Profile records with linked service areas and pages), posts (drafts and their review state), rank_runs (local rank grids; give run_id with include_points for one run's points) or metrics (monthly profile figures). Read-only. Needs an active Local SEO module. These are stored records: nothing is read from Google. A null figure or position means not reported or not found, never zero.",
+      description: "Read one section of a client's Local SEO records: summary, profiles (Google Business Profile records with linked service areas and pages), posts (drafts and their review state), rank_runs (local rank grids; give run_id with include_points for one run's points), competitors (who else ranks across one run; needs run_id), grid_monitors (grids that repeat by themselves: schedule, next run, last problem) or metrics (monthly profile figures). Read-only. Needs an active Local SEO module. These are stored records: nothing is read from Google. A null figure or position means not reported or not found, never zero.",
       annotations: READ_TOOL,
       inputSchema: {
         type: "object",
@@ -1255,7 +1304,7 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
           gbp_profile_id: idProp("Only records of this profile."),
           state: { type: "string", enum: [...POST_STATES], description: "posts only." },
           keyword_id: idProp("rank_runs only: runs for this keyword."),
-          run_id: idProp("rank_runs only: one run."),
+          run_id: idProp("rank_runs or competitors: one run."),
           include_points: { type: "boolean", default: false, description: "rank_runs only, with run_id: also return that run's grid points (at most 225)." },
           from: dateProp("rank_runs: earliest run date. metrics: earliest month."),
           to: dateProp("rank_runs: latest run date. metrics: latest month."),
@@ -1578,6 +1627,7 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
       set_gbp_post_state: setGbpPostState,
       record_local_rank_run: recordLocalRankRun,
       collect_local_rank_run: collectLocalRankRun,
+      set_grid_monitor: setGridMonitor,
       list_client_locations: async (caller: OpsCaller, i: In<"list_client_locations">) => ({ locations: (await clientLocations(caller, i.client_id)).locations }),
       save_client_location: saveClientLocation,
       find_google_listing: findGoogleListing,
