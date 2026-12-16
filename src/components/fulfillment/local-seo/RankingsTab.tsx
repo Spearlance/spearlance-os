@@ -3,13 +3,14 @@ import { Grid3x3, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useRankLocations, useRankRunPoints } from "@/hooks/useLocalSeo";
+import { useGridMonitors, useRankLocations, useRankRunPoints, useRunCompetitors } from "@/hooks/useLocalSeo";
 import {
   RANK_BANDS,
   RANK_BAND_LABELS,
   averagePositionLabel,
   bandCounts,
   buildRankGrid,
+  competitorPoints,
   foundShare,
   gridSizeLabel,
   rankTargets,
@@ -26,6 +27,8 @@ import { ExternalAddress } from "../shared/DetailPanel";
 import { VerificationBadge } from "../shared/badges";
 import { EmptyCard } from "../shared/states";
 import { InlineError } from "../work/badges";
+import { Competitors } from "./Competitors";
+import { GridMonitors } from "./GridMonitors";
 import { RankRunForm } from "./RankRunForm";
 import { linkButton } from "./common";
 
@@ -62,13 +65,18 @@ const cellBox = "flex h-9 w-9 items-center justify-center rounded border text-xs
 
 function RankGrid({ run, clientId, target }: { run: LocalRankRun; clientId: string | undefined; target: string | null }) {
   const points = useRankRunPoints(clientId, run.id);
-  const grid = useMemo(() => buildRankGrid(run.grid_rows, run.grid_cols, points.data ?? []), [run, points.data]);
+  const measuredHere = run.collector === "dataforseo-maps-grid";
+  const competitors = useRunCompetitors(clientId, measuredHere ? run.id : null);
+  const [rivalId, setRivalId] = useState<string | null>(null);
+  const rival = competitors.data?.find((c) => c.place_id === rivalId && !c.is_target);
+  const shown = useMemo(() => (rival ? competitorPoints(points.data ?? [], rival) : points.data ?? []), [points.data, rival]);
+  const grid = useMemo(() => buildRankGrid(run.grid_rows, run.grid_cols, shown), [run, shown]);
   const counts = useMemo(() => bandCounts(grid), [grid]);
   const markers = useMemo(
     () => grid.flat().flatMap((c) => (c.place ? [{ ...c.place, text: cellText(c), label: c.label, className: BAND_STYLES[c.band] }] : [])),
     [grid],
   );
-  const name = `Rank grid for "${run.keyword}" on ${formatDate(run.snapshot_date)}`;
+  const name = `Rank grid for "${run.keyword}" on ${formatDate(run.snapshot_date)}${rival ? `: ${rival.title}` : ""}`;
 
   return (
     <Card>
@@ -95,6 +103,16 @@ function RankGrid({ run, clientId, target }: { run: LocalRankRun; clientId: stri
           <InlineError message={fulfillmentErrorMessage(points.error)} />
         ) : (
           <>
+            {rival && (
+              <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                <span>
+                  Showing <strong>{rival.title}</strong>. "Not found" here means not in the first 20.
+                </span>
+                <button type="button" onClick={() => setRivalId(null)} className={linkButton}>
+                  Back to the client
+                </button>
+              </p>
+            )}
             <ul aria-label="Legend" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
               {RANK_BANDS.map((band) => (
                 <li key={band} className="flex items-center gap-2">
@@ -138,6 +156,9 @@ function RankGrid({ run, clientId, target }: { run: LocalRankRun; clientId: stri
               found at. "Not found" means the point was measured and the business did not appear. "Not measured" means
               no result was recorded for that point.{run.data_source === "dataforseo" ? " North is at the top." : ""}
             </p>
+            {measuredHere && (
+              <Competitors query={competitors} run={run} selectedId={rival?.place_id ?? null} onSelect={setRivalId} />
+            )}
           </>
         )}
       </CardContent>
@@ -158,6 +179,14 @@ export function RankingsTab({
   const [measuring, setMeasuring] = useState(false);
   const locations = useRankLocations(clientId);
   const targets = rankTargets(locations.data ?? [], profiles);
+  const monitors = useGridMonitors(clientId);
+  const repeating = (
+    <GridMonitors
+      clientId={clientId}
+      query={monitors}
+      nameOf={(m) => (targets.length > 1 ? runTargetLabel(m, locations.data ?? [], profiles) : null)}
+    />
+  );
 
   const measure = measuring ? (
     <RankRunForm
@@ -187,6 +216,7 @@ export function RankingsTab({
     return (
       <div className="space-y-4">
         {measure}
+        {repeating}
         <EmptyCard>
           No local rank grids are recorded for this client yet. Each run will appear here with its keyword, date, grid
           size and the position found at every point.
@@ -203,6 +233,7 @@ export function RankingsTab({
   return (
     <div className="space-y-4">
       {measure}
+      {repeating}
       <p className="text-xs text-muted-foreground">
         {runs.length} {runs.length === 1 ? "run" : "runs"} recorded, newest first. Select a keyword to see its grid.
       </p>

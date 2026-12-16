@@ -142,6 +142,37 @@ export function rankOf(items: MapsItem[], placeId: string): number | null {
   return typeof rank === "number" && rank >= 1 && rank <= 100 ? rank : null;
 }
 
+/** Who ranks at one point: the first 20 unpaid listings. */
+export interface PointListings {
+  row: number;
+  col: number;
+  items: {
+    position: number;
+    title: string;
+    place_id: string;
+    category: string | null;
+    rating: number | null;
+    review_count: number | null;
+    is_target: boolean;
+  }[];
+}
+
+export function topListings(items: MapsItem[], placeId: string): PointListings["items"] {
+  return (listings(items) as Listing[]).flatMap((i) =>
+    i.place_id && i.title && typeof i.rank_group === "number" && i.rank_group >= 1 && i.rank_group <= 20
+      ? [{
+        position: i.rank_group,
+        title: i.title,
+        place_id: i.place_id,
+        category: i.category ?? null,
+        rating: i.rating?.value ?? null,
+        review_count: i.rating?.votes_count ?? null,
+        is_target: i.place_id === placeId,
+      }]
+      : []
+  );
+}
+
 const domainOf = (value: string | null | undefined) =>
   (value ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#:].*$/, "");
 const phoneOf = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "").slice(-10);
@@ -280,9 +311,10 @@ export async function measureGrid(
   placeId: string,
   spots: GridSpot[],
   fetcher: typeof fetch = fetch,
-): Promise<{ points: MeasuredPoint[]; failed: number; cost: number; error: RankProviderError | null }> {
+): Promise<{ points: MeasuredPoint[]; listings: PointListings[]; failed: number; cost: number; error: RankProviderError | null }> {
   const signal = AbortSignal.timeout(RUN_DEADLINE_MS);
   const points: MeasuredPoint[] = [];
+  const seen: PointListings[] = [];
   let cost = 0;
   let next = 0;
   let error: RankProviderError | null = null;
@@ -300,6 +332,7 @@ export async function measureGrid(
         );
         cost += found.cost;
         points.push({ ...spot, rank: rankOf(found.items, placeId) });
+        seen.push({ row: spot.row, col: spot.col, items: topListings(found.items, placeId) });
       } catch (e) {
         const failure = e instanceof RankProviderError ? e : new RankProviderError("DataForSEO could not run the search.");
         if (!error?.fatal) error = failure;
@@ -308,5 +341,5 @@ export async function measureGrid(
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, spots.length) }, worker));
   points.sort((a, b) => a.row - b.row || a.col - b.col);
-  return { points, failed: spots.length - points.length, cost: Math.round(cost * 1e4) / 1e4, error };
+  return { points, listings: seen, failed: spots.length - points.length, cost: Math.round(cost * 1e4) / 1e4, error };
 }

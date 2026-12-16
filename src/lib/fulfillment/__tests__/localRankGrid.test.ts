@@ -126,6 +126,13 @@ describe("measuring", () => {
     expect(result.points.map((p) => [p.row, p.col])).toEqual(spots.map((p) => [p.row, p.col]));
   });
 
+  it("keeps the first 20 listings of each point and marks the client's", async () => {
+    const f = fetcher(() => answer([item("a", 1, { title: "Rival" }), item("b", 2, { title: "Us" }), item("c", 21, { title: "Far" }), item("d", 3)]));
+    const { listings } = await measureGrid(CREDS, "roofer", "b", spots.slice(0, 1), f);
+    expect(listings).toHaveLength(1);
+    expect(listings[0].items.map((i) => [i.position, i.title, i.is_target])).toEqual([[1, "Rival", false], [2, "Us", true]]);
+  });
+
   it("searches from the point itself and is not limited to the visible map", async () => {
     const tasks: Record<string, unknown>[] = [];
     const f = fetcher((task) => {

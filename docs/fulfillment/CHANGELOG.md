@@ -2,6 +2,16 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-16: Rank grids repeat by themselves and show who else ranks (Dev)
+
+- **Repeats:** measuring a grid now also sets it to run again every month (or weekly, or just once: `repeat` on `collect_local_rank_run`). The repeat uses the same Google Maps measurement, centre, size and spacing, so months compare point for point.
+- **Migration `20261224100000`:** `local_grid_monitors`, `local_grid_attempts`, `local_grid_point_results`, `local_rank_runs.monitor_id`, and a 5-minute cron that calls out only when a grid is due.
+- **New Edge Function `local-grid-collector`** (service role only). A run that measures under 80% of its points is not saved: the reason is kept on the grid and it is tried again in a day. Scheduled runs stop for the month once they cost `GRID_MONTHLY_BUDGET_USD` (default 25). A client without active Local SEO is skipped.
+- **Competitors:** the first 20 listings at each point are kept, at no extra cost. Rankings lists who else ranks, and choosing one puts it on the map. Runs measured before this have none.
+- **Agent:** `set_grid_monitor` pauses or resumes a grid; `get_local_seo` gains the sections `grid_monitors` and `competitors`.
+- **Supersedes the unmerged branch `feat/local-seo-geo-grid`.** Its tables on Dev were empty and were removed with its own down script.
+- **Production, data only (approved by Garrett 2026-12-16):** the Mor Sports Group location now has its Estero address. Nothing else above is in production.
+
 ## 2026-12-16: Rank grids are shown on a street map
 
 - **Local SEO, Rankings:** each measured point is drawn at its own coordinates on an OpenStreetMap map (Leaflet, loaded only when a grid is shown). The plain grid stays under "Show as a plain grid".
