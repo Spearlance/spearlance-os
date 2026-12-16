@@ -19,6 +19,8 @@ import {
   profileInput,
   publishedFormSchema,
   rankBand,
+  runTargetLabel,
+  type LocalRankRun,
   splitList,
   type GbpProfile,
 } from "../localSeo";
@@ -73,6 +75,21 @@ describe("buildRankGrid", () => {
     expect(buildRankGrid(40, 40, []).length).toBe(15);
     expect(buildRankGrid(40, 40, [])[0].length).toBe(15);
     expect(buildRankGrid(-1, 3, [])).toEqual([]);
+  });
+});
+
+describe("runTargetLabel", () => {
+  const locations = [
+    { id: "68031ba5-f7b7-412f-a45a-21e4a64d6918", label: "Lake Worth", business_name: null, city: "Greenacres", google_place_id: "a" },
+    { id: "db2e8e8a-6431-4b64-befc-556ec54d434f", label: "Boca Raton", business_name: null, city: null, google_place_id: "b" },
+  ];
+  const profiles = [{ id: "g1", business_name: "Acme", city: "Concord" }] as GbpProfile[];
+  const run = (over: Partial<LocalRankRun>) => ({ grid_key: null, gbp_profile_id: null, ...over }) as LocalRankRun;
+
+  it("names the location or profile a run was measured for", () => {
+    expect(runTargetLabel(run({ grid_key: "dfs:5x5@26.34945,-80.15489/1600:db2e8e8a" }), locations, profiles)).toBe("Boca Raton");
+    expect(runTargetLabel(run({ gbp_profile_id: "g1" }), locations, profiles)).toBe("Concord");
+    expect(runTargetLabel(run({ grid_key: "5x5@26.3,-80.1/1600" }), locations, profiles)).toBeNull();
   });
 });
 
