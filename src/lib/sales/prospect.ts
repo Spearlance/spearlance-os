@@ -84,9 +84,7 @@ function compose(p: Prospect, points: SiteRank[], organic: number, mentions: num
     subjectLine: `Finding ${company}${showCity ? " in " + city : ""}`,
     observations: opening + searchStory(p, points, organic, mentions, prompts),
     caseStudy: p.proof.trim().replace(/\s+/g, " "),
-    closing: p.recommendation.trim()
-      ? "I put together a full report on how you show up in local Google searches and ChatGPT, including what I’d fix first. Want me to send it over?"
-      : "Can I send you the full report on how you show up in local Google searches and ChatGPT?",
+    closing: "Can I send you the full report I put together on how you show up in local Google searches and ChatGPT? Reply “yes” and I’ll send it over.",
   };
 }
 

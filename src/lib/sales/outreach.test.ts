@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { exampleCampaign, exampleSnapshot } from "./campaignExample";
 import { locationsFromGrid } from "./locations";
 import { planInstantlyImport, planOutreach, responsePlan, type Campaign, type Research, type Snapshot } from "./outreach";
 import { blankProspect, type Prospect } from "./types";
@@ -53,7 +54,23 @@ describe("Unattended outreach planning", () => {
     const variables = payload.leads[0].custom_variables;
     expect(variables.observations).toContain("physical therapy");
     expect(variables.caseStudy).toBe(campaign.caseStudy);
+    expect(variables.caseStudy).not.toContain("Progressive Pediatric Therapy");
     expect(JSON.stringify(variables)).not.toMatch(/https?:|\.test|@|43\.2022|Untrusted|Private|clinicians/);
+  });
+
+  it("uses the published therapy results and a link-free reply request in the example import", () => {
+    const plan = planOutreach(exampleCampaign, exampleSnapshot());
+    const { leads } = planInstantlyImport(plan);
+    expect(leads).toHaveLength(2);
+    for (const { custom_variables: fields } of leads) {
+      expect(fields.caseStudy).toContain("Progressive Pediatric Therapy");
+      expect(fields.caseStudy).toContain("In six months, they got 97% more clicks from local searches that didn’t include their name");
+      expect(fields.caseStudy).toContain("New patient inquiries grew 43%, excluding ads");
+      expect(fields.caseStudy).toContain("finalist for local SEO at the 2026 Search Engine Land Awards");
+      expect(fields.caseStudy).not.toMatch(/44%|year over year|won/i);
+      expect(fields.closing).toContain("Reply “yes” and I’ll send it over.");
+      expect(JSON.stringify(fields)).not.toMatch(/https?:|www\.|\.example/);
+    }
   });
 
   it("preserves observations without proof and projects the same plain text as the preview", () => {

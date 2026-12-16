@@ -23,7 +23,7 @@ function ReplyExample() {
     <label className="block text-sm font-medium">Example reply
       <select className="mt-2 block w-full rounded-lg border bg-background p-2"
         value={event} onChange={e => setEvent(e.target.value as ResponseEvent)}>
-        <option value="report_requested">Yes, please send the report.</option>
+        <option value="report_requested">Yes</option>
         <option value="interested">Can we talk next week?</option>
         <option value="opt_out">Please take me off your list.</option>
         <option value="other_reply">I’m out this week.</option>
@@ -99,7 +99,7 @@ export function AutomationPreview() {
   return <div className="mx-auto max-w-7xl space-y-5 p-4 md:p-6">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div className="space-y-2">
-        <span className={badge + " bg-muted text-foreground"}>Simulation · Fictional data</span>
+        <span className={badge + " bg-muted text-foreground"}>Simulation · Fictional prospects</span>
         <h1 className="text-2xl font-semibold tracking-tight">Therapy practices in Concord</h1>
         <p className={muted}>Automatic selection and email drafts. No live searches, spending or sending.</p>
       </div>

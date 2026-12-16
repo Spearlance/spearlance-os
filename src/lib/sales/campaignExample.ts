@@ -2,11 +2,11 @@ import { locationsFromGrid } from "./locations";
 import type { Campaign, Research, Snapshot } from "./outreach";
 import { blankProspect } from "./types";
 
-// Isolated fixtures. No live data, account identifiers or credentials.
+// All prospects and searches are fictional. Only the published therapy case study is real.
 export const exampleCampaign: Campaign = {
   paused: false, dailyLimit: 10, minimumRating: 4.5, minimumReviews: 100,
   markets: ["Concord, NH"], industries: ["Physical therapy"],
-  caseStudy: "One therapy practice we worked with saw 44% more new patient inquiries year over year.",
+  caseStudy: "We worked on a similar issue with Progressive Pediatric Therapy. In six months, they got 97% more clicks from local searches that didn’t include their name. New patient inquiries grew 43%, excluding ads. That work made us a finalist for local SEO at the 2026 Search Engine Land Awards.",
 };
 
 const practices = [

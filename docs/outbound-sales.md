@@ -60,7 +60,9 @@ Prioritize established owner-led firms with expert credentials, hiring or expans
 
 Lead with the question a prospective customer faces when searching without a referral. When the evidence supports it, show the same search in two nearby places. Keep the full grid counts in the report. Use the closest pair within five miles with one rank in the first three and the other outside the first ten, falling back to seventh or lower. The distance is between the two search points. Never substitute the office location or invent a rank for X.
 
-If the grid lacks a clear comparison, use a measured Google or ChatGPT finding instead. Never infer lost revenue or appointment volume from search volume. Use one relevant case study line and offer the full local Google and ChatGPT report. Include a first recommendation when available. The email, CSV and planned Instantly import all use the same copy.
+If the grid lacks a clear comparison, use a measured Google or ChatGPT finding instead. Never infer lost revenue or appointment volume from search volume. Offer the full local Google and ChatGPT report and invite the recipient to reply “yes” to receive it. Keep the recommendations in the report. The email, CSV and planned Instantly import all use the same copy.
+
+Choose proof at the campaign level. The therapy example uses [Progressive Pediatric Therapy](https://www.spearlance.com/our-work/ppt4kids/) and its [2026 Search Engine Land Awards finalist listing](https://searchengineland.com/search-engine-land-awards-2026-complete-finalists-list-497173). The two six-month periods show 148 to 291 non-branded local clicks (+97%) and 390 to 556 new patient inquiries excluding ads (+43%). These measures come from separate data sources. Avoid claiming year-over-year growth or attributing each inquiry to a click. Keep the source links out of the first email.
 
 ## Instantly fallback
 

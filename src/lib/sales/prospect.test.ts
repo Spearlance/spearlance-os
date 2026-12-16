@@ -95,7 +95,7 @@ describe("First email", () => {
     expect(draft.subject).toBe("Finding Example Dental in Phoenix");
     expect(draft.variables.observations).toContain("third on Google Maps. Less than a mile south, the same search put you 13th.");
     expect(draft.variables.observations).not.toMatch(/9 locations|office|101st|revenue/i);
-    expect(draft.closing).toContain("what I’d fix first");
+    expect(draft.closing).toMatch(/^Can I send you the full report I put together .*\? Reply “yes” and I’ll send it over\.$/);
   });
 
   it("uses business-neutral copy and only claims what was observed when a comparison is unavailable", () => {
@@ -104,6 +104,7 @@ describe("First email", () => {
     expect(absent.variables.observations).toContain("anywhere I checked");
     expect(absent.variables.observations).not.toMatch(/reviews|patients|mile|101st|lost/i);
     expect(absent.closing).not.toContain("fix first");
+    expect(absent.closing).toContain("Reply “yes”");
     const other = firstTouch({ ...p, reviews: 101, maps: "1,1,1,1,1,1,1,1,4", organic: 1, mentions: 5 });
     expect(other.variables.observations).toContain("some parts");
     expect(other.variables.observations).not.toMatch(/patients|mile|outside the first 10/);
@@ -160,6 +161,7 @@ describe("Instantly CSV", () => {
     const [header, row] = instantlyCsv([ready]).split("\r\n");
     expect(header).toBe("Email,First Name,Company Name,subjectLine,observations,caseStudy,closing");
     const draft = firstTouch(ready);
+    expect(row).toContain("Reply “yes” and I’ll send it over.");
     const fields = [ready.email, ready.first_name, ready.company, draft.subject, ...draft.paragraphs, draft.closing];
     expect(row).toBe(fields.map(value => `"${value}"`).join(","));
   });

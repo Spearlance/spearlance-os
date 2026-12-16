@@ -20,6 +20,7 @@ describe("Automatic outreach simulation", () => {
     expect(copy.textContent).toContain("new patients");
     expect(copy.textContent).toContain("Less than a mile south");
     expect(copy.textContent).toContain("full report");
+    expect(copy.textContent).toContain("Reply “yes” and I’ll send it over.");
     expect(copy.textContent).not.toMatch(/http|www\.|\.example|of the 9|send.*the map/);
     expect(copy.querySelector("a")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Existing client/ }));
@@ -47,6 +48,7 @@ describe("Automatic outreach simulation", () => {
     expect(screen.getByText("Preview map")).toBeTruthy();
     fireEvent.click(screen.getByText("After reply"));
     const company = within(screen.getByLabelText("Company details"));
+    expect(company.getByRole("option", { selected: true }).textContent).toBe("Yes");
     expect(company.getByText(/send the requested report/)).toBeTruthy();
     fireEvent.change(company.getByLabelText("Example reply"), { target: { value: "opt_out" } });
     expect(company.getByText(/Block future outreach/)).toBeTruthy();
