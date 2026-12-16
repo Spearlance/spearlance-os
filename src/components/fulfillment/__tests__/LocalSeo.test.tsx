@@ -69,6 +69,13 @@ const POSTS = [
   post("po5", "rejected", "Cheapest in town!", { decision_note: "We cannot claim cheapest." }),
 ];
 
+// The street map needs a real browser; here only what it is given is checked.
+vi.mock("../local-seo/RankMap", () => ({
+  default: ({ markers, name }: { markers: { lat: number; lng: number; text: string }[]; name: string }) => (
+    <div role="region" aria-label={`Map: ${name}`}>{markers.map((m) => `${m.text}@${m.lat},${m.lng}`).join(" ")}</div>
+  ),
+}));
+
 const RUN: Row = {
   id: "r1",
   keyword: "kitchen remodeling concord nh",
@@ -243,6 +250,9 @@ describe("Local SEO screen", () => {
     expect(within(grid).getByTitle("Row 2, column 1: not found")).toHaveTextContent("✕");
     expect(within(grid).getByTitle("Row 2, column 1: not found")).toHaveAttribute("data-band", "not_found");
     expect(within(grid).getByTitle("Row 2, column 2: not measured")).toHaveAttribute("data-band", "not_measured");
+
+    // Only measured points are on the map, each at its own place.
+    expect(await screen.findByRole("region", { name: /Map: Rank grid for "kitchen remodeling/ })).toHaveTextContent("2@43.2,-71.5 14@43.2,-71.4 ✕@43.1,-71.5");
 
     const legend = screen.getByRole("list", { name: "Legend" });
     expect(legend).toHaveTextContent("Positions 1 to 3 (1)");

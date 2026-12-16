@@ -231,6 +231,8 @@ export interface GridCell {
   row: number;
   col: number;
   position: number | null | undefined;
+  /** Where the point was measured; null when it has no recorded place. */
+  place: { lat: number; lng: number } | null;
   band: RankBand;
   /** What a screen reader hears for this cell. */
   label: string;
@@ -248,13 +250,14 @@ export function cellLabel(row: number, col: number, position: number | null | un
 export function buildRankGrid(rows: number, cols: number, points: GridPoint[]): GridCell[][] {
   const safeRows = Math.max(0, Math.min(15, Math.floor(rows) || 0));
   const safeCols = Math.max(0, Math.min(15, Math.floor(cols) || 0));
-  const byPlace = new Map<string, number | null>();
-  for (const p of points) byPlace.set(`${p.row_index},${p.col_index}`, toNumber(p.maps_position));
+  const byPlace = new Map(points.map((p) => [`${p.row_index},${p.col_index}`, p]));
   return Array.from({ length: safeRows }, (_, row) =>
     Array.from({ length: safeCols }, (_, col) => {
-      const key = `${row},${col}`;
-      const position = byPlace.has(key) ? (byPlace.get(key) as number | null) : undefined;
-      return { row, col, position, band: rankBand(position), label: cellLabel(row, col, position) };
+      const point = byPlace.get(`${row},${col}`);
+      const position = point ? toNumber(point.maps_position) : undefined;
+      const lat = toNumber(point?.lat);
+      const lng = toNumber(point?.lng);
+      return { row, col, position, place: lat === null || lng === null ? null : { lat, lng }, band: rankBand(position), label: cellLabel(row, col, position) };
     }),
   );
 }
@@ -336,6 +339,18 @@ export function rankTargets(locations: RankLocation[], profiles: GbpProfile[]): 
       .filter((p) => !p.google_place_id || !known.has(p.google_place_id))
       .map((p) => ({ value: `profile:${p.id}`, label: name(p.business_name, p.city) })),
   ];
+}
+
+/**
+ * Which business a run was measured for. A measured run's grid_key ends with
+ * the first 8 characters of its location or profile id.
+ */
+export function runTargetLabel(run: LocalRankRun, locations: RankLocation[], profiles: GbpProfile[]): string | null {
+  const tail = /:([0-9a-f]{8})$/.exec(run.grid_key ?? "")?.[1];
+  const location = tail && locations.find((l) => l.id.startsWith(tail));
+  if (location) return location.label ?? location.city ?? location.business_name;
+  const profile = profiles.find((p) => p.id === run.gbp_profile_id || (tail && p.id.startsWith(tail)));
+  return profile ? (profile.city ?? profile.business_name) : null;
 }
 
 export const rankRunFormDefaults = (targets: { value: string }[]): RankRunFormValues => ({

@@ -2,6 +2,12 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-16: Rank grids are shown on a street map
+
+- **Local SEO, Rankings:** each measured point is drawn at its own coordinates on an OpenStreetMap map (Leaflet, loaded only when a grid is shown). The plain grid stays under "Show as a plain grid".
+- **Location column** in the run list, and in the grid title, when a client has more than one location.
+- **Map tiles** come from OpenStreetMap's public server: no key and no cost, meant for light use. The site sends no referrer and that server refuses such requests, so the tiles alone send the site's address (not the page). The area being viewed is visible to OpenStreetMap.
+
 ## 2026-12-16: The agent can manage locations and measure local rankings
 
 - **New operations, on `fulfillment-api` and `fulfillment-mcp`:** `list_client_locations`, `save_client_location`, `find_google_listing`, `sync_google_listing`. `collect_local_rank_run`, people-only until now, is also an agent tool.
