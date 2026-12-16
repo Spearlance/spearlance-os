@@ -67,7 +67,7 @@ function searchStory(p: Prospect, points: SiteRank[], organic: number, mentions:
   if (mentions < prompts) {
     const scope = prompts === 1 ? "the one answer I checked" : mentions === 0
       ? `any of the ${prompts} answers I checked` : `${mentions} of the ${prompts} answers I checked`;
-    return `I checked how you show up for ${query}. ChatGPT ${mentions ? "mentioned you in" : "didn’t mention you in"} ${scope}.`;
+    return `I checked how you show up for ${query}. ChatGPT ${mentions ? "used your full business name in" : "didn’t use your full business name in"} ${scope}.`;
   }
   return `I searched for ${query}. You came up in the first three Google Maps results in some parts of the area and farther down in others.`;
 }
@@ -146,8 +146,8 @@ function evaluate(p: Prospect) {
   if (ai) {
     const company = p.company.trim() || "your business";
     findings.push(prompts === 1
-      ? `ChatGPT ${mentions === 1 ? "mentioned" : "didn’t mention"} ${company} in the one answer I checked.`
-      : `ChatGPT mentioned ${company} in ${mentions} of the ${prompts} answers I checked.`);
+      ? `ChatGPT ${mentions === 1 ? "used" : "didn’t use"} the name “${company}” in the one answer I checked.`
+      : `ChatGPT used the name “${company}” in ${mentions} of the ${prompts} answers I checked.`);
     score += Math.round(10 * (prompts - mentions) / prompts);
     if (mentions < prompts) gap = true;
   } else {

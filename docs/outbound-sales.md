@@ -4,6 +4,32 @@ Sales at `/sales` opens on **Automation preview**. A fictional batch runs as soo
 
 No live discovery, report delivery, scheduled worker, account changes or sends are enabled. The simulation uses in-memory inputs and has no connection to the saved queue. It never marks a record approved or exported. Both views sit behind the admin and feature checks.
 
+## Discovery and qualification
+
+Use Node 22.16 or later with the development dependencies installed via `npm ci`. Run `npm run sales:research` to replay the fictional provider responses used by the preview. This mode requires no keys, opens no network connections and writes no records. Inspect the counts and each draft or exclusion reason in the output. The preview also exposes the qualification evidence for each draft.
+
+The Concord physical therapy example in `src/lib/sales/therapyCampaign.ts` requests up to 20 listings from one Maps provider. It screens the office, specialty, domain, exclusions and reputation (4.5 stars and 100 reviews). Discovery order is never used as the rank in a report. An empty provider response requires investigation.
+
+The worker visits up to nine static HTTPS pages on a practice's own site. It looks for the office, a credentialed owner with a published direct business address, at least five clinicians, an active physical therapist opening and a relevant service page. Team size and hiring are proxies for scale and growth. They cannot establish revenue. Ambiguity, a shared mailbox, a guessed address or a missing source prevents qualification. Hunter must verify the address before the worker purchases a grid of nine Maps searches 1.4 km apart, an organic page check and three ChatGPT answers. Only a measured gap can produce a draft.
+
+### Optional Dev run
+
+Keep this mode disabled until a single server has an approved budget and current provider pricing. Install Playwright Chromium with sandbox and WebGL support in an isolated environment. Supply the following through the server environment only. Never expose them through Vite.
+
+| Setting | Purpose |
+| --- | --- |
+| `SALES_RESEARCH_ENABLED=true` | Enables the explicit Dev command only. |
+| `SALES_DEV_SECRET` | Server key for the Dev project pinned in `scripts/sales/devResearch.ts`. The outbound feature must also be enabled. |
+| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | DataForSEO API credentials for visibility checks and optional Maps discovery. |
+| `SALES_MAP_SOURCE` | Use `dataforseo` or `apify`. Apify also requires `APIFY_TOKEN`. |
+| `HUNTER_API_KEY`, `SALES_VERIFICATION_MICROS` | Hunter key and positive integer cost allowance per verification in millionths of a US dollar. |
+| `SALES_MAX_USD` | Positive research limit up to $5. A one-time test budget gives no permission for recurring runs. |
+| `SALES_STATE_DIR` | Absolute path to an existing private, persistent directory for a single worker. Protect reports, logs and backups. |
+
+`npm run sales:research -- --dev-research` claims one attempt per UTC day in that directory, including failed preflight. It reserves estimated costs in an append-only log before paid requests. It retains reservations on timeouts and avoids automatic retries. Reported costs are checked when available. Estimates cannot cap an unexpected vendor charge. Reconcile against provider billing, especially if the job stops early. Do not rotate directories to retry or run replicas on independent storage.
+
+The server renders a private HTML report with an attributed street map, checks Dev exclusions again and inserts a fresh, unapproved research record. A failed insert may leave an unlinked report in private storage. Reconcile the file and record before retrying. No scheduler, Instantly API calls, email or report delivery are included. Disable the external trigger and remove the enable setting to prevent later runs.
+
 ## Unattended operation
 
 1. Set the specialty, area, fit criteria, evidence standards, case study, daily contact and research limits and allowed Instantly inbox pool once per campaign. The example uses 4.5 stars, 100 reviews and up to ten new contacts per day. These are adjustable examples. They are not live limits.
@@ -12,7 +38,7 @@ No live discovery, report delivery, scheduled worker, account changes or sends a
 4. `planInstantlyImport` prepares only the eligible contact fields and plain-text first email variables. No per-recipient sender choice or approval. The campaign pause, research budget status, remaining first-contact limit and healthy inbox capacity bound this batch. No report URL is required or exported by the planner.
 5. `responsePlan` stops the sequence on a reply. An explicit request can receive the report once in the same thread. A meeting request goes to Sales. A bounce or opt-out takes precedence and suppresses further contact. An unclear reply stops the sequence without releasing a report.
 
-**Before going live.** Connect a scheduled server worker to the Maps, profile, contact verification, organic and AI sources. Use a durable ledger for reservations and actual spend before each billable call. The current planner consumes externally supplied research and budget availability. It cannot verify a provider or reserve money on its own. Keep prospect data separate from client fulfillment. Reuse the existing rank collector's grid math and require all nine measured points.
+**Before going live** provision server credentials, verify live provider responses and exclusion coverage in Dev, reconcile trial billing and agree on a recurring budget before adding a schedule. Keep prospect data separate from client fulfillment. The Dev worker has no access to Instantly history or suppressions.
 
 Connect the Instantly API to a specifically authorized campaign. Read campaign settings and sender health, check the required footer and opt-out behavior and fail closed if a check is unavailable. Rotate the configured pool, stop on reply and suppress across campaigns. Recheck client conflicts, contact history and blocklists before dispatch. Reserve capacity and company identity atomically. Record provider receipts, reconcile uncertain responses before retrying and deduplicate reply events. A planned import has no campaign ID, makes no request and supplies no evidence of delivery. Add reply ingestion, classification, fresh exclusion checks and private, on-demand report hosting before releasing any reports.
 
@@ -96,6 +122,6 @@ Before adding a discovery or reporting component, check GitHub for existing impl
 | --- | --- |
 | [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) and [OpenFreeMap](https://github.com/hyperknot/openfreemap) | Used for the report. Keep [printed attribution](https://openfreemap.org/) visible. On-demand map rendering is isolated from the existing client Leaflet map. |
 | [tldts](https://github.com/remusao/tldts) | Used for related domain checks, including private suffix handling for tenants on shared hosts. |
-| [Apify JavaScript client](https://github.com/apify/apify-client-js) | Use exported JSON for the pilot. Reserve the client for a future server-side collector with separate run and spend limits. Keep API tokens out of the browser. |
-| [Crawlee](https://github.com/apify/crawlee) and [Cheerio](https://github.com/cheeriojs/cheerio) | Candidates for a separate Node worker to find owner biographies, credentials and hiring evidence. Preserve source URLs and structured data. Require review before accepting an inferred claim. |
-| [DataForSEO TypeScript client](https://github.com/dataforseo/TypeScriptClient) and [Google Maps Scraper](https://github.com/gosom/google-maps-scraper) | Keep the DataForSEO input format and current rank collector. The other tool is a discovery candidate only, subject to data rights and operating cost review. No live collection enabled. |
+| [parse5](https://github.com/inikulin/parse5) | Parse static pages without running scripts. A bounded reader limits links, response size and host access. |
+| [Apify JavaScript client](https://github.com/apify/apify-client-js) and [DataForSEO TypeScript client](https://github.com/dataforseo/TypeScriptClient) | Use fixed REST endpoints for the limited pilot operations so each paid request maps to a reservation with no automatic retries. Cap the Apify run separately. |
+| [Crawlee](https://github.com/apify/crawlee), [Cheerio](https://github.com/cheeriojs/cheerio) and [Google Maps Scraper](https://github.com/gosom/google-maps-scraper) | Revisit if coverage requires a browser or a larger crawl. The current pilot uses static pages and provider APIs. |

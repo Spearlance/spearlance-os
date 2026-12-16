@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Pause, Play, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { exampleCampaign, exampleSnapshot } from "@/lib/sales/campaignExample";
-import { planInstantlyImport, planOutreach, responsePlan, type Decision, type ResponseEvent } from "@/lib/sales/outreach";
+import { exampleCampaign, exampleConfig, exampleProviders } from "@/lib/sales/campaignExample";
+import { planInstantlyImport, responsePlan, type Decision, type ResponseEvent } from "@/lib/sales/outreach";
+import { collectResearch, researchDecisions, type Batch } from "@/lib/sales/runDiscovery";
 import { assess } from "@/lib/sales/prospect";
 import type { MapImage } from "@/lib/sales/mapImage";
 import { SearchMap } from "./SearchMap";
@@ -56,7 +57,7 @@ function Details({ item }: { item: Decision }) {
     </div> : <>
       {item.outcome === "deferred" && <p className="mt-3 text-sm font-medium">On hold · {item.reason}</p>}
       <div className="my-4 flex flex-wrap gap-x-4 border-b">
-        {["First email", "Report", "After reply"].map(tab => <button key={tab} aria-pressed={view === tab}
+        {["First email", "Report", "Qualification", "After reply"].map(tab => <button key={tab} aria-pressed={view === tab}
           className={"border-b-2 py-2 text-sm font-medium " + (view === tab ? "border-primary" : "border-transparent text-muted-foreground")}
           onClick={() => setView(tab)}>{tab}</button>)}
       </div>
@@ -71,7 +72,22 @@ function Details({ item }: { item: Decision }) {
         <p className="mt-5 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
           Plain text · No report link, attachments or tracking. The campaign supplies the sender details, business address and opt-out.
         </p>
-      </> : view === "After reply" ? <ReplyExample/> : <div className="space-y-4 text-sm">
+      </> : view === "After reply" ? <ReplyExample/> : view === "Qualification" ? <div className="space-y-4 text-sm">
+        <h3 className="font-semibold">Why this practice qualified</h3>
+        <dl className="space-y-3">
+          {[
+            ["Practice owner", p.expert + " · " + p.credentials],
+            ["Team size", p.scale],
+            ["Growth signal", p.growth],
+            ["Business email", "Published on the profile and verified. Catch-all addresses are excluded."],
+            ["Search results", p.opportunity],
+          ].map(([title, value]) => <div key={title}>
+            <dt className="text-xs font-medium text-muted-foreground">{title}</dt>
+            <dd className="mt-1">{value}</dd>
+          </div>)}
+        </dl>
+        <p className={muted}>Sample evidence only. Team size is a clue to scale. Revenue is unknown.</p>
+      </div> : <div className="space-y-4 text-sm">
         <p className="font-medium">“{p.keyword}” · {p.market}</p>
         <SearchMap prospect={p} image={image} onReady={setImage} />
         {assess(p).findings.map(text => <p key={text}>{text}</p>)}
@@ -88,7 +104,24 @@ export function AutomationPreview() {
   const [showRules, setShowRules] = useState(false);
   const [selected, setSelected] = useState("");
   const details = useRef<HTMLDivElement>(null);
-  const decisions = useMemo(() => planOutreach(campaign, exampleSnapshot()), [campaign]);
+  const [batch, setBatch] = useState<Batch>();
+  const [failed, setFailed] = useState(false);
+  const { minimumRating, minimumReviews } = campaign;
+  useEffect(() => {
+    let current = true;
+    setFailed(false);
+    setBatch(undefined);
+    const rules = { ...exampleCampaign, minimumRating, minimumReviews };
+    collectResearch({ ...exampleConfig, campaign: rules }, exampleProviders())
+      .then(result => { if (current) setBatch(result); })
+      .catch(() => { if (current) setFailed(true); });
+    return () => { current = false; };
+  }, [minimumRating, minimumReviews]);
+  if (!batch) return <p role="status" className="p-6">{failed
+    ? "The discovery simulation could not finish. No drafts were created."
+    : "Checking sample listings, practice websites and search results…"}</p>;
+  const decisions = researchDecisions(batch, campaign);
+  const { counts } = batch;
   const { leads } = planInstantlyImport(decisions);
   const active = decisions.find(item => item.prospect.domain === selected) ?? decisions[0];
   const totals = [
@@ -101,7 +134,7 @@ export function AutomationPreview() {
       <div className="space-y-2">
         <span className={badge + " bg-muted text-foreground"}>Simulation · Fictional prospects</span>
         <h1 className="text-2xl font-semibold tracking-tight">Therapy practices in Concord</h1>
-        <p className={muted}>Automatic selection and email drafts. No live searches, spending or sending.</p>
+        <p className={muted}>The worker runs on sample listings, websites and search results. No live searches, spending or sending.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" aria-expanded={showRules} onClick={() => setShowRules(!showRules)}>
@@ -122,7 +155,7 @@ export function AutomationPreview() {
             {options.map(n => <option key={n} value={n}>{n}</option>)}
           </select></label>)}
       </div>
-      <p>Require a verified owner, business email, evidence of scale and growth, and a measured search gap. Exclude clients, opt-outs and prior outreach.</p>
+      <p>Check for an owner with PT credentials, a verified company address, at least {exampleConfig.minClinicians} clinicians, an active PT opening and a measured search gap. Exclude clients, opt-outs and prior outreach.</p>
       <p className={muted}>Instantly would rotate the connected inboxes assigned to the campaign. These example settings reset on reload.</p>
     </div>}
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-live="polite">
@@ -130,6 +163,15 @@ export function AutomationPreview() {
         <div className={muted}>{label}</div><div className="text-2xl font-semibold tabular-nums">{value}</div>
       </div>)}
     </div>
+    <details className="rounded-xl border bg-card px-4 py-3 text-sm">
+      <summary className="cursor-pointer font-medium">How {counts.listings} listings became {leads.length} draft{leads.length === 1 ? "" : "s"} ready to queue</summary>
+      <ol className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[["Websites checked", counts.sites], ["Owner profiles matched", counts.owners],
+          ["Emails verified", counts.verified], ["Search reports completed", counts.measured]].map(([label, value]) =>
+          <li key={label} className="rounded-lg bg-muted/60 p-3"><strong className="block text-lg">{value}</strong>{label}</li>)}
+      </ol>
+      <p className="mt-3 text-muted-foreground">Each report checks nine Google Maps locations, a service page and {exampleConfig.prompts.length} ChatGPT answers. A practice with strong results across all three is skipped.</p>
+    </details>
     <div className="grid items-start gap-5 lg:grid-cols-[1fr_1.15fr]">
       <div className="order-2 min-w-0 overflow-hidden rounded-xl border bg-card lg:order-1">
         <h2 className="p-4 font-semibold">Company activity</h2>

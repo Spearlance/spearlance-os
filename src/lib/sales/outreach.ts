@@ -23,7 +23,7 @@ export type Campaign = {
   caseStudy: string;
 };
 
-type Exclusions = {
+export type Exclusions = {
   clients: string[];
   optedOut: string[];
   alreadyContacted: string[];
@@ -50,7 +50,7 @@ export type Decision = {
   draft?: ReturnType<typeof firstTouch>;
 };
 
-function family(site: string) {
+export function family(site: string) {
   const host = normalizeDomain(site);
   return host && getDomain(host, { allowPrivateDomains: true });
 }
@@ -71,15 +71,26 @@ function indexExclusions(items: string[]) {
 
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
 
+// Use the same exclusions before collecting evidence, verifying a mailbox
+// and building a draft. Only the later steps know the published address.
+export function exclusionsFor(x: Exclusions) {
+  const optedOut = indexExclusions(x.optedOut);
+  const client = indexExclusions(x.clients);
+  const prior = indexExclusions(x.alreadyContacted);
+  return (root: string, email = "") => {
+    if (optedOut(root, email)) return "Opted out";
+    if (client(root, email)) return "Existing client";
+    if (prior(root, email)) return "Company already contacted or selected";
+  };
+}
+
 // One company per registrable domain, including across locations and subdomains.
 // Work from a complete listing and its matched evidence. Never copy a contact,
 // a report link or even an approval state from the source payload.
 export function planOutreach(campaign: Campaign, input: Snapshot): Decision[] {
   const companies = compareDiscovery(input.discovery, []);
   const x = input.exclusions;
-  const optedOut = indexExclusions(x?.optedOut ?? []);
-  const client = indexExclusions(x?.clients ?? []);
-  const prior = indexExclusions(x?.alreadyContacted ?? []);
+  const excluded = x && exclusionsFor(x);
   const seen = new Set<string>();
   const limitsValid = [campaign.dailyLimit, input.contactedToday, input.availableSlots,
     campaign.minimumReviews].every(count) && campaign.minimumRating >= 1 && campaign.minimumRating <= 5;
@@ -94,10 +105,10 @@ export function planOutreach(campaign: Campaign, input: Snapshot): Decision[] {
     if (!root) return skip("Unclear website ownership");
     const facts = input.research.get(listing.domain);
     const address = facts?.prospect.email.trim().toLowerCase() ?? "";
-    if (!x) return wait("Exclusion checks unavailable");
-    if (optedOut(root, address)) return skip("Opted out");
-    if (client(root, address)) return skip("Existing client");
-    if (prior(root, address) || seen.has(root)) return skip("Company already contacted or selected");
+    if (!excluded) return wait("Exclusion checks unavailable");
+    const reasonExcluded = excluded(root, address);
+    if (reasonExcluded) return skip(reasonExcluded);
+    if (seen.has(root)) return skip("Company already contacted or selected");
     if (!campaign.markets.includes(listing.market) || !campaign.industries.includes(listing.industry))
       return skip("Outside the target market or specialty");
     if (!limitsValid) return wait("Campaign limits unavailable");

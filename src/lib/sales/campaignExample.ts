@@ -1,14 +1,10 @@
 import { locationsFromGrid } from "./locations";
-import type { Campaign, Research, Snapshot } from "./outreach";
-import { blankProspect } from "./types";
+import type { DiscoveryPorts } from "./runDiscovery";
+import { therapyCampaign } from "./therapyCampaign";
 
-// All prospects and searches are fictional. Only the published therapy case study is real.
-export const exampleCampaign: Campaign = {
-  paused: false, dailyLimit: 10, minimumRating: 4.5, minimumReviews: 100,
-  markets: ["Concord, NH"], industries: ["Physical therapy"],
-  caseStudy: "We worked on a similar issue with Progressive Pediatric Therapy. In six months, they got 97% more clicks from local searches that didn’t include their name. New patient inquiries grew 43%, excluding ads. That work made us a finalist for local SEO at the 2026 Search Engine Land Awards.",
-};
-
+// Only synthetic listings, page fragments and provider responses. No prequalified prospects.
+export const exampleConfig = { ...therapyCampaign("Concord, NH", 43.2022, -71.539), provider: "apify" as const };
+export const exampleCampaign = exampleConfig.campaign;
 const practices = [
   ["Juniper Therapy Group", "juniper-therapy.example", 4.9, 184],
   ["Oakbend Physical Therapy", "oakbend-pt.example", 4.8, 127],
@@ -21,41 +17,56 @@ const practices = [
 ] as const;
 export const exampleCoordinates = locationsFromGrid(43.2022, -71.539, 1400);
 
-export function exampleSnapshot(): Snapshot {
+
+const names = ["Leah", "Evan", "Rose", "Lee", "Alex", "Dana", "Avery", "Erin"];
+
+export function exampleProviders(): DiscoveryPorts {
   const date = "2026-01-15";
-  const industry = "Physical therapy";
-  const market = "Concord, NH";
-  const research = new Map<string, Research>();
-  const places = practices.map(([company, domain, rating, reviews], i) => {
-    const name = ["Leah", "Evan", "Rose", "Lee", "Alex", "Dana", "Avery", "Erin"][i];
-    const p = {
-      ...blankProspect, company, domain, industry, market, rating, reviews,
-      first_name: name, email: name.toLowerCase() + "@" + domain,
-      expert: name + " Brooks, DPT", credentials: "Practice owner and licensed physical therapist",
-      expert_url: "https://" + domain + "/team", scale: "The team page lists 14 clinicians.",
-      growth: "The practice is hiring two physical therapists.",
-      keyword: "physical therapy near me", checked_on: date, map_coordinates: exampleCoordinates,
-      maps: i === 2 ? "1,2,2,1,1,3,2,1,3" : i === 1 ? "3,2,7,8,5,9,4,3,2" : "1,4,8,9,10,3,X,11,13",
-      organic: i === 2 ? 1 : 8, mentions: i === 2 ? 5 : i === 1 ? 3 : 0, prompts: 5,
-      evidence: "Example measurements only. All practice details are fictional.",
-      opportunity: i === 1 ? "This practice appeared in the top three at four points, with less coverage through the middle of the grid."
-        : "All three locations south of downtown placed the practice outside the top ten despite strong patient reviews.",
-      recommendation: "Have the practice owner explain who the clinic treats, what happens during a first visit and how to book in Concord.",
-    };
-    research.set(domain, { prospect: p, ownerConfirmed: i !== 3, emailVerified: i !== 5,
-      evidenceConfirmed: true, locationMatched: true });
-    return { title: company, website: domain, categoryName: industry, city: "Concord", state: "NH",
-      totalScore: rating, reviewsCount: reviews, placeId: "example-" + i };
-  });
-  const maps = { status_code: 20000, tasks: [{ status_code: 20000, result: [{ type: "maps",
-    items: places.slice(0, 4).map(site => ({
-      type: "maps_search", title: site.title, domain: site.website, place_id: site.placeId, category: industry,
-      address_info: { city: site.city, region: site.state }, rating: { value: site.totalScore, votes_count: site.reviewsCount },
-    })),
-  }] }] };
+  let current = -1;
+  const apify = async () => practices.map(([title, website, totalScore, reviewsCount], index) => ({
+    title, website, totalScore, reviewsCount, placeId: "example-" + index,
+    categoryName: "Physical therapist", city: "Concord", state: "New Hampshire", countryCode: "US",
+    isAdvertisement: false, permanentlyClosed: false, temporarilyClosed: false,
+    location: { lat: exampleConfig.lat, lng: exampleConfig.lng },
+  }));
   return {
-    discovery: [maps, places], research, date,
-    exclusions: { clients: ["harbormovement.example"], optedOut: ["southridge.example"], alreadyContacted: [] },
-    contactedToday: 0, availableSlots: 10, budgetAvailable: true,
+    date: () => date, apify,
+    exclusions: async () => ({ clients: ["harbormovement.example"], optedOut: ["southridge.example"], alreadyContacted: [] }),
+    async readPage(url, domain) {
+      const first = names[practices.findIndex(p => p[1] === domain)];
+      const path = "/team/" + first.toLowerCase() + "-brooks";
+      const pages: Record<string, string> = {
+        "/": `<main><p>Our team includes 14 licensed physical therapists.</p>
+          <a href="${path}">Our team</a><a href="/careers">Careers</a>
+          <a href="/services/physical-therapy">Physical therapy</a></main>
+          <footer>123 Main Street, Concord, NH 03301</footer>`,
+        [path]: `<main><h1>${first} Brooks, PT, DPT</h1><p>${first === "Lee" ? "Therapist" : "Owner and physical therapist"}</p>
+          <a href="mailto:${first.toLowerCase()}@${domain}">Email ${first}</a></main>`,
+        "/careers": "<main><h1>Careers</h1><p>We are hiring a full-time physical therapist.</p></main>",
+        "/services/physical-therapy": "<main><h1>Physical Therapy</h1></main>",
+      };
+      return { url, html: pages[new URL(url).pathname] };
+    },
+    async verify(email) {
+      current = practices.findIndex(p => p[1] === email.split("@")[1]);
+      return { data: { status: "valid", email, mx_records: true, smtp_check: true,
+        disposable: false, webmail: false, block: false, accept_all: current === 5, verification: { date, status: "valid" } } };
+    },
+    async dataforseo(path, [task]) {
+      const [name, domain] = practices[current];
+      const ranks = current === 2 ? [1,2,2,1,1,3,2,1,3] : current === 1 ? [3,2,7,8,5,9,4,3,2] : [1,4,8,9,10,3,17,11,13];
+      const point = exampleCoordinates.split("\n").findIndex(p => task.location_coordinate === p + ",15z");
+      const result = path.includes("/maps/") ? {
+        type: "maps", items: [{ type: "maps_search", rank_group: ranks[point], place_id: "example-" + current }],
+      } : path.includes("/organic/") ? {
+        type: "organic", items: [{ type: "organic", rank_group: current === 2 ? 1 : 8,
+          url: "https://" + domain + "/services/physical-therapy" }],
+      } : {
+        location_code: 2840, markdown: current === 2 || (current === 1 && task.keyword === exampleConfig.prompts[0])
+          ? "One local option is " + name + "." : "Consider a few other clinics in Concord.",
+      };
+      return { status_code: 20000, tasks: [{ id: "example-" + current + "-" + point, data: task,
+        status_code: 20000, result: [{ keyword: task.keyword, ...result }] }] };
+    },
   };
 }

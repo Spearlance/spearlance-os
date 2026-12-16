@@ -8,8 +8,9 @@ vi.mock("@/lib/sales/store", () => ({ loadQueue }));
 afterEach(() => { cleanup(); loadQueue.mockClear(); });
 
 describe("Automatic outreach simulation", () => {
-  it("shows a batch without loading the real queue or requesting approval", () => {
+  it("shows a batch without loading the real queue or requesting approval", async () => {
     render(<SalesWorkspace />);
+    await screen.findByLabelText("First email copy", {}, { timeout: 4500 });
     expect(loadQueue).not.toHaveBeenCalled();
     expect(screen.queryByText("New prospect")).toBeNull();
     expect(screen.queryByText("Approve for export")).toBeNull();
@@ -23,13 +24,18 @@ describe("Automatic outreach simulation", () => {
     expect(copy.textContent).toContain("Reply “yes” and I’ll send it over.");
     expect(copy.textContent).not.toMatch(/http|www\.|\.example|of the 9|send.*the map/);
     expect(copy.querySelector("a")).toBeNull();
+    expect(screen.getByText("How 8 listings became 2 drafts ready to queue")).toBeTruthy();
+    fireEvent.click(screen.getByText("Qualification"));
+    expect(screen.getByText(/Leah Brooks/)).toBeTruthy();
+    expect(screen.getByText(/14 licensed physical therapists/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Existing client/ }));
     expect(screen.getByText("No message prepared.")).toBeTruthy();
     expect(screen.queryByLabelText("First email copy")).toBeNull();
   });
 
-  it("updates all decisions together when a campaign pauses or hits a limit", () => {
+  it("updates all decisions together when a campaign pauses or hits a limit", async () => {
     render(<SalesWorkspace />);
+    await screen.findByLabelText("First email copy", {}, { timeout: 4500 });
     fireEvent.click(screen.getByText("Rules"));
     fireEvent.change(screen.getByLabelText("Daily first contacts"), { target: { value: "1" } });
     expect(screen.getAllByRole("button", { name: /Would queue/ })).toHaveLength(1);
@@ -41,8 +47,9 @@ describe("Automatic outreach simulation", () => {
     expect(loadQueue).not.toHaveBeenCalled();
   });
 
-  it("keeps the internal report and reply handling separate from the first message", () => {
+  it("keeps the internal report and reply handling separate from the first message", async () => {
     render(<SalesWorkspace />);
+    await screen.findByLabelText("First email copy", {}, { timeout: 4500 });
     fireEvent.click(screen.getByText("Report"));
     expect(screen.getByText(/2 of the 9 locations/)).toBeTruthy();
     expect(screen.getByText("Preview map")).toBeTruthy();

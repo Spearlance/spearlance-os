@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { exampleCampaign, exampleSnapshot } from "./campaignExample";
+import { collectResearch, researchDecisions } from "./runDiscovery";
+import { exampleCampaign, exampleConfig, exampleProviders } from "./campaignExample";
 import { locationsFromGrid } from "./locations";
 import { planInstantlyImport, planOutreach, responsePlan, type Campaign, type Research, type Snapshot } from "./outreach";
 import { blankProspect, type Prospect } from "./types";
@@ -58,8 +59,8 @@ describe("Unattended outreach planning", () => {
     expect(JSON.stringify(variables)).not.toMatch(/https?:|\.test|@|43\.2022|Untrusted|Private|clinicians/);
   });
 
-  it("uses the published therapy results and a link-free reply request in the example import", () => {
-    const plan = planOutreach(exampleCampaign, exampleSnapshot());
+  it("uses the published therapy results and a link-free reply request in the example import", async () => {
+    const plan = researchDecisions(await collectResearch(exampleConfig, exampleProviders()), exampleCampaign);
     const { leads } = planInstantlyImport(plan);
     expect(leads).toHaveLength(2);
     for (const { custom_variables: fields } of leads) {
