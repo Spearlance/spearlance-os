@@ -3,8 +3,11 @@ import { exampleConfig, exampleProviders } from "../../src/lib/sales/campaignExa
 import { collectResearch, researchDecisions, StopResearch, validateCampaign } from "../../src/lib/sales/runDiscovery";
 import { therapyCampaign } from "../../src/lib/sales/therapyCampaign";
 import { devResearch } from "./devResearch";
-import { dailyLedger, providers, serverSettings } from "./providers";
+import { providers, serverSettings } from "./providers";
 import { readSitePage } from "./siteReader";
+import { eveClient } from "./eve";
+import { checkpoints } from "./checkpoints";
+import { agentExample } from "../../src/lib/sales/agentExample";
 import { reportWriter } from "./reports";
 
 async function main(args: string[]) {
@@ -17,7 +20,22 @@ async function main(args: string[]) {
     })) }, null, 2));
     return;
   }
-  if (args.length !== 1 || args[0] !== "--dev-research" || process.env.SALES_RESEARCH_ENABLED !== "true")
+  if (args.length === 1 && args[0] === "--eve-replay") {
+    const { SALES_EVE_MOCK, SALES_EVE_URL, SALES_EVE_BEARER } = process.env;
+    if (SALES_EVE_MOCK !== "true" || !SALES_EVE_BEARER || SALES_EVE_URL !== "http://127.0.0.1:4359")
+      throw new StopResearch("Run the local sales-agent mock harness first.");
+    const { config, ports, events } = agentExample(eveClient(SALES_EVE_URL, SALES_EVE_BEARER, fetch, "mock"));
+    const batch = await collectResearch(config, ports);
+    const [row] = researchDecisions(batch, config.campaign);
+    if (!row?.draft || row.outcome !== "eligible" || !row.prospect.evidence.includes("Hunter Email Finder") ||
+        !row.prospect.evidence.includes("Editorial v1") || !events.includes("choose page"))
+      throw new StopResearch("Eve replay failed: " + (row?.reason ?? "No decision"));
+    console.log(JSON.stringify({ mode: "local-mock", ...batch.counts, events, draft: row.draft.variables }, null, 2));
+    return;
+  }
+  if (args.length !== 1 || args[0] !== "--dev-research" || process.env.SALES_RESEARCH_ENABLED !== "true" ||
+      process.env.SALES_EVE_MOCK !== "false" || process.env.VERCEL_ENV === "production" ||
+      process.env.VERCEL_TARGET_ENV === "production")
     throw new StopResearch("Only the offline replay is enabled.");
   const parsed = serverSettings.safeParse(process.env);
   if (!parsed.success) throw new StopResearch("Incomplete Dev research configuration.");
@@ -27,7 +45,10 @@ async function main(args: string[]) {
   validateCampaign(config);
   const db = devResearch(settings.SALES_DEV_SECRET);
   const date = () => new Date().toISOString().slice(0, 10);
-  const ledger = dailyLedger(settings.SALES_STATE_DIR, date(), Math.floor(settings.SALES_MAX_USD * 1e6));
+  const ledger = checkpoints(db.checkpoint, settings.SALES_RESEARCH_DATE, {
+    config, version: 1, verify: settings.SALES_VERIFICATION_MICROS,
+    find: settings.SALES_FINDER_MICROS, eve: settings.SALES_EVE_MICROS,
+  }, Math.floor(settings.SALES_MAX_USD * 1e6));
   const api = providers(settings, config, ledger);
   const reports = await reportWriter(settings.SALES_STATE_DIR);
   try {
@@ -42,14 +63,20 @@ async function main(args: string[]) {
     let saved = 0;
     const reasons = new Map<string, number>();
     for (const row of decisions) {
+      const { domain } = row.prospect;
+      const event = { domain, outcome: row.outcome, reason: row.reason };
+      await ledger.step("decision", event, 0, async () => event);
       if (row.outcome === "eligible" && row.draft) {
         await reports.save(row.prospect);
-        await db.save(row.prospect);
+        await ledger.step("save", domain, 0, async () => {
+          await db.save(row.prospect);
+          return { saved: true };
+        });
         saved++;
       } else reasons.set(row.reason, (reasons.get(row.reason) ?? 0) + 1);
     }
     console.log(JSON.stringify({ mode: "dev-research", ...batch.counts, saved,
-      reasons: Object.fromEntries(reasons), reservedUsd: ledger.total() / 1e6 }));
+      reasons: Object.fromEntries(reasons), ...ledger.stats() }));
   } finally {
     await reports.close();
   }

@@ -10,25 +10,54 @@ Use Node 22.16 or later with the development dependencies installed via `npm ci`
 
 The Concord physical therapy example in `src/lib/sales/therapyCampaign.ts` requests up to 20 listings from one Maps provider. It screens the office, specialty, domain, exclusions and reputation (4.5 stars and 100 reviews). Discovery order is never used as the rank in a report. An empty provider response requires investigation.
 
-The worker visits up to nine static HTTPS pages on a practice's own site. It looks for the office, a credentialed owner with a published direct business address, at least five clinicians, an active physical therapist opening and a relevant service page. Team size and hiring are proxies for scale and growth. They cannot establish revenue. Ambiguity, a shared mailbox, a guessed address or a missing source prevents qualification. Hunter must verify the address before the worker purchases a grid of nine Maps searches 1.4 km apart, an organic page check and three ChatGPT answers. Only a measured gap can produce a draft.
+### How Eve participates
+
+Use **Eve replay** for a scripted comparison of a published match and a missing source. The example runs entirely in the browser. In the Dev worker, the server contacts the separate [Sales Eve app](../tools/sales-agent/README.md). The fulfillment agent, its tools, client accounts and conversations stay separate.
+
+The worker checks up to six static pages first. If evidence is missing, Eve can select up to three new links per round, within a total of six additional reads. The worker enumerates allowed practice links and checks every destination. Each question contains the practice, market, reason and eligible path names. Public bio slugs can contain names. Raw pages, mailbox details, client data and provider credentials stay out of Eve. Treat company names and paths as untrusted inputs.
+
+A practice must have an office match, one credentialed current owner, at least five clinicians, an active physical therapist opening and a relevant service page. Hiring and team size are proxies for growth and scale. Revenue is unknown. A named owner's profile can provide the address. If it has none, Eve can request a [Hunter published match](https://hunter.io/api-documentation/v2#email-finder-found) only after all other checks pass. Require the same name, same domain, score of at least 90, a public source still listing the address and valid status. Inferred addresses, shared inboxes, ambiguous owners and catch-all domains stay out. A separate, time-limited mailbox check is mandatory before measuring search visibility.
+
+A report uses nine Maps searches spaced 1.4 km apart, one organic page check and three ChatGPT questions. Eve selects an opening, measured finding and matching recommendation from the options for that practice. The worker rejects unsupported choices and rebuilds text from verified measurements. It stores choices in private evidence and checks them again when a draft is opened or exported. A changed finding or recommendation invalidates the selection and restores the normal draft. A failed editorial decision holds the practice. No model-generated HTML, link or arbitrary claim is accepted.
+
+### Run a local Eve test
+
+Install npm dependencies at the repository root. Use Node 26 for the Eve app. The commands below build and run a separate loopback server with a scripted model, fictional practices, a mock Finder and a mock verifier. They need no API keys. They test transport, evidence checks and the draft, without measuring live model quality.
+
+```sh
+npm ci --prefix tools/sales-agent
+npm run typecheck --prefix tools/sales-agent
+npm run build --prefix tools/sales-agent
+npm test --prefix tools/sales-agent
+node tools/sales-agent/tests/with-mock.mjs npm run sales:research -- --eve-replay
+```
 
 ### Optional Dev run
 
-Keep this mode disabled until a single server has an approved budget and current provider pricing. Install Playwright Chromium with sandbox and WebGL support in an isolated environment. Supply the following through the server environment only. Never expose them through Vite.
+Use the Dev migrations in Rollout below. Keep this mode disabled until the server has an approved budget and current pricing. Install Playwright Chromium with sandbox and WebGL support in an isolated environment. Supply settings through the server environment only. Do not use Vite keys.
 
-| Setting | Purpose |
+| Worker setting | Purpose |
 | --- | --- |
-| `SALES_RESEARCH_ENABLED=true` | Enables the explicit Dev command only. |
+| `SALES_RESEARCH_ENABLED=true` and `SALES_EVE_MOCK=false` | Required for the explicit Dev command. The service must agree on the mode. |
+| `SALES_RESEARCH_DATE` | One authorized UTC day in YYYY-MM-DD format. A later date requires new configuration. |
 | `SALES_DEV_SECRET` | Server key for the Dev project pinned in `scripts/sales/devResearch.ts`. The outbound feature must also be enabled. |
-| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | DataForSEO API credentials for visibility checks and optional Maps discovery. |
+| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Visibility checks and optional Maps discovery. |
 | `SALES_MAP_SOURCE` | Use `dataforseo` or `apify`. Apify also requires `APIFY_TOKEN`. |
-| `HUNTER_API_KEY`, `SALES_VERIFICATION_MICROS` | Hunter key and positive integer cost allowance per verification in millionths of a US dollar. |
-| `SALES_MAX_USD` | Positive research limit up to $5. A one-time test budget gives no permission for recurring runs. |
-| `SALES_STATE_DIR` | Absolute path to an existing private, persistent directory for a single worker. Protect reports, logs and backups. |
+| `HUNTER_API_KEY` | Found-only search and independent verification. |
+| `SALES_EVE_URL`, `SALES_EVE_BEARER` | Private HTTPS origin without a trailing slash, or loopback during local development, and a dedicated bearer shared with the Sales app. Configure the model key only on the Sales app. |
+| `SALES_FINDER_MICROS`, `SALES_VERIFICATION_MICROS`, `SALES_EVE_MICROS` | Conservative allowances per lookup, check and decision, each a positive integer in millionths of one US dollar. |
+| `SALES_MAX_USD` | One campaign and one fixed daily allowance up to $5. Set provider-side limits too. |
+| `SALES_STATE_DIR` | Absolute path to a pre-existing private directory with mode 0700 for rendered reports. Protect it and its backups. |
 
-`npm run sales:research -- --dev-research` claims one attempt per UTC day in that directory, including failed preflight. It reserves estimated costs in an append-only log before paid requests. It retains reservations on timeouts and avoids automatic retries. Reported costs are checked when available. Estimates cannot cap an unexpected vendor charge. Reconcile against provider billing, especially if the job stops early. Do not rotate directories to retry or run replicas on independent storage.
+`npm run sales:research -- --dev-research` starts or resumes the Dev run. No trigger or scheduled task is installed. Set the enable flag to false to prevent another run. Disabling the database feature flag blocks new operations. Reconcile any in-flight work separately.
 
-The server renders a private HTML report with an attributed street map, checks Dev exclusions again and inserts a fresh, unapproved research record. A failed insert may leave an unlinked report in private storage. Reconcile the file and record before retrying. No scheduler, Instantly API calls, email or report delivery are included. Disable the external trigger and remove the enable setting to prevent later runs.
+### Resume and reconciliation
+
+- The Dev server reserves estimated costs atomically before each external operation. The migration serializes competing claims, bounds new mailbox checks to ten per UTC day, fixes the budget and campaign configuration for the day, and freezes further claims on a reported overage. Only DataForSEO reports a per-request price to this worker. Reservations are estimates and do not guarantee an external billing ceiling.
+- Relaunch with identical settings on the same UTC day. The worker rechecks exclusions and public pages, then reuses completed results for identical requests. Each Eve decision has its own session. The durable record is the Supabase checkpoint. No step may assume that a lost response means a call was free.
+- A pending claim blocks replay of that operation even across dates. Inspect the private row, vendor receipt or matching Dev record. Reconcile only a confirmed result through the server finish function. If the result cannot be determined, leave the reservation pending. No automatic retries or expiry of ambiguous charges.
+- Decisions record a domain and outcome. Only eligible drafts get an attributed private report and a fresh, unapproved research record. A failed insert can leave a private report. Re-rendering replaces the file atomically. Check the queue and the save reservation before retrying. Never use a completed research step as proof of delivery.
+- The next active day clears prior response payloads, which may include owner contact details. Use the cleanup procedure in the migration for idle periods and at shutdown. Purge obsolete local reports separately. Review model and hosting retention before enabling the service.
 
 ## Unattended operation
 
@@ -46,7 +75,7 @@ References include the [official Instantly starter kit](https://github.com/Insta
 
 ## Rollout
 
-1. Apply outbound_sales and then outbound_map_coordinates in Dev. It registers the feature disabled by default. Existing client and reporting tables stay unchanged.
+1. Apply outbound_sales and then outbound_map_coordinates in Dev. It registers the feature disabled by default. Existing client and reporting tables stay unchanged. For the optional worker only, apply outbound_research_steps to Dev and run its isolated SQL test before any research that day. Its rollback refuses nonempty ledgers.
 2. Run the matching SQL test under `supabase/migrations/tests` in Dev with an existing administrator. It rolls back the test records and the temporary flag change. Verify the result shows passed and both anonymous permissions are false.
 3. Enable `outbound_sales` in the Dev feature flags and reload the preview. Check the Sales menu and direct URL with an administrator and a client. Only the administrator should see the queue. The database independently requires the admin role and the enabled flag.
 4. Use a fictional prospect to check the review and download flow. Keep demo data out of campaigns. Production rollout requires separate approval.
@@ -122,6 +151,7 @@ Before adding a discovery or reporting component, check GitHub for existing impl
 | --- | --- |
 | [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) and [OpenFreeMap](https://github.com/hyperknot/openfreemap) | Used for the report. Keep [printed attribution](https://openfreemap.org/) visible. On-demand map rendering is isolated from the existing client Leaflet map. |
 | [tldts](https://github.com/remusao/tldts) | Used for related domain checks, including private suffix handling for tenants on shared hosts. |
+| [Eve](https://github.com/vercel/eve) | Use a separate authenticated app for bounded research and writing decisions. Mock sessions exercise the HTTP contract without a model key. |
 | [parse5](https://github.com/inikulin/parse5) | Parse static pages without running scripts. A bounded reader limits links, response size and host access. |
 | [Apify JavaScript client](https://github.com/apify/apify-client-js) and [DataForSEO TypeScript client](https://github.com/dataforseo/TypeScriptClient) | Use fixed REST endpoints for the limited pilot operations so each paid request maps to a reservation with no automatic retries. Cap the Apify run separately. |
 | [Crawlee](https://github.com/apify/crawlee), [Cheerio](https://github.com/cheeriojs/cheerio) and [Google Maps Scraper](https://github.com/gosom/google-maps-scraper) | Revisit if coverage requires a browser or a larger crawl. The current pilot uses static pages and provider APIs. |

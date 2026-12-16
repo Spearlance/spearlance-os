@@ -1,4 +1,5 @@
-import { nearbyContrast, rankedSites, type SiteRank } from "./locations";
+import { restoredObservation, searchStory, sources } from "./editorialContent";
+import { rankedSites, type SiteRank } from "./locations";
 import { z } from "zod";
 import type { Prospect } from "./types";
 
@@ -41,37 +42,6 @@ function unsafeCopy(value: string) {
     || /\b(?:\d{1,3}\.){3}\d{1,3}\b|\b(?:utm_\w+|gclid|fbclid)=/i.test(text);
 }
 
-function ordinal(n: number) {
-  if (n <= 3) return ["", "first", "second", "third"][n];
-  const suffix = n >= 11 && n <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
-  return n + suffix;
-}
-
-function searchStory(p: Prospect, points: SiteRank[], organic: number, mentions: number, prompts: number) {
-  const query = `“${p.keyword.trim()}” in ${p.market.trim()}`;
-  const pair = nearbyContrast(points);
-  if (pair) {
-    const distance = pair.miles < 0.5 ? "Less than half a mile" : pair.miles < 0.99 ? "Less than a mile"
-      : pair.miles < 1.05 ? "About a mile" : `About ${Math.round(pair.miles * 10) / 10} miles`;
-    return `When I searched for ${query}, you came up ${ordinal(pair.high)} on Google Maps. `
-      + `${distance} ${pair.direction}, the same search put you ${ordinal(pair.low)}.`;
-  }
-
-  // With no meaningful nearby pair, lead with a single supported finding.
-  const top = points.filter(point => point.rank !== null && point.rank <= 3).length;
-  if (top === 0) return `I searched for ${query}. You didn’t come up among the first three Google Maps results anywhere I checked.`;
-  if (organic > 3) {
-    const result = organic === 11 ? "was outside the first 10 unpaid results" : `was the ${ordinal(organic)} unpaid result`;
-    return `When I searched Google for ${query}, your service page ${result}.`;
-  }
-  if (mentions < prompts) {
-    const scope = prompts === 1 ? "the one answer I checked" : mentions === 0
-      ? `any of the ${prompts} answers I checked` : `${mentions} of the ${prompts} answers I checked`;
-    return `I checked how you show up for ${query}. ChatGPT ${mentions ? "used your full business name in" : "didn’t use your full business name in"} ${scope}.`;
-  }
-  return `I searched for ${query}. You came up in the first three Google Maps results in some parts of the area and farther down in others.`;
-}
-
 function compose(p: Prospect, points: SiteRank[], organic: number, mentions: number, prompts: number) {
   const audience = /\b(?:physical therapy|physiotherapy|occupational therapy|speech therapy|dentistry|audiology)\b/i.test(p.industry)
     ? "new patients" : "people";
@@ -82,7 +52,8 @@ function compose(p: Prospect, points: SiteRank[], organic: number, mentions: num
   const showCity = city && !company.toLowerCase().includes(city.toLowerCase());
   return {
     subjectLine: `Finding ${company}${showCity ? " in " + city : ""}`,
-    observations: opening + searchStory(p, points, organic, mentions, prompts),
+    observations: restoredObservation(p, points, organic, mentions, prompts) ??
+      opening + searchStory(p, points, organic, mentions, prompts),
     caseStudy: p.proof.trim().replace(/\s+/g, " "),
     closing: "Can I send you the full report I put together on how you show up in local Google searches and ChatGPT? Reply “yes” and I’ll send it over.",
   };
@@ -155,7 +126,7 @@ function evaluate(p: Prospect) {
   }
 
   if (validMaps && validOrganic && ai && !gap) blockers.push("No measured search gap in these results.");
-  if (!p.evidence.trim()) blockers.push("Save sources, search locations and prompts.");
+  if (!sources(p.evidence).trim()) blockers.push("Save sources, search locations and prompts.");
   if ([p.first_name, p.company, p.market, p.keyword, p.proof].some(unsafeCopy)
     || [p.first_name, p.company, p.market, p.keyword].some(value => /[\r\n\t]/.test(value))) {
     blockers.push("Keep names, search terms and case studies free of links, tracking, markup and template fields.");

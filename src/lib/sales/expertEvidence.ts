@@ -6,6 +6,9 @@ type Evidence = {
   ok: true; expert: string; first_name: string; credentials: string; expert_url: string;
   scale: string; growth: string; email: string; serviceUrl: string; evidence: string;
 } | { ok: false; reason: string; hold?: boolean };
+type PracticeInput = {
+  domain: string; industry: string; pages: SitePage[]; minClinicians: number; city?: string; state?: string;
+};
 
 // Restricted to public practice pages. The worker independently checks network destinations.
 const team = /(?:^|[/-])(?:about|team|staff|therapists|providers|leadership|owner|founder|bio|dpt)(?:[/-]|$)/i;
@@ -102,30 +105,60 @@ const title = /^(?:Dr\.? )?([\p{L}][\p{L}'’-]{1,35}) (?:([A-Z]\.?) )?([\p{L}][
 const role = /^(?:practice |clinic )?(?:co[- ]?)?(owner|founder)(?:(?: (?:and|&|\||\/) |, )(?:physical therapist|clinic(?:al)? director|CEO|president|founder|owner|DPT|PT)){0,2}\.?$/i;
 const reserved = /^(info|admin|billing|staff|team|office|appointments|sales|help|support|contact|frontdesk|hello|referrals|care|intake|jobs|hr|careers|owner|patients|marketing)$/;
 
-function profile(page: SiteFacts, domain: string) {
-  if (!team.test(page.url.pathname) || page.headings.length !== 1) return;
-  const heading = page.headings[0];
-  const [name, position = page.lines[page.lines.indexOf(heading) + 1]] = heading.split(/ [|–-] /);
-  const person = title.exec(name);
+const key = (s: string) => s.normalize("NFD").toLowerCase().replace(/[^a-z]/g, "");
+
+export function directAddress(address: string, domain: string, first: string, last: string) {
+  const hit = /^([a-z._-]+)@([a-z0-9.-]+)$/i.exec(address);
+  if (!hit || hit[2].toLowerCase() !== domain) return false;
+  const user = hit[1].toLowerCase(), f = key(first), l = key(last);
+  return !!f && !!l && !reserved.test(user) &&
+    [f, f + l, f[0] + l, f + l[0], f + "." + l, f + "_" + l].includes(user);
+}
+
+function profile(page: SiteFacts, domain: string, recovery: boolean) {
+  if (!team.test(page.url.pathname)) return;
+  const headings = recovery && !page.headings.length ? page.directory : page.headings;
+  if (headings.length !== 1) return;
+  const heading = headings[0];
+  const index = page.lines.indexOf(heading);
+  const parts = heading.split(/ [|–-] /);
+  const [name] = parts;
+  let position = parts[1] ?? page.lines[index + 1];
+  let person = title.exec(name);
+  if (recovery) {
+    // A dedicated bio can put the credential just below the name. Read only
+    // adjacent blocks and keep the matching full name in the URL mandatory.
+    if (parts.length > 2 || index < 0 || careers.test(page.url.pathname)) return;
+    person ??= title.exec(name.replace(/([^,]) ((?:DPT|MPT|PT)\b)/, "$1, $2"));
+    if (!person && parts.length === 1 && position) {
+      person = title.exec(name + ", " + position);
+      position = page.lines[index + 2];
+    }
+    if (!position || !/\b(?:co)?owner\b/i.test(position)) return;
+    position = position.replace(/\s*([&/])\s*/g, " $1 ")
+      .replace(/^(physical therapist|CEO|president|clinical director) (?:and|&|\/) ((?:co-?)?owner)$/i, "$2 & $1");
+  }
   if (!person || !position || !role.test(position) || page.lines.some(s => /\b(former (?:owner|founder)|retired|in memoriam)\b/i.test(s))) return;
   const [, first, middle = "", last, degree] = person;
-  const key = (s: string) => s.normalize("NFD").toLowerCase().replace(/[^a-z]/g, "");
   const f = key(first), l = key(last);
   const slug = page.url.pathname.split("/").filter(Boolean).pop() ?? "";
   const profileName = key(slug.replace(/^(?:meet-dr|meet|dr)-/i, "").replace(/-(?:dpt|mpt|pt)$/i, ""));
   if (!f || !l || ![f + l, f + key(middle) + l].includes(profileName)) return;
-  const allowed = [f, f + l, f[0] + l, f + l[0], f + "." + l, f + "_" + l];
   const emails = new Set<string>();
   const contacts = [...page.links.filter(s => /^mailto:/i.test(s)), ...page.lines.filter(s => s.includes("@"))];
   for (const link of contacts) {
     const hit = /^(?:mailto:|email: )?([a-z._-]+)@([a-z0-9.-]+)$/i.exec(link);
-    if (!hit || hit[2].toLowerCase() !== domain) continue;
-    const user = hit[1].toLowerCase();
-    if (!reserved.test(user) && allowed.includes(user)) emails.add(user + "@" + domain);
+    if (!hit) {
+      if (recovery) return; // Do not resolve a conflicting or obscured contact by guessing.
+      continue;
+    }
+    const email = (hit[1] + "@" + hit[2]).toLowerCase();
+    if (directAddress(email, domain, first, last)) emails.add(email);
+    else if (recovery && !reserved.test(hit[1].toLowerCase())) return;
   }
-  if (emails.size !== 1) return;
-  return { expert: [first, middle, last].filter(Boolean).join(" "), first_name: first, credentials: degree + ", " + position,
-    expert_url: page.url.href, email: [...emails][0] };
+  if (emails.size > 1 || (!recovery && !emails.size)) return;
+  return { expert: [first, middle, last].filter(Boolean).join(" "), first_name: first, last_name: last,
+    credentials: degree + ", " + position, expert_url: page.url.href, email: [...emails][0] };
 }
 
 const teamSize = /^(?:our team (?:includes|has|consists of|of)|we (?:have|employ)) (\d{1,3})\+? (?:licensed )?(?:physical therapists|clinicians|therapists|PTs)\b/i;
@@ -184,11 +217,13 @@ function serviceForOffice(pages: SiteFacts[], city?: string, state?: string) {
   if (/^\/(?:(?:our-)?(?:services|specialties|treatments)\/)?(?:physical-therapy|physiotherapy)(?:-services)?\/?$/i.test(page.url.pathname)) return page;
 }
 
-/** PT pilot. Evidence is a published claim, never a license check, revenue estimate or verified inbox. */
-export function findExpertEvidence(input: {
-  domain: string; industry: string; pages: SitePage[]; minClinicians: number; city?: string; state?: string;
-}): Evidence {
-  const fail = (reason: string): Evidence => ({ ok: false, reason });
+const noProfile = "No unambiguous owner profile with credentials and a direct company email";
+
+// Make the pre-lookup decision from the practice site alone. The requested
+// person and domain must never come from a lead database or the model.
+export function practiceCandidate(input: PracticeInput, recovery: boolean) {
+  const fail = (reason: string, hold?: boolean): Extract<Evidence, { ok: false }> =>
+    hold ? { ok: false, reason, hold } : { ok: false, reason };
   if (!/^(?:physical therapist|physiotherapist|(?:physical therapy|physiotherapy)(?: clinic| center)?)$/i.test(input.industry.trim()))
     return fail("No credential rules for this specialty");
   if (!Number.isSafeInteger(input.minClinicians) || input.minClinicians < 1) return fail("Invalid team size requirement");
@@ -197,19 +232,40 @@ export function findExpertEvidence(input: {
     const url = siteUrl(page.url, domain);
     return url ? [{ url, ...read(page) }] : [];
   });
-  const owners = pages.map(p => profile(p, domain)).filter(p => p !== undefined);
-  if (owners.length !== 1) return fail("No unambiguous owner profile with credentials and a direct company email");
+  const owners = pages.map(p => profile(p, domain, recovery)).filter(p => p !== undefined);
+  if (owners.length !== 1) return fail(recovery ? "No unique current credentialed owner" : noProfile, recovery);
+  const { last_name, email, ...owner } = owners[0];
+  if (recovery) {
+    // A second or stale owner claim cannot be resolved by choosing the
+    // first profile with a mailbox. Count even uncredentialed competitors.
+    const conflict = pages.some(p => {
+      const claims = p.lines.filter(line => /\b(?:co)?(?:owners?|founders?)\b/i.test(line) &&
+        !/^(?:meet (?:our |the )?|our |the )(?:owners?|founders?)$/i.test(line));
+      const bio = p.url.href === owner.expert_url;
+      if (claims.length > (bio ? 1 : 0)) return true;
+      return p.lines.some(line => (bio || line.toLowerCase().includes(owner.expert.toLowerCase())) &&
+        /\b(?:retir(?:ed|ing|ement)|former owner|no longer|deceased|passed away|in memoriam)\b/i.test(line));
+    });
+    if (conflict) return fail("Conflicting owner evidence", true);
+  }
   const size = scaleEvidence(pages, input.minClinicians);
   if (!size) return fail("Practice team size unconfirmed or below minimum");
   const jobs = pages.find(p => careers.test(p.url.pathname) && p.lines.some(s => opening.test(s))
     && !p.lines.some(s => inactive.test(s)));
   if (!jobs) return fail("No active physical therapist opening found");
   const service = serviceForOffice(pages, input.city, input.state);
-  if (!service) return { ok: false, reason: "No unique physical therapy service page for this office", hold: true };
-  const owner = owners[0];
-  return { ok: true, ...owner, scale: size.scale, growth: "The practice is hiring a physical therapist.",
+  if (!service) return fail("No unique physical therapy service page for this office", true);
+  const facts = { ...owner, scale: size.scale, growth: "The practice is hiring a physical therapist.",
     serviceUrl: service.url.href, evidence: [
-      "Owner, credentials and published email: " + owner.expert_url, "Team size: " + size.source,
+      (email ? "Owner, credentials and published email: " : "Owner and credentials: ") + owner.expert_url, "Team size: " + size.source,
       "Hiring: " + jobs.url.href, "Physical therapy: " + service.url.href,
     ].join("\n") };
+  return { ok: true as const, facts, email, request: { domain, first_name: owner.first_name, last_name } };
+}
+
+/** PT pilot. Evidence is a published claim, never a license check, revenue estimate or verified inbox. */
+export function findExpertEvidence(input: PracticeInput): Evidence {
+  const result = practiceCandidate(input, false);
+  if (result.ok === false) return result;
+  return { ok: true, ...result.facts, email: result.email };
 }

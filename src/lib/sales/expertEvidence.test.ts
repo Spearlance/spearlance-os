@@ -39,7 +39,7 @@ describe("Public practice research", () => {
     expect(result).toMatchObject({ ok: true, expert: "Leah Brooks", first_name: "Leah",
       credentials: "PT, DPT, Owner and physical therapist", expert_url: owner.url, email: "leah@juniper.example",
       scale: "Our team includes 14 licensed physical therapists", serviceUrl: service.url });
-    if (!result.ok) throw Error(result.reason);
+    if (result.ok === false) throw Error(result.reason);
     for (const p of input.pages) expect(result.evidence).toContain(p.url);
     expect(JSON.stringify(result)).not.toMatch(/visitor|revenue|license verified/i);
   });

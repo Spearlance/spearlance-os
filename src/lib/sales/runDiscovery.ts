@@ -1,3 +1,4 @@
+import { investigate, personalize, type Brain } from "./salesBrain";
 import { z } from "zod";
 import { findPlaces } from "./findPlaces";
 import { findExpertEvidence, listsCity, researchLinks, type SitePage } from "./expertEvidence";
@@ -17,10 +18,12 @@ export type DiscoveryPorts = Parameters<typeof findPlaces>[1] & {
   exclusions: () => Promise<Exclusions | null>;
   readPage: (url: string, domain: string) => Promise<SitePage>;
   verify: (email: string) => Promise<unknown>;
+  brain?: Brain;
   hasCapacity?: () => boolean;
 };
 
 export class StopResearch extends Error {}
+export class BudgetExhausted extends StopResearch {}
 const mailbox = z.object({ data: z.object({
   status: z.literal("valid"), email: z.string().email(), smtp_check: z.literal(true),
   accept_all: z.literal(false), disposable: z.literal(false), webmail: z.literal(false),
@@ -28,12 +31,12 @@ const mailbox = z.object({ data: z.object({
   verification: z.object({ status: z.literal("valid"), date: z.string().date() }),
 }) });
 
-async function readPractice(domain: string, readPage: DiscoveryPorts["readPage"]) {
+async function readPractice(domain: string, readPage: DiscoveryPorts["readPage"], maxPages: number) {
   const pages: SitePage[] = [];
   const pending = new Set(["https://" + domain + "/"]);
   const visited = new Set<string>();
   for (const url of pending) {
-    if (visited.size >= 9) break;
+    if (visited.size >= maxPages) break;
     if (visited.has(url)) continue;
     visited.add(url);
     try {
@@ -47,7 +50,7 @@ async function readPractice(domain: string, readPage: DiscoveryPorts["readPage"]
       // A missing secondary page never supplies evidence.
     }
   }
-  return pages;
+  return { pages, visited };
 }
 
 export function validateCampaign(config: DiscoveryConfig) {
@@ -98,9 +101,13 @@ export async function collectResearch(config: DiscoveryConfig, ports: DiscoveryP
     let step = "Practice website";
     try {
       counts.sites++;
-      const pages = await readPractice(domain, ports.readPage);
-      if (!listsCity(pages, office.city, office.state)) { hold("Practice location unconfirmed"); continue; }
-      const profile = findExpertEvidence({ domain, industry, minClinicians, pages, city: office.city, state: office.state });
+      const { pages, visited } = await readPractice(domain, ports.readPage, ports.brain ? 6 : 9);
+      const input = { domain, industry, minClinicians, pages, city: office.city, state: office.state };
+      if (!ports.brain && !listsCity(pages, office.city, office.state)) { hold("Practice location unconfirmed"); continue; }
+      step = "Owner research";
+      const profile = ports.brain
+        ? await investigate({ ...input, market, company: listing.company }, ports.brain, ports.readPage, visited)
+        : findExpertEvidence(input);
       if (profile.ok === false) { (profile.hold ? hold : skip)(profile.reason); continue; }
       counts.owners++;
       const { email, expert, first_name, credentials, expert_url, scale, growth, serviceUrl } = profile;
@@ -121,10 +128,28 @@ export async function collectResearch(config: DiscoveryConfig, ports: DiscoveryP
         "Hunter | valid | " + result.data.data.verification.date, scan.evidence].join("\n");
       const prospect = { ...listing, expert, first_name, credentials, expert_url, scale, growth,
         email, keyword, checked_on: date, ...scan, evidence };
-      research.set(domain, { prospect, ownerConfirmed: true, emailVerified: true,
-        locationMatched: true, evidenceConfirmed: true });
+      const facts: Research = { prospect, ownerConfirmed: true, emailVerified: true,
+        locationMatched: true, evidenceConfirmed: true };
       counts.measured++;
+      if (ports.brain) {
+        // Finish one office before spending on another. On a budget stop this
+        // keeps completed drafts available for the final exclusion check.
+        step = "Draft review";
+        const [candidate] = planOutreach(campaign, {
+          date, research: new Map([[domain, facts]]), discovery: [[office]], exclusions,
+          contactedToday: 0, availableSlots: campaign.dailyLimit, budgetAvailable: true,
+        });
+        if (!candidate) { hold("Office mismatch"); continue; }
+        const result = await personalize(candidate, ports.brain.decide);
+        if (result.outcome !== "eligible" || !result.draft) {
+          (result.outcome === "skipped" ? skip : hold)(result.reason);
+          continue;
+        }
+        facts.prospect = result.prospect;
+      }
+      research.set(domain, facts);
     } catch (error) {
+      if (error instanceof BudgetExhausted) { hold("Research limit reached"); continue; }
       if (error instanceof StopResearch) throw error;
       hold(step + " incomplete");
     }

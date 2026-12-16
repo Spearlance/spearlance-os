@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Pause, Play, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Pause, Play, Route, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { exampleCampaign, exampleConfig, exampleProviders } from "@/lib/sales/campaignExample";
 import { planInstantlyImport, responsePlan, type Decision, type ResponseEvent } from "@/lib/sales/outreach";
@@ -7,6 +7,7 @@ import { collectResearch, researchDecisions, type Batch } from "@/lib/sales/runD
 import { assess } from "@/lib/sales/prospect";
 import type { MapImage } from "@/lib/sales/mapImage";
 import { SearchMap } from "./SearchMap";
+import { EveReplay } from "./EveReplay";
 
 const muted = "text-sm text-muted-foreground";
 const badge = "rounded-full px-2.5 py-1 text-xs font-medium";
@@ -100,6 +101,7 @@ function Details({ item }: { item: Decision }) {
 
 // This component has no access to the real queue, auth session or provider keys.
 export function AutomationPreview() {
+  const [replay, setReplay] = useState(false);
   const [campaign, setCampaign] = useState(exampleCampaign);
   const [showRules, setShowRules] = useState(false);
   const [selected, setSelected] = useState("");
@@ -129,6 +131,7 @@ export function AutomationPreview() {
     ["Skipped", decisions.filter(item => item.outcome === "skipped").length],
     ["On hold", decisions.filter(item => item.outcome === "deferred").length],
   ] as const;
+  if (replay) return <EveReplay onClose={() => setReplay(false)} />;
   return <div className="mx-auto max-w-7xl space-y-5 p-4 md:p-6">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div className="space-y-2">
@@ -137,6 +140,9 @@ export function AutomationPreview() {
         <p className={muted}>The worker runs on sample listings, websites and search results. No live searches, spending or sending.</p>
       </div>
       <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => setReplay(true)}>
+          <Route/> Eve replay
+        </Button>
         <Button variant="outline" size="sm" aria-expanded={showRules} onClick={() => setShowRules(!showRules)}>
           <SlidersHorizontal/> Rules
         </Button>

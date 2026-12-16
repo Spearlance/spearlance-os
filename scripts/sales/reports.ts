@@ -1,8 +1,8 @@
 import { chromium, type Page } from "@playwright/test";
 import { build } from "esbuild";
-import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { accessSync, constants, lstatSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { rankedSites, type SiteRank } from "../../src/lib/sales/locations";
 import type { MapImage } from "../../src/lib/sales/mapImage";
 import { reportHtml } from "../../src/lib/sales/report";
@@ -28,6 +28,11 @@ export async function renderPrivateReport(page: Page, prospect: Prospect) {
 }
 
 export async function reportWriter(directory: string) {
+  if (!isAbsolute(directory)) throw new Error("Choose an absolute private directory.");
+  const state = lstatSync(directory);
+  if (!state.isDirectory() || (state.mode & 0o077) !== 0)
+    throw new Error("Choose a private report directory.");
+  accessSync(directory, constants.W_OK | constants.X_OK);
   // Preflight Chromium before committing to any provider charges.
   const browser = await chromium.launch({ headless: true, chromiumSandbox: true, env: {} });
   return {
@@ -43,8 +48,15 @@ export async function reportWriter(directory: string) {
         });
         const html = await renderPrivateReport(page, row);
         const ref = createHash("sha256").update(row.domain).digest("hex").slice(0, 24);
-        writeFileSync(join(directory, row.checked_on + "-" + ref + ".html"), html,
-          { mode: 0o600, flag: "wx", flush: true });
+        // Atomic replace makes re-rendering safe after a stopped Dev run.
+        const destination = join(directory, row.checked_on + "-" + ref + ".html");
+        const staging = destination + "." + randomUUID() + ".tmp";
+        try {
+          writeFileSync(staging, html, { mode: 0o600, flag: "wx", flush: true });
+          renameSync(staging, destination);
+        } finally {
+          rmSync(staging, { force: true });
+        }
       } finally {
         await page.close();
       }

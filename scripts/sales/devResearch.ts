@@ -113,5 +113,16 @@ export function devResearch(key: string, fetcher = fetch) {
     await request("sales_prospects", row);
   }
 
-  return { exclusions, save };
+  async function checkpoint(action: "claim" | "finish", input: Record<string, unknown>): Promise<unknown> {
+    await requireEnabled();
+    const response = await fetcher(rest + "rpc/sales_research_" + action, {
+      method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify(input), signal: AbortSignal.timeout(30_000),
+      redirect: "error", cache: "no-store", credentials: "omit",
+    });
+    if (response.status !== 200) throw new Error("Dev checkpoint unavailable");
+    return response.json();
+  }
+
+  return { exclusions, save, checkpoint };
 }

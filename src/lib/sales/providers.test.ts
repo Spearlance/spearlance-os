@@ -1,63 +1,168 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { dailyLedger, providers, serverSettings } from "../../../scripts/sales/providers";
+import { describe, expect, it, vi } from "vitest";
+import { checkpoints, fingerprint } from "../../../scripts/sales/checkpoints";
+import { providers, serverSettings } from "../../../scripts/sales/providers";
+import { agentExample } from "./agentExample";
+import { collectResearch, researchDecisions, StopResearch } from "./runDiscovery";
+import type { Deliberate } from "./salesBrain";
 import { exampleConfig } from "./campaignExample";
 
+const date = new Date().toISOString().slice(0, 10);
 const settings = {
   SALES_DEV_SECRET: "placeholder", DATAFORSEO_LOGIN: "login", DATAFORSEO_PASSWORD: "example-secret",
   SALES_MAP_SOURCE: "apify" as const, APIFY_TOKEN: "placeholder", HUNTER_API_KEY: "example-key",
   SALES_VERIFICATION_MICROS: 10000, SALES_MAX_USD: 1, SALES_STATE_DIR: "unused",
+  SALES_EVE_MICROS: 5000, SALES_FINDER_MICROS: 15000, SALES_RESEARCH_DATE: date,
+  SALES_EVE_URL: "https://eve.example", SALES_EVE_BEARER: "x".repeat(32),
 };
-const date = new Date().toISOString().slice(0, 10);
 const path = "/v3/serp/google/maps/live/advanced";
-let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "discovery-")); });
-afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+const response = (cost: number) => Response.json({ status_code: 20000, tasks: [{ status_code: 20000 }], cost });
+
+// Shared by independent instances to simulate the service after a restart.
+function database() {
+  let reserved = 0;
+  const rows = new Map<unknown, {result?: unknown; micros: number}>();
+  return vi.fn(async (action: "claim" | "finish", input: Record<string, unknown>) => {
+    const row = rows.get(input.p_key);
+    if (action === "finish" && row) {
+      if (Number(input.p_cost) > row.micros) return { status: "budget" };
+      row.result = input.p_result;
+      return { status: "done" };
+    }
+    if (row) return { status: row.result ? "done" : "pending", result: row.result, reserved };
+    if (reserved + Number(input.p_micros) > Number(input.p_limit)) return { status: "budget", reserved };
+    reserved += Number(input.p_micros);
+    rows.set(input.p_key, { micros: Number(input.p_micros) });
+    return { status: "claimed", reserved };
+  });
+}
 
 describe("server-only research calls", () => {
-  it("does not permit duplicate daily claims or a budget above five dollars", () => {
+  it("requires a valid campaign date, credentials and bounded allowance", async () => {
     expect(serverSettings.safeParse({ ...settings, SALES_MAX_USD: "5.01" }).success).toBe(false);
     expect(serverSettings.safeParse({ ...settings, APIFY_TOKEN: undefined }).success).toBe(false);
-    expect(() => dailyLedger(dir, date, 5000001)).toThrow();
-    const ledger = dailyLedger(dir, date, 1000000);
-    expect(() => dailyLedger(dir, date, 1000000)).toThrow();
-    expect(() => ledger.reserve("bad", 0)).toThrow();
-    expect(() => ledger.reserve("large", 1000001)).toThrow();
-    expect(ledger.total()).toBe(0);
+    expect(serverSettings.safeParse({ ...settings, SALES_EVE_MICROS: "0" }).success).toBe(false);
+    expect(() => checkpoints(database(), date, {}, 5000001)).toThrow();
+    expect(() => checkpoints(database(), date, {}, 10, () => "2001-09-01")).toThrow();
+    const ledger = checkpoints(database(), date, {}, 50);
+    await expect(ledger.step("eve", {}, 0, vi.fn())).rejects.toThrow();
+    await expect(ledger.step("eve", {}, 51, vi.fn())).rejects.toThrow();
+    expect(ledger.stats().reservedUsd).toEqual(0);
+    expect(() => providers(settings, exampleConfig, ledger)).toThrow("Insufficient");
   });
 
-  it("preflights discovery plus a whole scan and never follows redirects or retries", async () => {
+  it("does not follow redirects, expose credentials, or repeat uncertain charges across workers", async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValue(new Response("", { status: 302 }));
-    const ledger = dailyLedger(dir, date, 340000);
+    const store = database();
+    const ledger = checkpoints(store, date, exampleConfig, 400000);
     const api = providers(settings, exampleConfig, ledger, request);
     await expect(api.dataforseo("/v3/other", [{}])).rejects.toThrow();
     await expect(api.dataforseo(path, [{}, {}])).rejects.toThrow();
     await expect(api.apify({}, { maxTotalChargeUsd: "55" })).rejects.toThrow();
     expect(request).not.toHaveBeenCalled();
-    await expect(api.apify({}, { maxTotalChargeUsd: "0.25" })).rejects.toThrow("Provider unavailable");
+    const params = { maxTotalChargeUsd: "0.25" };
+    await expect(api.apify({}, params)).rejects.toThrow("Provider unavailable");
+    const next = providers(settings, exampleConfig, checkpoints(store, date, exampleConfig, 400000), request);
+    await expect(next.apify({}, params)).rejects.toThrow("Unresolved");
     expect(request).toHaveBeenCalledTimes(1);
     expect(request.mock.calls[0][1]?.redirect).toBe("error");
-    expect(ledger.total()).toBe(250000);
-    expect(() => providers(settings, exampleConfig, ledger, request)).toThrow("Insufficient");
+    expect(ledger.stats().reservedUsd).toBe(0.25);
   });
 
-  it("records actual search costs and rejects an unexpected charge without logging contact data", async () => {
-    const response = (cost: number) => Response.json({ status_code: 20000, tasks: [{ status_code: 20000 }], cost });
+  it("restores completed steps, charges only new calls, and rejects an unexpected bill", async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(response(0.002))
       .mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(response(0.10));
-    const ledger = dailyLedger(dir, date, 500000);
-    const api = providers(settings, exampleConfig, ledger, request);
-    await api.dataforseo(path, [{ keyword: "clinic" }]);
-    await api.verify("example@clinic.test");
-    await expect(api.dataforseo(path, [{}])).rejects.toThrow("exceeded");
-    const content = readFileSync(join(dir, "discovery-" + date + ".jsonl"), "utf8");
-    expect(content).toContain('"costUsd":0.002');
-    expect(content).not.toMatch(/example|clinic|placeholder|secret/);
-    expect(ledger.total()).toBe(20000);
+    const store = database();
+    const worker = () => checkpoints(store, date, exampleConfig, 500000);
+    const initial = providers(settings, exampleConfig, worker(), request);
+    await initial.dataforseo(path, [{ keyword: "clinic", depth: 20 }]);
+    await initial.verify("example@clinic.test");
+    const ledger = worker();
+    const resumed = providers(settings, exampleConfig, ledger, request);
+    await resumed.dataforseo(path, [{ depth: 20, keyword: "clinic" }]);
+    await resumed.verify("example@clinic.test");
+    expect(ledger.stats()).toEqual({ replayed: 2, completed: 0, reservedUsd: 0.015 });
+    await expect(resumed.dataforseo(path, [{}])).rejects.toThrow("exceeded");
+    expect(request).toHaveBeenCalledTimes(3);
+    const claims = store.mock.calls.filter(([type]) => type === "claim");
+    expect(JSON.stringify(claims)).not.toMatch(/example|clinic|placeholder|secret/);
+    expect(ledger.stats().reservedUsd).toBe(0.02);
     expect(String(request.mock.calls[0][0])).toBe("https://api.dataforseo.com" + path);
     expect(String(request.mock.calls[1][0])).toBe("https://api.hunter.io/v2/email-verifier?email=example%40clinic.test");
+    expect(store.mock.calls[1][1].p_cost).toBe(2000);
+    expect(fingerprint(["one", "two"])).not.toBe(fingerprint(["two", "one"]));
+  });
+
+  it("only requests published contacts, strips extra data and replays the same lookup", async () => {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+      data: { score: 93, verification: { status: "valid" }, sources: [], phone_number: "private" },
+    }));
+    const store = database();
+    const api = providers(settings, exampleConfig, checkpoints(store, date, {}, 500000), request);
+    const owner = {domain:"example.test", first_name:"Ada", last_name:"Brooks"};
+    const result = await api.brain.find(owner);
+    expect(await api.brain.find(owner)).toEqual(result);
+    expect(JSON.stringify(result)).not.toContain("private");
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(String(request.mock.calls[0][0])).toMatch(/^https:\/\/api\.hunter\.io\/v2\/email-finder\/found\?.*verification_status=valid/);
+    expect(JSON.stringify(store.mock.calls)).not.toContain(settings.HUNTER_API_KEY);
+  });
+
+  it("resumes after a process interruption between two grid points without repurchasing any completed step", async () => {
+    const store = database();
+    const choose: Deliberate = async q => q.task === "write"
+      ? { angle: "ai", action: "ai", opening: "" }
+      : q.canFindEmail ? { action: "find", indices: [] } : { action: "inspect", indices: [0] };
+    const fixture = agentExample(choose);
+    const base = fixture.ports;
+    const purchases: string[] = [];
+    const original = base.brain!;
+    async function work(crash: boolean) {
+      const ledger = checkpoints(store, date, exampleConfig, 500000);
+      const spend: typeof ledger.step = (kind, input, micros, fn) => ledger.step(kind, input, micros, async () => {
+        purchases.push(fingerprint([kind, input]));
+        return fn();
+      });
+      let point = 0;
+      const batch = await collectResearch(exampleConfig, {
+        ...base,
+        apify: (payload, params) => spend("apify", payload, 250000, () => base.apify(payload, params)),
+        verify: email => spend("verify", email, 10000, () => base.verify(email)),
+        brain: {
+          decide: q => spend("eve", q, 5000, () => original.decide(q)),
+          find: q => spend("find", q, 15000, () => original.find(q)),
+        },
+        async dataforseo(endpoint, tasks) {
+          if (crash && ++point === 5) throw new StopResearch("interrupted");
+          return spend("dataforseo", [endpoint,tasks], 5000, async () => ({
+            ...await base.dataforseo(endpoint, tasks) as object, cost: 0.002,
+          }));
+        },
+      });
+      return { decision: researchDecisions(batch, exampleConfig.campaign)[0], ...ledger.stats() };
+    }
+    await expect(work(true)).rejects.toThrow("interrupted");
+    const first = purchases.length;
+    expect(first).toBe(9);
+    const resumed = await work(false);
+    expect(resumed.replayed).toBe(first);
+    expect(resumed.decision.outcome).toBe("eligible");
+    expect(resumed.decision.draft?.variables.observations).toContain("ChatGPT");
+    expect(new Set(purchases).size).toBe(purchases.length);
+    expect(purchases).toHaveLength(19);
+    expect((await work(false)).completed).toBe(0);
+  });
+
+  it("fails closed on malformed receipts, changed dates and insufficient remaining funds", async () => {
+    const perform = vi.fn(async () => ({ complete:true }));
+    await expect(checkpoints(async () => ({}), date, {}, 5000).step("eve", 1, 1, perform)).rejects.toThrow();
+    expect(perform).not.toHaveBeenCalled();
+    let now = date;
+    const worker = checkpoints(database(), date, {}, 5000, () => now);
+    await worker.step("eve", 1, 5000, perform);
+    await expect(worker.step("eve", 2, 1, perform)).rejects.toThrow("exhausted");
+    now = "2001-09-01";
+    await expect(worker.step("eve", 1, 5000, perform)).rejects.toThrow("date changed");
+    expect(perform).toHaveBeenCalledTimes(1);
   });
 });
