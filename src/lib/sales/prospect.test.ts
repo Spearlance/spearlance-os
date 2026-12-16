@@ -70,7 +70,7 @@ describe("prospect qualification", () => {
 });
 
 describe("First email", () => {
-  it("offers the map without exposing report fields or requiring manual approval", () => {
+  it("offers the full report without exposing report fields or requiring manual approval", () => {
     const p = { ...ready, stage: "research" as const, verified: false, report_url: "",
       opportunity: "Read https://private.example/ideas", recommendation: "Visit an internal source." };
     const draft = firstTouch(p);
@@ -79,13 +79,36 @@ describe("First email", () => {
       subjectLine: draft.subject, observations: draft.paragraphs[0], caseStudy: ready.proof, closing: draft.closing,
     });
     expect(draft.paragraphs).toHaveLength(2);
-    expect(draft.paragraphs[0]).toContain("4.8-star rating from 172 Google reviews");
-    expect(draft.paragraphs[0]).toContain("3 of the 9");
-    expect(draft.paragraphs[0]).toContain("any of the 5 answers");
-    expect(draft.closing).toBe("Would it help if I sent you the map?");
+    expect(draft.paragraphs[0]).toContain("4.8 rating across 172 Google reviews");
+    expect(draft.paragraphs[0]).toContain("without a referral");
+    expect(draft.paragraphs[0]).not.toMatch(/of the 9|of 9|of nine|answers|\$/);
+    expect(draft.closing).toContain("full report");
+    expect(draft.closing).toContain("local Google searches and ChatGPT");
+    expect(draft.closing).not.toMatch(/the map|grid/i);
     expect(JSON.stringify(draft)).not.toMatch(/https|private|internal|verified/i);
     expect(assess(p).blockers).toHaveLength(2);
     expect(() => instantlyCsv([p])).toThrow(/approved/);
+  });
+
+  it("uses actual nearby positions and never puts internal counts or distances to the office in the email", () => {
+    const draft = firstTouch({ ...ready, maps: "1,4,8,9,10,3,X,11,13" });
+    expect(draft.subject).toBe("Finding Example Dental in Phoenix");
+    expect(draft.variables.observations).toContain("third on Google Maps. Less than a mile south, the same search put you 13th.");
+    expect(draft.variables.observations).not.toMatch(/9 locations|office|101st|revenue/i);
+    expect(draft.closing).toContain("what I’d fix first");
+  });
+
+  it("uses business-neutral copy and only claims what was observed when a comparison is unavailable", () => {
+    const p = { ...ready, industry: "Engineering", maps: "X,X,X,X,X,X,X,X,X", reviews: 2, recommendation: "" };
+    const absent = firstTouch(p);
+    expect(absent.variables.observations).toContain("anywhere I checked");
+    expect(absent.variables.observations).not.toMatch(/reviews|patients|mile|101st|lost/i);
+    expect(absent.closing).not.toContain("fix first");
+    const other = firstTouch({ ...p, reviews: 101, maps: "1,1,1,1,1,1,1,1,4", organic: 1, mentions: 5 });
+    expect(other.variables.observations).toContain("some parts");
+    expect(other.variables.observations).not.toMatch(/patients|mile|outside the first 10/);
+    const single = firstTouch({ ...ready, maps: "2,1,2,1,1,1,1,1,21" });
+    expect(single.variables.observations).toContain("21st");
   });
 
   it("avoids invented numbers, proof, and claims about missing data", () => {

@@ -6,7 +6,7 @@ import { blankProspect } from "./types";
 export const exampleCampaign: Campaign = {
   paused: false, dailyLimit: 10, minimumRating: 4.5, minimumReviews: 100,
   markets: ["Concord, NH"], industries: ["Physical therapy"],
-  caseStudy: "At a pediatric therapy practice we worked with, non-branded local search clicks rose 97% and new patient inquiries grew 44% year over year.",
+  caseStudy: "One therapy practice we worked with saw 44% more new patient inquiries year over year.",
 };
 
 const practices = [

@@ -56,6 +56,12 @@ Prioritize established owner-led firms with expert credentials, hiring or expans
 - Download the self-contained report, verify its content and publish only the reviewed report separately at a unique HTTPS URL. Noindex is a crawler hint. Keep private information out of public fields. Recheck the URL after editing.
 - Add a relevant case study you can substantiate. Save, confirm the contact, client conflicts, opt-outs, evidence and report, then approve. The database checks exact normalized domains and client primary email. Check parent brands, alternate domains, in-flight campaigns and external suppression lists manually.
 
+## First email
+
+Lead with the question a prospective customer faces when searching without a referral. When the evidence supports it, show the same search in two nearby places. Keep the full grid counts in the report. Use the closest pair within five miles with one rank in the first three and the other outside the first ten, falling back to seventh or lower. The distance is between the two search points. Never substitute the office location or invent a rank for X.
+
+If the grid lacks a clear comparison, use a measured Google or ChatGPT finding instead. Never infer lost revenue or appointment volume from search volume. Use one relevant case study line and offer the full local Google and ChatGPT report. Include a first recommendation when available. The email, CSV and planned Instantly import all use the same copy.
+
 ## Instantly fallback
 
 The separate legacy CSV path still requires a reviewed, hosted report and manual approval. The report stays internal until requested. Older campaigns using introduction, findings, opportunity or reportURL must be remapped and tested while paused before importing the new first-email fields. Disable open and click tracking, enable plain text and retain sender identification, mailing address and unsubscribe handling.

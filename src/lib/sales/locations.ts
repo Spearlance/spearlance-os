@@ -65,3 +65,35 @@ export function locationsFromGrid(lat: number, lng: number, spacingM: number): s
   if (!parseLocations(raw)) throw new Error("The grid exceeds map bounds. Choose a different center or smaller spacing.");
   return raw;
 }
+
+// Compare two actual searches, never an average or a distance to the office.
+// Straight-line separation via the haversine formula, rounded only for display.
+function milesBetween(a: Location, b: Location) {
+  const rad = Math.PI / 180;
+  const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2
+    + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lng - a.lng) * rad / 2) ** 2;
+  return 2 * 3958.8 * Math.asin(Math.sqrt(h));
+}
+
+/** Prefer a nearby contrast from the top three to outside the first ten.
+ * Only use observed positions. X is a bound and cannot become a numbered result. */
+export function nearbyContrast(points: SiteRank[]) {
+  type Contrast = { high: number; low: number; miles: number; direction: string };
+  let best: Contrast | undefined;
+  for (const high of points) {
+    if (high.rank === null || high.rank > 3) continue;
+    for (const low of points) {
+      if (low.rank === null || low.rank < 7) continue;
+      const miles = milesBetween(high, low);
+      if (miles > 5) continue;
+      // Use cardinal directions only for points on the same grid line.
+      const direction = high.lng === low.lng ? (low.lat < high.lat ? "south" : "north")
+        : high.lat === low.lat ? (low.lng < high.lng ? "west" : "east") : "away";
+      if (!best || (low.rank > 10 && best.low <= 10) ||
+          ((low.rank > 10) === (best.low > 10) && miles < best.miles)) {
+        best = { high: high.rank, low: low.rank, miles, direction };
+      }
+    }
+  }
+  return best;
+}

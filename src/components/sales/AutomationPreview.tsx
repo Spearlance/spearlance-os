@@ -23,7 +23,7 @@ function ReplyExample() {
     <label className="block text-sm font-medium">Example reply
       <select className="mt-2 block w-full rounded-lg border bg-background p-2"
         value={event} onChange={e => setEvent(e.target.value as ResponseEvent)}>
-        <option value="report_requested">Yes, please send the map.</option>
+        <option value="report_requested">Yes, please send the report.</option>
         <option value="interested">Can we talk next week?</option>
         <option value="opt_out">Please take me off your list.</option>
         <option value="other_reply">I’m out this week.</option>
@@ -32,7 +32,7 @@ function ReplyExample() {
     <div className="space-y-2 rounded-lg bg-muted/60 p-4 text-sm">
       {action.stopSequence && <p className="font-semibold">Stop the sequence</p>}
       <p>{action.suppress ? "Block future outreach to this business and email address. Do not send the report."
-        : action.prepareReportReply ? "Check exclusions again, then send the requested map and report in the same thread. Send it only once."
+        : action.prepareReportReply ? "Check exclusions again, then send the requested report in the same thread. Send it only once."
         : action.notifySales ? "Notify Garrett with the reply and research so he can take the conversation from here."
         : "Keep the sequence stopped. No report goes out without a clear request."}</p>
     </div>

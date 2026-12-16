@@ -17,7 +17,10 @@ describe("Automatic outreach simulation", () => {
     expect(screen.getAllByRole("button", { name: /Skipped/ })).toHaveLength(6);
     const copy = screen.getByLabelText("First email copy");
     expect(copy.textContent).toContain("184 Google reviews");
-    expect(copy.textContent).not.toMatch(/http|www\.|\.example/);
+    expect(copy.textContent).toContain("new patients");
+    expect(copy.textContent).toContain("Less than a mile south");
+    expect(copy.textContent).toContain("full report");
+    expect(copy.textContent).not.toMatch(/http|www\.|\.example|of the 9|send.*the map/);
     expect(copy.querySelector("a")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Existing client/ }));
     expect(screen.getByText("No message prepared.")).toBeTruthy();
@@ -44,10 +47,10 @@ describe("Automatic outreach simulation", () => {
     expect(screen.getByText("Preview map")).toBeTruthy();
     fireEvent.click(screen.getByText("After reply"));
     const company = within(screen.getByLabelText("Company details"));
-    expect(company.getByText(/send the requested map/)).toBeTruthy();
+    expect(company.getByText(/send the requested report/)).toBeTruthy();
     fireEvent.change(company.getByLabelText("Example reply"), { target: { value: "opt_out" } });
     expect(company.getByText(/Block future outreach/)).toBeTruthy();
-    expect(company.queryByText(/send the requested map/)).toBeNull();
+    expect(company.queryByText(/send the requested report/)).toBeNull();
     expect(loadQueue).not.toHaveBeenCalled();
   });
 });

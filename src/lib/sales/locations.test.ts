@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gridSpots } from "../../../supabase/functions/_shared/fulfillment/localRankGrid";
-import { formatLocations, locationsFromGrid, parseLocations, rankedSites } from "./locations";
+import { formatLocations, locationsFromGrid, nearbyContrast, parseLocations, rankedSites } from "./locations";
 
 const points = gridSpots(3, 1600, 43.207, -71.5376).map(({ lat, lng }) => ({ lat, lng }));
 const lines = formatLocations(points).split("\n");
@@ -67,5 +67,32 @@ describe("sales search locations", () => {
     }
     expect(() => locationsFromGrid(85, 0, 1000)).toThrow(/bounds/);
     expect(() => locationsFromGrid(0, 180, 1000)).toThrow(/bounds/);
+  });
+});
+
+describe("nearby search contrasts", () => {
+  const coords = locationsFromGrid(43.2022, -71.539, 1400);
+  const sites = rankedSites(coords, "1,4,8,9,10,3,X,11,13")!;
+
+  it("finds the closest top-three and outside-ten pair from coordinates, regardless of row order", () => {
+    for (const points of [sites, [...sites].reverse()]) {
+      const pair = nearbyContrast(points);
+      expect(pair).toMatchObject({ high: 3, low: 13, direction: "south" });
+      expect(pair?.miles).toBeCloseTo(0.87, 2);
+    }
+  });
+
+  it("uses east-west distance at the actual latitude and avoids inventing directions on a diagonal", () => {
+    const a = { lat: 60, lng: 10, rank: 2 };
+    const b = { lat: 60, lng: 10.02, rank: 12 };
+    const c = { lat: 60.01, lng: 10.02, rank: 17 };
+    expect(nearbyContrast([a, b])).toMatchObject({ direction: "east" });
+    expect(nearbyContrast([a, b])?.miles).toBeCloseTo(0.69, 2);
+    expect(nearbyContrast([a, c])?.direction).toBe("away");
+  });
+
+  it("never uses an unknown position, a distant point or a negligible gap for the contrast", () => {
+    expect(nearbyContrast(rankedSites(coords, "1,4,4,4,4,4,X,5,6")!)).toBeUndefined();
+    expect(nearbyContrast(rankedSites(locationsFromGrid(43, -71, 10000), "1,4,8,9,10,3,X,11,13")!)).toBeUndefined();
   });
 });

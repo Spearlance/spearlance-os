@@ -1,4 +1,4 @@
-import { parseLocations } from "./locations";
+import { nearbyContrast, rankedSites, type SiteRank } from "./locations";
 import { z } from "zod";
 import type { Prospect } from "./types";
 
@@ -41,36 +41,52 @@ function unsafeCopy(value: string) {
     || /\b(?:\d{1,3}\.){3}\d{1,3}\b|\b(?:utm_\w+|gclid|fbclid)=/i.test(text);
 }
 
-function compose(p: Prospect, top: number, organic: number, mentions: number, prompts: number) {
-  const observations: string[] = [];
-  if (p.reviews && p.rating) {
-    observations.push(`You have a ${p.rating}-star rating from ${p.reviews} Google ${p.reviews === 1 ? "review" : "reviews"}.`);
-  }
+function ordinal(n: number) {
+  if (n <= 3) return ["", "first", "second", "third"][n];
+  const suffix = n >= 11 && n <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
+  return n + suffix;
+}
+
+function searchStory(p: Prospect, points: SiteRank[], organic: number, mentions: number, prompts: number) {
   const query = `“${p.keyword.trim()}” in ${p.market.trim()}`;
-  if (top < 9) {
-    const result = top === 0 ? "didn’t make the top three on Google Maps at any" : `made the top three on Google Maps at ${top}`;
-    observations.push(`When I searched for ${query}, you ${result} of the 9 locations I checked.`);
-  } else {
-    observations.push(`I checked how you show up for ${query}.`);
+  const pair = nearbyContrast(points);
+  if (pair) {
+    const distance = pair.miles < 0.5 ? "Less than half a mile" : pair.miles < 0.99 ? "Less than a mile"
+      : pair.miles < 1.05 ? "About a mile" : `About ${Math.round(pair.miles * 10) / 10} miles`;
+    return `When I searched for ${query}, you came up ${ordinal(pair.high)} on Google Maps. `
+      + `${distance} ${pair.direction}, the same search put you ${ordinal(pair.low)}.`;
   }
 
-  // Highlight at most one additional gap. Keep AI claims scoped to the tested answers.
-  const highlightAI = mentions < prompts && (prompts - mentions) / prompts >= (organic - 3) / 8;
-  if (highlightAI) {
-    observations.push(prompts === 1 ? "ChatGPT didn’t mention you in the one answer I reviewed."
-      : mentions === 0 ? `ChatGPT didn’t mention you in any of the ${prompts} answers I reviewed.`
-      : `ChatGPT mentioned you in ${mentions} of the ${prompts} answers I reviewed.`);
-  } else if (organic > 3) {
-    observations.push(organic === 11 ? "Your service page was outside the first 10 organic Google results."
-      : `Your service page ranked #${organic} in Google’s organic results.`);
+  // With no meaningful nearby pair, lead with a single supported finding.
+  const top = points.filter(point => point.rank !== null && point.rank <= 3).length;
+  if (top === 0) return `I searched for ${query}. You didn’t come up among the first three Google Maps results anywhere I checked.`;
+  if (organic > 3) {
+    const result = organic === 11 ? "was outside the first 10 unpaid results" : `was the ${ordinal(organic)} unpaid result`;
+    return `When I searched Google for ${query}, your service page ${result}.`;
   }
-  const topic = highlightAI ? "Google and ChatGPT" : top < 9 ? "Google Maps" : "Google";
-  const proof = p.proof.trim().replace(/\s+/g, " ");
+  if (mentions < prompts) {
+    const scope = prompts === 1 ? "the one answer I checked" : mentions === 0
+      ? `any of the ${prompts} answers I checked` : `${mentions} of the ${prompts} answers I checked`;
+    return `I checked how you show up for ${query}. ChatGPT ${mentions ? "mentioned you in" : "didn’t mention you in"} ${scope}.`;
+  }
+  return `I searched for ${query}. You came up in the first three Google Maps results in some parts of the area and farther down in others.`;
+}
+
+function compose(p: Prospect, points: SiteRank[], organic: number, mentions: number, prompts: number) {
+  const audience = /\b(?:physical therapy|physiotherapy|occupational therapy|speech therapy|dentistry|audiology)\b/i.test(p.industry)
+    ? "new patients" : "people";
+  const opening = p.rating && p.rating >= 4.5 && p.reviews && p.reviews >= 20
+    ? `With a ${p.rating} rating across ${p.reviews} Google reviews, I figured ${audience} could find you easily without a referral. ` : "";
+  const city = p.market.split(",")[0].trim();
+  const company = p.company.trim();
+  const showCity = city && !company.toLowerCase().includes(city.toLowerCase());
   return {
-    subjectLine: `${p.company.trim()} on ${topic}`,
-    observations: observations.join(" "),
-    caseStudy: proof,
-    closing: top < 9 ? "Would it help if I sent you the map?" : "Would you like me to send the full report?",
+    subjectLine: `Finding ${company}${showCity ? " in " + city : ""}`,
+    observations: opening + searchStory(p, points, organic, mentions, prompts),
+    caseStudy: p.proof.trim().replace(/\s+/g, " "),
+    closing: p.recommendation.trim()
+      ? "I put together a full report on how you show up in local Google searches and ChatGPT, including what I’d fix first. Want me to send it over?"
+      : "Can I send you the full report on how you show up in local Google searches and ChatGPT?",
   };
 }
 
@@ -106,7 +122,8 @@ function evaluate(p: Prospect) {
   const ranks = p.maps.split(",").map(s => s.trim());
   const validMaps = ranks.length === 9 && ranks.every(s => /^(?:[1-9]\d?|100|X)$/.test(s));
   const top = ranks.filter(s => Number(s) <= 3).length;
-  if (!parseLocations(p.map_coordinates)) blockers.push("Include nine distinct, valid search locations for the map.");
+  const points = rankedSites(p.map_coordinates, p.maps);
+  if (validMaps && !points) blockers.push("Include nine distinct, valid search locations for the map.");
   if (validMaps) {
     findings.push(`You appeared in the top three Google Maps results at ${top} of the 9 locations I checked.`);
     score += Math.round(15 * (9 - top) / 9);
@@ -145,8 +162,8 @@ function evaluate(p: Prospect) {
     || [p.first_name, p.company, p.market, p.keyword].some(value => /[\r\n\t]/.test(value))) {
     blockers.push("Keep names, search terms and case studies free of links, tracking, markup and template fields.");
   }
-  const variables = !blockers.length && validOrganic && ai
-    ? compose(p, top, organic, mentions, prompts)
+  const variables = !blockers.length && points && validOrganic && ai
+    ? compose(p, points, organic, mentions, prompts)
     : { subjectLine: "", observations: "", caseStudy: "", closing: "" };
   const draft: FirstTouch = {
     subject: variables.subjectLine,
