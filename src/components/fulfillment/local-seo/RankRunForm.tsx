@@ -6,6 +6,7 @@ import { useCollectRankRun } from "@/hooks/useLocalSeo";
 import {
   RANK_GRID_SIZES,
   RANK_GRID_SPACINGS,
+  RANK_REPEATS,
   rankRunCostLabel,
   rankRunFormDefaults,
   rankRunFormSchema,
@@ -47,6 +48,7 @@ export function RankRunForm({
         } else {
           toast.success(`Rank grid measured. Cost ${spent}.`);
         }
+        if (result.repeat_failed) toast.warning("The result is saved, but the grid was not set to repeat. Measure it again to set that up.");
         onMeasured(result.run.id);
       },
     });
@@ -90,13 +92,19 @@ export function RankRunForm({
               options={RANK_GRID_SPACINGS.map((s) => ({ value: String(s.metres), label: s.label }))}
               disabled={busy}
             />
+            <SelectField
+              control={form.control}
+              name="repeat"
+              label="Measure again"
+              options={RANK_REPEATS.map((r) => ({ ...r }))}
+              disabled={busy}
+            />
             <TextField
               control={form.control}
               name="center"
               label="Grid centre (optional)"
               placeholder="43.2081, -71.5376"
               description="Latitude and longitude. Left empty, the last grid's centre is used, or the business's place on Google Maps."
-              className="sm:col-span-2"
               maxLength={60}
               disabled={busy}
             />

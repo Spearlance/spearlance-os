@@ -1,0 +1,13 @@
+SELECT cron.unschedule('local-grid-collector') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'local-grid-collector');
+DROP FUNCTION IF EXISTS public.fulfillment_finish_measured_grid(uuid, uuid, jsonb, uuid, text);
+DROP FUNCTION IF EXISTS public.fulfillment_set_grid_monitor(uuid, uuid, text);
+DROP FUNCTION IF EXISTS public.fulfillment_run_competitors(uuid, uuid);
+DROP FUNCTION IF EXISTS public.local_grid_complete_attempt(uuid, jsonb, jsonb, numeric);
+DROP FUNCTION IF EXISTS public.local_grid_fail_attempt(uuid, text, numeric);
+DROP FUNCTION IF EXISTS public.local_grid_claim_due(numeric);
+DROP FUNCTION IF EXISTS public.local_grid_store_listings(uuid, uuid, jsonb);
+DROP TABLE IF EXISTS public.local_grid_point_results;
+ALTER TABLE public.local_rank_runs DROP COLUMN IF EXISTS monitor_id;
+DROP TABLE IF EXISTS public.local_grid_attempts;
+DROP TABLE IF EXISTS public.local_grid_monitors;
+DROP FUNCTION IF EXISTS public.local_grid_next_run(text, timestamptz);

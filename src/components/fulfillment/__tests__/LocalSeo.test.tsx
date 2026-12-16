@@ -113,8 +113,8 @@ const METRICS = [
   },
 ];
 
-function seed(over: Partial<Record<"profiles" | "posts" | "rank_runs" | "metrics", Row[]>> = {}) {
-  const data = { profiles: [PROFILE], posts: POSTS, rank_runs: [RUN, RUN_2], metrics: METRICS, ...over };
+function seed(over: Partial<Record<"profiles" | "posts" | "rank_runs" | "metrics" | "grid_monitors" | "competitors", Row[]>> = {}) {
+  const data = { profiles: [PROFILE], posts: POSTS, rank_runs: [RUN, RUN_2], metrics: METRICS, grid_monitors: [], competitors: [], ...over };
   api.tables = { website_pages: PAGES, service_areas: AREAS };
   api.handlers = {
     get_local_seo: (input) => {
@@ -290,10 +290,61 @@ describe("Local SEO screen", () => {
 
     await waitFor(() => expect(api.toastSuccess).toHaveBeenCalledWith("Rank grid measured. Cost $0.100."));
     expect(callsTo("collect_local_rank_run")).toEqual([
-      { client_id: CLIENT, gbp_profile_id: "g1", keyword: "roof repair", grid_size: 7, grid_spacing_m: 1600, center_lat: 43.2, center_lng: -71.5 },
+      { client_id: CLIENT, gbp_profile_id: "g1", keyword: "roof repair", grid_size: 7, grid_spacing_m: 1600, repeat: "monthly", center_lat: 43.2, center_lng: -71.5 },
     ]);
     expect(screen.queryByRole("form", { name: "Measure a rank grid" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "roof repair concord nh" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("measures just once when asked, and says so when a grid could not be set to repeat", async () => {
+    api.handlers.collect_local_rank_run = () =>
+      ok({ run: RUN, created: true, points_not_measured: 0, provider_message: null, cost_usd: 0.05, repeat_failed: true });
+    const form = await openMeasureForm();
+    fireEvent.change(within(form).getByLabelText("Keyword"), { target: { value: "roof repair" } });
+    fireEvent.change(within(form).getByLabelText("Measure again"), { target: { value: "none" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Measure (about $0.05)" }));
+    await waitFor(() => expect(callsTo("collect_local_rank_run")[0]).toMatchObject({ repeat: "none" }));
+    await waitFor(() => expect(api.toastWarning).toHaveBeenCalledWith(expect.stringContaining("not set to repeat")));
+  });
+
+  it("shows which grids repeat, what they cost, and stops one", async () => {
+    const monitor = { gbp_profile_id: "g1", client_location_id: null, grid_key: "k", grid_size: 5, schedule: "monthly", status: "active", next_run_at: "2027-01-16T10:00:00Z", last_error: null };
+    seed({
+      grid_monitors: [
+        { ...monitor, id: "m1", keyword: "kitchen remodeling" },
+        { ...monitor, id: "m2", keyword: "roof repair", last_error: "The DataForSEO balance is too low." },
+        { ...monitor, id: "m3", keyword: "siding", status: "paused" },
+      ],
+    });
+    api.handlers.set_grid_monitor = () => ok({ monitor: { id: "m1" } });
+    await open();
+    openTab("Rankings");
+    expect(await screen.findByText(/2 grids repeat automatically, about \$0\.10 a month\./)).toBeInTheDocument();
+    expect(screen.getByText(/1 could not be measured last time/)).toBeInTheDocument();
+    expect(screen.getByText("The DataForSEO balance is too low.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Repeat again: siding", hidden: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Stop repeating: kitchen remodeling", hidden: true }));
+    await waitFor(() => expect(callsTo("set_grid_monitor")).toEqual([{ client_id: CLIENT, monitor_id: "m1", action: "pause" }]));
+  });
+
+  it("lists who else ranks and puts a competitor on the map", async () => {
+    const base = { rating: "4.6", review_count: 120 };
+    seed({
+      rank_runs: [{ ...RUN, collector: "dataforseo-maps-grid" }],
+      competitors: [
+        { ...base, place_id: "x", title: "Rival Remodeling", is_target: false, points_found: 3, top3: 2, average_position: 2.3, ranks: { "0:0": 1, "0:1": 1, "1:0": 5 } },
+        { ...base, place_id: "us", title: "Demo Construction", is_target: true, points_found: 2, top3: 1, average_position: 8, ranks: { "0:0": 2, "0:1": 14 } },
+      ],
+    });
+    await open();
+    openTab("Rankings");
+    const rival = await screen.findByRole("button", { name: "Rival Remodeling" });
+    expect(rival.closest("tr")).toHaveTextContent("2 of 3");
+    expect(rival.closest("tr")).toHaveTextContent("120 (4.6)");
+    fireEvent.click(rival);
+    expect(await screen.findByRole("region", { name: /^Map: .*: Rival Remodeling$/ })).toHaveTextContent("1@43.2,-71.5 1@43.2,-71.4 5@43.1,-71.5");
+    fireEvent.click(screen.getByRole("button", { name: "Back to the client" }));
+    expect(await screen.findByRole("region", { name: /^Map: / })).toHaveTextContent("2@43.2,-71.5");
   });
 
   it("looks for a client account location by its Place ID, without a Business Profile record", async () => {
