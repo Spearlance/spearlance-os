@@ -9,7 +9,7 @@ type ResearchQuestion = {
 };
 type WritingQuestion = ReturnType<typeof editorialOptions> & { task: "write"; company: string; market: string };
 export type Deliberate = (question: ResearchQuestion | WritingQuestion) => Promise<unknown>;
-export type Brain = { decide: Deliberate; find: (request: OwnerRequest) => Promise<unknown> };
+export type Brain = { decide: Deliberate; finderEnabled?: boolean; find: (request: OwnerRequest) => Promise<unknown> };
 
 const route = z.object({ action: z.enum(["inspect","find","hold"]), indices: z.array(z.number().int().nonnegative()).max(3) }).strict();
 const incomplete = (reason: string) => ({ ok: false as const, hold: true, reason });
@@ -30,9 +30,11 @@ export async function investigate(input: Parameters<typeof recoverOwner>[0] & {
       !visited.has(link) && siteUrl(link, domain)).slice(0,24);
     const remaining = 6 - reads;
     const options = remaining > 0 && turn < 3 ? links : [];
-    if (!candidate.ok && !options.length) return candidate;
+    const canFindEmail = candidate.ok && brain.finderEnabled !== false;
+    if (!canFindEmail && !options.length)
+      return candidate.ok ? incomplete("No direct address on site and email lookup disabled") : candidate;
     const response = route.safeParse(await brain.decide({
-      task: "research", company, market, reason, canFindEmail: candidate.ok,
+      task: "research", company, market, reason, canFindEmail,
       paths: options.map(link => new URL(link).pathname),
     }));
     const invalid = incomplete("Sales agent returned an unsupported research choice");
@@ -40,7 +42,7 @@ export async function investigate(input: Parameters<typeof recoverOwner>[0] & {
     const { action, indices } = response.data;
     if (action !== "inspect" && indices.length) return invalid;
     if (action === "hold") return incomplete(reason);
-    if (action === "find") return candidate.ok ? recoverOwner(input, brain.find) : invalid;
+    if (action === "find") return canFindEmail ? recoverOwner(input, brain.find) : invalid;
     if (!indices.length || indices.length > remaining || new Set(indices).size !== indices.length ||
         indices.some(i => !options[i])) return invalid;
     for (const index of indices) {

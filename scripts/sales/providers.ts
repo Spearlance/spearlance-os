@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { StopResearch, type DiscoveryConfig, type DiscoveryPorts } from "../../src/lib/sales/runDiscovery";
+import { ContactHold, StopResearch, type DiscoveryConfig, type DiscoveryPorts } from "../../src/lib/sales/runDiscovery";
 
 import { eveClient } from "./eve";
 import type { Checkpoints } from "./checkpoints";
@@ -16,7 +16,7 @@ const rates = new Map([[mapPath, 5000], [organicPath, 5000], [chatPath, 10000]])
 const field = z.unknown();
 const finderReceipt = z.object({ data: z.object({
   email: field, first_name: field, last_name: field, domain: field, score: field,
-  accept_all: field, provenance: field, verification: z.object({status: field}),
+  accept_all: field, provenance: field, position: field, verification: z.object({status: field}),
   sources: z.array(z.object({ domain: field, uri: field, last_seen_on: field, still_on_page: field })),
 }) });
 const verificationReceipt = z.object({ data: z.object({
@@ -39,23 +39,38 @@ const searchReceipt = z.object({
   })),
 });
 const apiKey = z.string().trim().min(1);
+const micros = z.coerce.number().int().positive().max(1e6);
+// Parse the opt-in separately so an old API key alone never enables lookups.
+// The disabled branch strips all Hunter credentials and allowances.
+const hunterMode = z.union([
+  z.object({ SALES_HUNTER_MODE: z.literal("off").default("off") }),
+  z.object({ SALES_HUNTER_MODE: z.literal("free"), HUNTER_API_KEY: apiKey,
+    SALES_FINDER_MICROS: micros, SALES_VERIFICATION_MICROS: micros }),
+]);
+const freeAccount = z.object({ data: z.object({
+  plan_name: z.string().trim().toLowerCase().pipe(z.literal("free")),
+  requests: z.object({ credits: z.object({
+    available: z.number().positive().max(50), remaining: z.number().finite().nonnegative(),
+  }).refine(c => c.remaining <= c.available) }),
+}) });
+const creditHold = { creditHold: true } as const;
+
 export const serverSettings = z.object({
   SALES_DEV_SECRET: apiKey, DATAFORSEO_LOGIN: apiKey, DATAFORSEO_PASSWORD: apiKey,
   SALES_MAP_SOURCE: z.enum(["apify", "dataforseo"]), APIFY_TOKEN: apiKey.optional(),
-  HUNTER_API_KEY: apiKey, SALES_VERIFICATION_MICROS: z.coerce.number().int().positive().max(1e6),
   SALES_EVE_URL: apiKey, SALES_EVE_BEARER: z.string().trim().min(32),
   SALES_EVE_MICROS: z.coerce.number().int().positive().max(1e6),
-  SALES_FINDER_MICROS: z.coerce.number().int().positive().max(1e6),
   SALES_RESEARCH_DATE: z.string().date(),
   SALES_MAX_USD: z.coerce.number().positive().max(5), SALES_STATE_DIR: apiKey,
-}).refine(s => s.SALES_MAP_SOURCE !== "apify" || !!s.APIFY_TOKEN);
+}).refine(s => s.SALES_MAP_SOURCE !== "apify" || !!s.APIFY_TOKEN).and(hunterMode);
 
 export function providers(settings: z.infer<typeof serverSettings>, config: DiscoveryConfig,
   ledger: Checkpoints, fetcher = fetch): Pick<DiscoveryPorts, "dataforseo" | "apify" | "verify" | "hasCapacity"> & { brain: Brain } {
   const basic = Buffer.from(settings.DATAFORSEO_LOGIN + ":" + settings.DATAFORSEO_PASSWORD).toString("base64");
   const decide = eveClient(settings.SALES_EVE_URL, settings.SALES_EVE_BEARER, fetcher);
-  const allowance = settings.SALES_VERIFICATION_MICROS + settings.SALES_EVE_MICROS + 9 * rates.get(mapPath)! + rates.get(organicPath)!
-    + config.prompts.length * rates.get(chatPath)!;
+  const hunter = settings.SALES_HUNTER_MODE === "free" ? settings : null;
+  const allowance = hunter ? hunter.SALES_VERIFICATION_MICROS + settings.SALES_EVE_MICROS +
+    9 * rates.get(mapPath)! + rates.get(organicPath)! + config.prompts.length * rates.get(chatPath)! : 0;
   let verified = 0;
   const discoveryReserve = config.provider === "apify" ? Math.ceil(config.maxApifyUsd * 1e6) : rates.get(mapPath)!;
   if (ledger.limit < discoveryReserve + allowance)
@@ -76,16 +91,36 @@ export function providers(settings: z.infer<typeof serverSettings>, config: Disc
     } catch { /* The call may already have been billed. */ }
     throw new StopResearch("Provider unavailable. Check the reserved calls before another run.");
   }
-  const hunter = { "X-API-KEY": settings.HUNTER_API_KEY };
+  async function contact(kind: "find" | "verify", input: unknown, path: string) {
+    if (!hunter) throw new ContactHold("Mailbox checks disabled");
+    const headers = { "X-API-KEY": hunter.HUNTER_API_KEY };
+    const finder = kind === "find";
+    const reserve = finder ? hunter.SALES_FINDER_MICROS : hunter.SALES_VERIFICATION_MICROS;
+    const result = await ledger.step(kind, input, reserve, async () => {
+      // The account endpoint is free. No owner data goes to it. Check inside
+      // the step so completed receipts can replay without any outbound call.
+      try {
+        const status = freeAccount.safeParse(await json("https://api.hunter.io/v2/account", headers));
+        // Leave room for the separate SMTP and catch-all checks after a find.
+        if (!status.success || status.data.data.requests.credits.remaining < (finder ? 1.5 : 0.5))
+          return creditHold;
+      } catch { return creditHold; }
+      // Keep actual lookup errors outside the preflight catch. A timeout may
+      // have consumed credits and must remain unresolved until reconciled.
+      const raw = await json("https://api.hunter.io/v2/" + path, headers);
+      return (finder ? finderReceipt : verificationReceipt).safeParse(raw).data ?? { data: null };
+    });
+    if (z.object({ creditHold: z.literal(true) }).safeParse(result).success)
+      throw new ContactHold("Free Hunter credits insufficient or unconfirmed");
+    return result;
+  }
   return {
     hasCapacity: () => verified < config.campaign.dailyLimit,
     brain: {
       decide: task => ledger.step("eve", task, settings.SALES_EVE_MICROS, () => decide(task)),
-      find: input => ledger.step("find", input, settings.SALES_FINDER_MICROS, async () => {
-        const params = new URLSearchParams({ ...input, verification_status: "valid" });
-        const raw = await json("https://api.hunter.io/v2/email-finder/found?" + params, hunter);
-        return finderReceipt.safeParse(raw).data ?? { data: null };
-      }),
+      finderEnabled: !!hunter,
+      find: input => contact("find", input, "email-finder/found?" +
+        new URLSearchParams({ ...input, verification_status: "valid" })),
     },
     async dataforseo(path, tasks) {
       const rate = rates.get(path);
@@ -108,10 +143,7 @@ export function providers(settings: z.infer<typeof serverSettings>, config: Disc
     },
     async verify(email) {
       verified++;
-      return ledger.step("verify", email, settings.SALES_VERIFICATION_MICROS, async () => {
-        const raw = await json("https://api.hunter.io/v2/email-verifier?" + new URLSearchParams({ email }), hunter);
-        return verificationReceipt.safeParse(raw).data ?? { data: null };
-      });
+      return contact("verify", email, "email-verifier?" + new URLSearchParams({ email }));
     },
   };
 }

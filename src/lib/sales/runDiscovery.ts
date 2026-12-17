@@ -23,6 +23,7 @@ export type DiscoveryPorts = Parameters<typeof findPlaces>[1] & {
 };
 
 export class StopResearch extends Error {}
+export class ContactHold extends Error {}
 export class BudgetExhausted extends StopResearch {}
 const mailbox = z.object({ data: z.object({
   status: z.literal("valid"), email: z.string().email(), smtp_check: z.literal(true),
@@ -149,6 +150,7 @@ export async function collectResearch(config: DiscoveryConfig, ports: DiscoveryP
       }
       research.set(domain, facts);
     } catch (error) {
+      if (error instanceof ContactHold) { hold(error.message); continue; }
       if (error instanceof BudgetExhausted) { hold("Research limit reached"); continue; }
       if (error instanceof StopResearch) throw error;
       hold(step + " incomplete");

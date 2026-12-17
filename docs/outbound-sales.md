@@ -16,9 +16,17 @@ Use **Eve replay** for a scripted comparison of a published match and a missing 
 
 The worker checks up to six static pages first. If evidence is missing, Eve can select up to three new links per round, within a total of six additional reads. The worker enumerates allowed practice links and checks every destination. Each question contains the practice, market, reason and eligible path names. Public bio slugs can contain names. Raw pages, mailbox details, client data and provider credentials stay out of Eve. Treat company names and paths as untrusted inputs.
 
-A practice must have an office match, one credentialed current owner, at least five clinicians, an active physical therapist opening and a relevant service page. Hiring and team size are proxies for growth and scale. Revenue is unknown. A named owner's profile can provide the address. If it has none, Eve can request a [Hunter published match](https://hunter.io/api-documentation/v2#email-finder-found) only after all other checks pass. Require the same name, same domain, score of at least 90, a public source still listing the address and valid status. Inferred addresses, shared inboxes, ambiguous owners and catch-all domains stay out. A separate, time-limited mailbox check is mandatory before measuring search visibility.
+A practice must have an office match, one credentialed current owner, at least five clinicians, an active physical therapist opening and a relevant service page. Hiring and team size are proxies for growth and scale. Revenue is unknown. The worker looks for a direct address on the owner's profile first. Only in the optional free mode can Eve request a [Hunter published match](https://hunter.io/api-documentation/v2#email-finder-found) after all other checks pass. Require the same name, same domain, score of at least 90, a public source still listing the address and valid status. Inferred addresses, shared inboxes, ambiguous owners and catch-all domains stay out. A separate, time-limited mailbox check is mandatory before measuring search visibility.
 
 A report uses nine Maps searches spaced 1.4 km apart, one organic page check and three ChatGPT questions. Eve selects an opening, measured finding and matching recommendation from the options for that practice. The worker rejects unsupported choices and rebuilds text from verified measurements. It stores choices in private evidence and checks them again when a draft is opened or exported. A changed finding or recommendation invalidates the selection and restores the normal draft. A failed editorial decision holds the practice. No model-generated HTML, link or arbitrary claim is accepted.
+
+### Contact costs
+
+Hunter is off by default, even if a key is present. In this mode the Dev worker can discover businesses and research public practice websites. The current worker has no other mailbox verifier. Addresses remain on hold and no visibility report, draft or sender import is produced for them. Discovery and Eve decisions still use their own allowances. The browser and CLI examples use simulated contacts.
+
+In optional free mode, the server checks [Hunter account information](https://hunter.io/api-documentation/v2#account-information) inside each new contact step before sending the owner's details. It requires the Free plan and a shared credit pool of at most 50. Require 1.5 credits left for Finder including the separate verification allowance. Require 0.5 before each verification. No balance, inconsistent data, a paid plan, a larger pool, split quotas or a failed check holds the contact. Finder's included status lacks the detailed mailbox checks the worker requires. A completed lookup replays without another account check or credit use.
+
+The balance check is a snapshot. No plan changes, purchase of credits or automatic top-ups are part of this integration. A blocked check records a hold for the day. The internal reservation remains in the conservative budget even if Hunter consumed zero credits. Do not change providers in the middle of a UTC run.
 
 ### Run a local Eve test
 
@@ -43,9 +51,10 @@ Use the Dev migrations in Rollout below. Keep this mode disabled until the serve
 | `SALES_DEV_SECRET` | Server key for the Dev project pinned in `scripts/sales/devResearch.ts`. The outbound feature must also be enabled. |
 | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Visibility checks and optional Maps discovery. |
 | `SALES_MAP_SOURCE` | Use `dataforseo` or `apify`. Apify also requires `APIFY_TOKEN`. |
-| `HUNTER_API_KEY` | Found-only search and independent verification. |
+| `SALES_HUNTER_MODE` | Defaults to `off`. Only `free` opts in. In free mode supply `HUNTER_API_KEY` on the worker only. |
 | `SALES_EVE_URL`, `SALES_EVE_BEARER` | Private HTTPS origin without a trailing slash, or loopback during local development, and a dedicated bearer shared with the Sales app. Configure the model key only on the Sales app. |
-| `SALES_FINDER_MICROS`, `SALES_VERIFICATION_MICROS`, `SALES_EVE_MICROS` | Conservative allowances per lookup, check and decision, each a positive integer in millionths of one US dollar. |
+| `SALES_EVE_MICROS` | Positive integer allowance for each decision in millionths of one US dollar. |
+| `SALES_FINDER_MICROS`, `SALES_VERIFICATION_MICROS` | Required in free mode only. Positive integer reservations for lookup and verification in the same units. These never authorize paid Hunter use. |
 | `SALES_MAX_USD` | One campaign and one fixed daily allowance up to $5. Set provider-side limits too. |
 | `SALES_STATE_DIR` | Absolute path to a pre-existing private directory with mode 0700 for rendered reports. Protect it and its backups. |
 

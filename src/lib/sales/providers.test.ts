@@ -5,16 +5,22 @@ import { providers, serverSettings } from "../../../scripts/sales/providers";
 import { agentExample } from "./agentExample";
 import { collectResearch, researchDecisions, StopResearch } from "./runDiscovery";
 import type { Deliberate } from "./salesBrain";
-import { exampleConfig } from "./campaignExample";
+import { exampleConfig, exampleProviders } from "./campaignExample";
 
 const date = new Date().toISOString().slice(0, 10);
 const settings = {
   SALES_DEV_SECRET: "placeholder", DATAFORSEO_LOGIN: "login", DATAFORSEO_PASSWORD: "example-secret",
+  SALES_HUNTER_MODE: "free" as const,
   SALES_MAP_SOURCE: "apify" as const, APIFY_TOKEN: "placeholder", HUNTER_API_KEY: "example-key",
   SALES_VERIFICATION_MICROS: 10000, SALES_MAX_USD: 1, SALES_STATE_DIR: "unused",
   SALES_EVE_MICROS: 5000, SALES_FINDER_MICROS: 15000, SALES_RESEARCH_DATE: date,
   SALES_EVE_URL: "https://eve.example", SALES_EVE_BEARER: "x".repeat(32),
 };
+const account = (remaining = 50, plan = "Free", available = 50) => Response.json({
+  data: { email: "private@example.test", plan_name: plan, requests: { credits: { available, remaining } } },
+});
+const accountUrl = "https://api.hunter.io/v2/account";
+const owner = {domain:"example.test", first_name:"Ada", last_name:"Brooks"};
 const path = "/v3/serp/google/maps/live/advanced";
 const response = (cost: number) => Response.json({ status_code: 20000, tasks: [{ status_code: 20000 }], cost });
 
@@ -71,7 +77,7 @@ describe("server-only research calls", () => {
 
   it("restores completed steps, charges only new calls, and rejects an unexpected bill", async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(response(0.002))
-      .mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(response(0.10));
+      .mockResolvedValueOnce(account(0.5)).mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(response(0.10));
     const store = database();
     const worker = () => checkpoints(store, date, exampleConfig, 500000);
     const initial = providers(settings, exampleConfig, worker(), request);
@@ -83,29 +89,85 @@ describe("server-only research calls", () => {
     await resumed.verify("example@clinic.test");
     expect(ledger.stats()).toEqual({ replayed: 2, completed: 0, reservedUsd: 0.015 });
     await expect(resumed.dataforseo(path, [{}])).rejects.toThrow("exceeded");
-    expect(request).toHaveBeenCalledTimes(3);
+    expect(request).toHaveBeenCalledTimes(4);
     const claims = store.mock.calls.filter(([type]) => type === "claim");
     expect(JSON.stringify(claims)).not.toMatch(/example|clinic|placeholder|secret/);
     expect(ledger.stats().reservedUsd).toBe(0.02);
     expect(String(request.mock.calls[0][0])).toBe("https://api.dataforseo.com" + path);
-    expect(String(request.mock.calls[1][0])).toBe("https://api.hunter.io/v2/email-verifier?email=example%40clinic.test");
+    expect(request.mock.calls[1][0]).toBe(accountUrl);
+    expect(String(request.mock.calls[2][0])).toBe("https://api.hunter.io/v2/email-verifier?email=example%40clinic.test");
     expect(store.mock.calls[1][1].p_cost).toBe(2000);
     expect(fingerprint(["one", "two"])).not.toBe(fingerprint(["two", "one"]));
   });
 
   it("only requests published contacts, strips extra data and replays the same lookup", async () => {
-    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+    const request = vi.fn<typeof fetch>().mockResolvedValueOnce(account(1.5)).mockResolvedValueOnce(Response.json({
       data: { score: 93, verification: { status: "valid" }, sources: [], phone_number: "private" },
     }));
     const store = database();
     const api = providers(settings, exampleConfig, checkpoints(store, date, {}, 500000), request);
-    const owner = {domain:"example.test", first_name:"Ada", last_name:"Brooks"};
     const result = await api.brain.find(owner);
     expect(await api.brain.find(owner)).toEqual(result);
     expect(JSON.stringify(result)).not.toContain("private");
-    expect(request).toHaveBeenCalledTimes(1);
-    expect(String(request.mock.calls[0][0])).toMatch(/^https:\/\/api\.hunter\.io\/v2\/email-finder\/found\?.*verification_status=valid/);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[0][0]).toBe(accountUrl);
+    expect(String(request.mock.calls[1][0])).toMatch(/^https:\/\/api\.hunter\.io\/v2\/email-finder\/found\?.*verification_status=valid/);
     expect(JSON.stringify(store.mock.calls)).not.toContain(settings.HUNTER_API_KEY);
+  });
+
+  it("defaults to no Hunter even if a key is present and can screen without credentials", async () => {
+    const config = serverSettings.parse({ ...settings, SALES_HUNTER_MODE: undefined });
+    expect(config.SALES_HUNTER_MODE).toBe("off");
+    expect(config).not.toHaveProperty("HUNTER_API_KEY");
+    expect(serverSettings.parse({ ...config, SALES_VERIFICATION_MICROS: undefined,
+      SALES_FINDER_MICROS: undefined, HUNTER_API_KEY: undefined })).toEqual(config);
+    expect(serverSettings.safeParse({ ...settings, SALES_HUNTER_MODE: "paid" }).success).toBe(false);
+    expect(serverSettings.safeParse({ ...settings, HUNTER_API_KEY: undefined }).success).toBe(false);
+    const request = vi.fn<typeof fetch>();
+    const store = database();
+    const api = providers(config, exampleConfig, checkpoints(store, date, {}, 500000), request);
+    await expect(api.brain.find(owner)).rejects.toThrow("disabled");
+    const sample = exampleProviders();
+    const batch = await collectResearch(exampleConfig, { ...sample, brain: api.brain, verify: api.verify });
+    expect(batch.counts.sites).toBe(5);
+    expect(batch.counts.owners).toBeGreaterThan(0);
+    expect(batch.counts.measured).toBe(0);
+    expect(batch.issues.get("juniper-therapy.example")).toMatchObject({ outcome: "deferred", reason: "Mailbox checks disabled" });
+    expect(researchDecisions(batch, exampleConfig.campaign).some(row => row.draft)).toBe(false);
+    const missing = agentExample(async () => ({ action: "inspect", indices: [0] }));
+    const next = await collectResearch(exampleConfig, { ...missing.ports, brain: { ...api.brain, decide: missing.ports.brain!.decide } });
+    expect(next.issues.get("juniper-therapy.example")?.reason).toContain("lookup disabled");
+    expect(missing.events).not.toContain("choose contact source");
+    expect(store).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["paid plan", () => account(20,"Growth")], ["credit packs", () => account(20,"Free",100)],
+    ["empty", () => account(0)], ["wrong balance", () => account(70)], ["split pools", () =>
+      Response.json({ data: { plan_name:"Free", requests:{ searches:{ remaining:50 } } } })],
+    ["denied", () => new Response("",{status:403})], ["timeout", () => { throw Error("secret"); }],
+  ] as const)("holds lookups on %s without sending the prospect to Hunter", async (_reason, get) => {
+    const request = vi.fn<typeof fetch>().mockImplementation(async () => get());
+    const store = database();
+    const api = providers(settings, exampleConfig, checkpoints(store, date, {}, 500000), request);
+    await expect(api.brain.find(owner)).rejects.toThrow("insufficient or unconfirmed");
+    await expect(api.verify("ada@example.test")).rejects.toThrow("insufficient or unconfirmed");
+    expect(request.mock.calls.map(([url]) => url)).toEqual([accountUrl,accountUrl]);
+    expect(request.mock.calls[0][1]).toMatchObject({ redirect: "error", method: "GET", cache: "no-store" });
+    expect(JSON.stringify(store.mock.calls)).not.toMatch(/private|example|secret|Brooks/);
+  });
+
+  it("reserves room for verification and rechecks a changed account before sending an address", async () => {
+    const request = vi.fn<typeof fetch>().mockResolvedValueOnce(account(1))
+      .mockResolvedValueOnce(account(1.5)).mockResolvedValueOnce(Response.json({data:null}))
+      .mockResolvedValueOnce(account(0.49));
+    const api = providers(settings, exampleConfig, checkpoints(database(), date, {}, 500000), request);
+    await expect(api.brain.find(owner)).rejects.toThrow("insufficient");
+    await api.brain.find({ ...owner, first_name:"Mary" });
+    await expect(api.verify("mary@example.test")).rejects.toThrow("insufficient");
+    expect(request.mock.calls.map(([url]) => url)).toEqual([accountUrl, accountUrl,
+      expect.stringContaining("/email-finder/found?"), accountUrl]);
   });
 
   it("resumes after a process interruption between two grid points without repurchasing any completed step", async () => {
