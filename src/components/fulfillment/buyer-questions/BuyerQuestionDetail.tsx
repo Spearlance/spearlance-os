@@ -164,6 +164,9 @@ export function BuyerQuestionDetail({ model, question, hiddenByFilters, onClose 
                     <p className="text-xs text-muted-foreground break-all">{page.url ?? NOT_RECORDED}</p>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs">{PAGE_RELATION_LABELS[link.relationType]}</span>
+                      {page.pageType && <span className="text-xs">{page.pageType.replace(/_/g, " ")}</span>}
+                      {link.answerFormat && <span className="text-xs">{link.answerFormat === "faq" ? "FAQ" : link.answerFormat}</span>}
+                      {link.answerLocator && <span className="text-xs break-words">{link.answerLocator}</span>}
                       <RelationStateBadge state={link.relationState} />
                     </div>
                     <p className="text-xs text-muted-foreground">
