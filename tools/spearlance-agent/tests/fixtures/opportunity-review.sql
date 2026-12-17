@@ -46,6 +46,7 @@ begin
  assert r#>>'{form_signals,0,forms_28d}'='1';
  assert r#>>'{search,quality}'='usable';
  assert jsonb_array_length(r#>'{search,items}')=3;
+ assert length(r#>>'{search,items,0,signal_id}')=64;
  assert r#>>'{search,items,0,reason}'='click_review';
  assert r#>>'{search,items,1,impressions}'='560';
  assert r#>>'{search,items,1,prior_impressions}'='560';
