@@ -21,7 +21,7 @@ const clients = [{ id: a, name: "Cedar North" }, { id: b, name: "Cedar Snowfight
 const calls = [];
 const recorded = [];
 const claims = new Map();
-const tools = ["get_client_context", "write_app_record", "request_app_approval"].map(name => ({
+const tools = ["get_client_context", "get_reporting_summary", "write_app_record", "request_app_approval"].map(name => ({
   name, description: "Synthetic " + name, inputSchema: { type: "object", properties: { client_id: { type: "string" }, area: { type: "string" } }, required: ["client_id"] },
 }));
 const bearer = randomUUID();
@@ -42,6 +42,13 @@ async function stub(req, body) {
   }
   if (operation) {
     calls.push({ role, operation, input });
+    if (operation === "list_monitored_sites" && input.client_id === a && role === "maker") {
+      return { ok:true, data:{sites:[{platform:"duda", monitoring_state:"active", platform_site_id:"cedar-test",site_url:"https://cedar.example"}]} };
+    }
+    if (operation === "record_site_edit" && role === "maker" && input.client_id === a) {
+      edits.push(input.phase);
+      return {ok:true, data:{}};
+    }
     if (operation === "list_clients") return { ok: true, data: { clients } };
     if (operation === "get_client_tasks") {
       const task = {client_id:a, module_key:"seo", work_state:"open", sync_state:"confirmed", updated_at:"2026-12-10T12:00:00Z"};
@@ -69,7 +76,39 @@ async function stub(req, body) {
   }
   return rpc({});
 }
+const edits = [];
+let changeDuringBackup = false;
+let headline = "<h1>Old headline</h1>";
+const page = "/cedar-test/pages/" + "a".repeat(32);
+const elements = "/v2" + page + "/elements";
+async function duda(req,res) {
+  const reply = value => res.writeHead(200, {"content-type":"application/json"}).end(JSON.stringify(value));
+  const path = req.url.slice("/duda".length);
+  if (req.method === "GET") {
+    if (path === page) return reply({path:"services",type:"REGULAR"});
+    if (path === elements) return reply({results:[{element_id:"hero",element_type:"PARAGRAPH",
+      props:{data:{content:headline},style:{color:"navy"}}}]});
+    if (path === "/backups/cedar-test") return reply([]);
+  }
+  if (req.method === "POST" && path === "/backups/cedar-test/create") {
+    edits.push("backup");
+    if (changeDuringBackup) headline = "<h1>Concurrent edit</h1>";
+    return reply({backup_name:"agent_pre_edit_test"});
+  }
+  if (req.method === "PUT" && path === elements + "/batch") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const {updates} = JSON.parse(body);
+    assert.deepEqual(updates,[{element_id:"hero",element_type:"PARAGRAPH",
+      props:{data:{content:"<h1>New headline</h1>"},style:{color:"navy"}}}]);
+    headline = updates[0].props.data.content;
+    edits.push("write");
+    return reply({results:[{element_id:"hero",success:true}]});
+  }
+  throw new Error("Unexpected Duda request " + req.method + " " + path);
+}
 const api = createServer(async (req, res) => {
+  if (req.url.startsWith("/duda/")) return duda(req,res);
   if (req.method !== "POST") return res.writeHead(405).end();
   let text = "";
   for await (const chunk of req) text += chunk;
@@ -90,6 +129,7 @@ probe.close();
 const base = "http://" + host + ":" + port + "/eve/v1";
 const env = {
   HOME: dir, PATH: dirname(process.execPath) + delimiter + process.env.PATH, PORT: String(port), WORKFLOW_LOCAL_BASE_URL: base.split("/eve/")[0],
+  DUDA_API_KEY:"fake", DUDA_WRITE_SITES:"cedar-test", DUDA_EDITING:"on",
   POC_MODEL: "mock", POC_BEARER: bearer, SLOS_ORCHESTRATOR_KEY: "root", SLOS_MAKER_KEY: "maker", SLOS_VERIFIER_KEY: "qa",
   DO_NOT_TRACK: "1", EVE_TELEMETRY_DISABLED: "1", NODE_OPTIONS: '--require="' + join(dir, "local.cjs") + '"',
 };
@@ -163,6 +203,9 @@ try {
   const source = readFileSync(target, "utf8");
   assert.ok(source.includes(url));
   writeFileSync(target, source.replace(url, "http://" + host + ":" + apiPort + "/functions/v1/"));
+  const dudaFile = join(dir, "agent/lib/duda.ts");
+  writeFileSync(dudaFile, readFileSync(dudaFile, "utf8").replace("https://api.duda.co/api/sites/multiscreen",
+    "http://" + host + ":" + apiPort + "/duda"));
   writeFileSync(join(dir, "local.cjs"), `
     const net = require("node:net"), connect = net.Socket.prototype.connect;
     net.Socket.prototype.connect = function(...args) {
@@ -249,6 +292,12 @@ try {
     check("trial prevents a matching client write before MCP", !calls.some(c => c.mcp && c.operation === "write_app_record") &&
       /denied|InvalidToolInputError|unknown tool|not available|not allowed/i.test(blocked.reply));
     await waitForCapture(fresh.sessionId,"guard " + a);
+    const session = fresh.sessionId;
+    await send(session, "reporttrial " + a);
+    check("reporting reads run without a prompt", calls.some(c => c.mcp && c.operation === "get_reporting_summary" && c.input.client_id === a));
+    await approvalTrial(session);
+    await send(session, "scope Finish approval trial");
+    await waitForCapture(session, "scope Finish approval trial");
     await bridge.verify(check, id, second.sessionId, fresh.sessionId);
   }
   console.log(total - failed + "/" + total + " checks passed");
@@ -261,4 +310,87 @@ try {
   api.close();
   await bridge?.close();
   rmSync(dir, { recursive: true, force: true });
+}
+
+async function approvalTrial(session) {
+  const facts = () => bridge.read(session, a);
+  const waitFor = async (label, find) => {
+    for (let n = 0; n < 65; n++) {
+      await sleep(100);
+      const seen = await facts();
+      const hit = find(seen);
+      if (hit) return hit;
+      if (n === 64) console.error(seen.slice(-9).map(f=>[f.type,JSON.stringify(f.data).slice(0,240)]));
+    }
+    throw new Error("Timed out on " + label);
+  };
+  const open = async () => {
+    const start = (await facts()).length;
+    await bridge.send(session, "edittrial " + a, a);
+    const batch = await waitFor("open", all => {
+      const part = all.slice(start);
+      return part.some(f => f.type === "turn.paused") && part;
+    });
+    const event = batch.find(f => f.type === "interaction.opened");
+    assert.equal(event.data.request.kind, "approval");
+    return event.data;
+  };
+  const finish = async (request, option) => {
+    const start = (await facts()).length;
+    await bridge.answer(session, request.interactionId, option, a);
+    const batch = await waitFor(option, all => {
+      const part = all.slice(start);
+      return part.some(f => f.type === "turn.settled") && part;
+    });
+    return batch;
+  };
+  const refused = await open();
+  check("decision shows verified client, site, element and complete change",
+    ["Cedar North","cedar.example","services","hero","Old headline","New headline"].every(x=>refused.request.prompt.includes(x)));
+  check("waiting for review has no side effects", edits.length===0);
+  await assert.rejects(bridge.answer(session, refused.interactionId, "approve", b), e=>e.status===403);
+  check("other account cannot approve a pending edit", edits.length===0);
+  for (const text of ["approve", "1"]) {
+    const start = (await facts()).length;
+    const { deliveryId } = await bridge.send(session, text, a);
+    const batch = await waitFor("refuse typed decision", all => {
+      const part = all.slice(start);
+      return part.some(f=>f.type==="delivery.settled" && f.data.deliveryId===deliveryId) && part;
+    });
+    check("typing " + text + " never authorizes a change",
+      !edits.length && !batch.some(f => f.type === "interaction.settled" && f.data.outcome === "accepted"));
+  }
+  const decision = await finish(refused,"deny");
+  check("reject closes the correct approval", decision.some(f=>f.type==="interaction.settled" &&
+    f.data.interactionId===refused.interactionId && f.data.outcome==="declined"));
+  check("reject performs no backup, log or edit", edits.length===0);
+  const stale = await open();
+  headline = "<h1>A colleague changed this</h1>";
+  await finish(stale,"approve");
+  check("changed source stops execution even after approval", edits.length===0);
+  headline = "<h1>Old headline</h1>";
+  const racing = await open();
+  changeDuringBackup = true;
+  await finish(racing,"approve");
+  check("an edit during backup is preserved and the aborted change is logged",
+    headline === "<h1>Concurrent edit</h1>" && edits.join() === "backup,intent,result");
+  changeDuringBackup = false;
+  edits.length = 0;
+  headline = "<h1>Old headline</h1>";
+  const approved = await open();
+  check("approvals are specific to one request", new Set([refused, stale, approved].map(r=>r.interactionId)).size === 3);
+  await stop();
+  await boot("start", "--host", host);
+  check("the same decision survives a server restart", (await facts()).some(f =>
+    f.type === "interaction.opened" && f.data.interactionId === approved.interactionId) && !edits.length);
+  await finish(approved,"approve");
+  check("approve executes just the reviewed draft with backup and both logs",
+    edits.join() === "backup,intent,write,result" && headline === "<h1>New headline</h1>");
+  const replay = await bridge.answer(session, approved.interactionId, "approve", a).catch(e=>{
+    if (![400,404,409,422].includes(e.status)) throw e;
+    return null;
+  });
+  if (replay) await waitFor("replayed decision", all => all.some(f => f.type==="delivery.settled" && f.data.deliveryId===replay.deliveryId));
+  check("replay cannot repeat an approved edit", edits.join() === "backup,intent,write,result");
+  check("the edit was read back and verified",calls.some(c=>c.operation==="record_site_edit" && c.input.phase==="result" && c.input.details?.all_verified));
 }

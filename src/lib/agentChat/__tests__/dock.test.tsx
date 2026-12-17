@@ -233,6 +233,69 @@ it("keeps an approval attached to its session even after the panel expands", asy
   expect(JSON.parse(String(request.mock.calls[2][1]?.body))).toEqual({ answers: [{ interactionId: "decision", optionId: "approve" }] });
 });
 
+it.each([
+  ["Approve once", "approve", "accepted", "Approved once. Check the result separately."],
+  ["Reject", "deny", "declined", "Rejected. This action will not run."],
+])("requires a button for a native approval after a client switch (%s)", async (label, optionId, outcome, result) => {
+  const showRequest = () => line(
+    { type: "turn.started", data: { turnId: "t" } },
+    { type: "interaction.opened", data: { interactionId: "change", request: {
+      kind: "approval", prompt: "Update Cedar North draft?\nBefore: Welcome\nAfter: Welcome home",
+      options: [{ id: "approve", label: "Approve" }, { id: "deny", label: "Deny" }],
+    } } },
+    { type: "turn.paused", data: { awaiting: [{ interactionId: "change" }] } }, settled(),
+  );
+  access.rpc.mockResolvedValue(history);
+  sessionStorage.setItem("agent-chat:v2:admin-a:" + first.id, chatId);
+  request.mockResolvedValueOnce(showRequest()).mockResolvedValueOnce(showRequest())
+    .mockResolvedValueOnce(accepted("two")).mockResolvedValueOnce(line(
+      { type: "interaction.settled", data: { interactionId: "change", outcome } },
+      { type: "turn.settled", data: { turnId: "t", outcome: "completed" } }, settled("two"),
+    ));
+  const frame = render(<App />);
+  click("Open Eve");
+  await screen.findByText("Approval required");
+  expect(await input()).toBeDisabled();
+  expect(button("Send")).toBeDisabled();
+  expect(button("Approve once")).toBeEnabled();
+  expect(button("Reject")).toBeEnabled();
+  access.selectedClient = second;
+  frame.rerender(<App />);
+  expect(await input()).toBeEnabled();
+  expect(screen.queryByText("Approval required")).toBeNull();
+  access.selectedClient = first;
+  frame.rerender(<App />);
+  await screen.findByText("Approval required");
+  expect(await input()).toBeDisabled();
+  expect(request).toHaveBeenCalledTimes(2);
+  click(label);
+  await screen.findByText(result);
+  expect(scope(2)).toBe(first.id);
+  expect(JSON.parse(String(request.mock.calls[2][1]?.body))).toEqual({ answers: [{ interactionId: "change", optionId }] });
+  expect(await input()).toBeEnabled();
+  expect(screen.queryByRole("button", { name: label })).toBeNull();
+});
+
+it("keeps ordinary questions separate from approval and execution", async () => {
+  request.mockResolvedValueOnce(accepted()).mockResolvedValueOnce(line(
+    { type: "interaction.opened", data: { interactionId: "q", request: {
+      kind: "question", prompt: "Which version?", options: [{ id: "approve", label: "First draft" }],
+    } } },
+    { type: "turn.paused", data: {} }, settled(),
+  )).mockResolvedValueOnce(accepted("two")).mockResolvedValueOnce(line(
+    { type: "interaction.settled", data: { interactionId: "q", outcome: "accepted" } }, settled("two"),
+  ));
+  render(<App />);
+  click("Open Eve");
+  await send("Show the options");
+  await screen.findByText("Which version?");
+  expect(screen.queryByText("Approval required")).toBeNull();
+  expect(await input()).toBeEnabled();
+  click("First draft");
+  await screen.findByText("Answered.");
+  expect(screen.queryByText(/Approved/)).toBeNull();
+});
+
 it("blocks non-admin access on the direct Eve route", async () => {
   access.isAdmin = false;
   render(<App path="/agent" />);

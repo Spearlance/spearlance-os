@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ArticleMarkdown } from "@/components/support-docs/ArticleMarkdown";
 import { useAgentChat } from "@/hooks/useAgentChat";
-import type { ChatItem } from "@/lib/agentChat/conversation";
+import { needsApproval, type ChatItem } from "@/lib/agentChat/conversation";
 import {
   type AgentScope, type ChatTabs, type ChatThread, type SavedConversation, type ScopeTab,
   rememberSession, restoreConversations, titleFrom,
@@ -137,31 +137,40 @@ function Item({ item, onAnswer, disabled }: { item: ChatItem; onAnswer: (interac
 
     case "prompt": {
       const open = !item.outcome;
+      const submitted = item.answering || !!item.responseId;
       return (
-        <Card className="border-primary/40">
+        <Card className={cn("border-primary/40", item.approval && "bg-primary/5")}>
           <CardContent className="space-y-3 p-4">
-            {item.title && <p className="text-sm font-semibold">{item.title}</p>}
-            <p className="whitespace-pre-wrap text-sm">{item.prompt}</p>
+            {item.approval && (
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <Lock className="h-4 w-4" aria-hidden="true" />
+                {open ? "Approval required" : "Approval request"}
+              </p>
+            )}
+            {item.title && <p className="break-words text-sm font-semibold">{item.title}</p>}
+            <p className="whitespace-pre-wrap break-words text-sm">{item.prompt}</p>
             {open && item.options.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {item.options.map((option) => (
                   <Button
                     key={option.id}
                     size="sm"
-                    variant={option.style === "primary" || option.id === "approve" ? "default" : "outline"}
-                    disabled={disabled || item.answering}
+                    variant={(item.approval ? option.id === "approve" : option.style === "primary") ? "default" : "outline"}
+                    disabled={disabled || submitted}
                     title={option.description}
                     onClick={() => onAnswer(item.id, option.id)}
                   >
-                    {option.label}
+                    {item.approval ? (option.id === "approve" ? "Approve once" : "Reject") : option.label}
                   </Button>
                 ))}
-                {item.answering && <Loader2 className="h-4 w-4 animate-spin self-center text-muted-foreground" />}
+                {submitted && <Loader2 className="h-4 w-4 animate-spin self-center text-muted-foreground" aria-label="Waiting for confirmation" />}
               </div>
             )}
             {!open && (
               <p className="text-xs text-muted-foreground">
-                {item.outcome === "accepted" ? "Approved." : item.outcome === "declined" ? "Declined." : "No longer waiting for an answer."}
+                {item.outcome === "accepted" ? (item.approval ? "Approved once. Check the result separately." : "Answered.")
+                  : item.outcome === "declined" ? (item.approval ? "Rejected. This action will not run." : "Declined.")
+                  : "No longer waiting for an answer."}
               </p>
             )}
           </CardContent>
@@ -268,6 +277,7 @@ interface ChatViewProps extends ChatLayout {
 
 function ChatView({ view, thread, initialSessionId, onSessionCreated, onActivity, onContinue, compact, onPending }: ChatViewProps) {
   const chat = useAgentChat({ view, thread, initialSessionId, onSessionCreated, onActivity });
+  const approvalOpen = needsApproval(chat.items);
   const answering = chat.items.some(item => item.kind === "prompt" && item.answering && !item.outcome);
   const pending = !chat.ended && (chat.sending || chat.working || answering);
   useLayoutEffect(() => {
@@ -357,8 +367,9 @@ function ChatView({ view, thread, initialSessionId, onSessionCreated, onActivity
           thread={thread}
           hideDraft={chat.loadingHistory || (chat.ended && !chat.expired)}
           working={chat.working}
-          disabled={chat.sending || answering || chat.ended || chat.loadingHistory}
-          placeholder={chat.expired ? "This conversation has ended." : chat.ended ? "Conversation unavailable" : "Reply to Eve"}
+          disabled={chat.sending || answering || chat.ended || chat.loadingHistory || approvalOpen}
+          placeholder={chat.expired ? "This conversation has ended." : chat.ended ? "Conversation unavailable"
+            : approvalOpen ? "Use the approval buttons above" : "Reply to Eve"}
           onSend={send}
           onStop={chat.stop}
         />

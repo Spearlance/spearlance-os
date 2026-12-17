@@ -21,9 +21,13 @@ export type ChatItem =
   | {
       kind: "prompt";
       id: string;
+      /** Only the runtime can identify an approval. Question labels are free-form. */
+      approval: boolean;
       title?: string;
       prompt: string;
       options: PromptOption[];
+      /** A submitted answer may wait for other decisions in the same batch. */
+      responseId?: string;
       /** Unset while the question is open. */
       outcome?: string;
       /** Set once an answer has been sent and not yet confirmed. */
@@ -65,15 +69,21 @@ export const emptyChat = (): ChatState => ({
   hiddenParts: [],
 });
 
-/** True while the agent is doing something the page should show as working. */
+export function needsApproval(items: ChatItem[]): boolean {
+  return items.some((item) => item.kind === "prompt" && item.approval && !item.outcome);
+}
+
+/** A paused turn can keep its original delivery open until the person acts. */
 export function isWorking(state: ChatState): boolean {
+  if (state.paused && needsApproval(state.items)) return false;
   return state.waiting.length > 0 || (state.turnOpen && !state.paused);
 }
 
-/** True while the stream should stay open. A paused turn waits for a person, so it does not. */
+/** Keep listening for a submitted decision until the server confirms or refuses it. */
 export function shouldFollow(state: ChatState): boolean {
   if (state.ended) return false;
-  return state.waiting.length > 0 || (state.turnOpen && !state.paused) || state.openTasks.length > 0;
+  return state.waiting.length > 0 || (state.turnOpen && !state.paused) || state.openTasks.length > 0 ||
+    state.items.some((item) => item.kind === "prompt" && item.responseId && !item.outcome);
 }
 
 type Json = Record<string, unknown>;
@@ -233,6 +243,8 @@ function applyFact(state: ChatState, fact: Json, key: string): ChatState {
         ? request.options.map((o) => obj(o)).filter((o) => str(o.id) && str(o.label)).map((o) => ({ id: str(o.id)!, label: str(o.label)!, description: str(o.description), style: str(o.style) }))
         : [];
       const signIn = request.kind === "sign-in";
+      const approval = request.kind === "approval";
+      const prompt = str(request.prompt);
       return {
         ...s,
         items: [
@@ -240,12 +252,34 @@ function applyFact(state: ChatState, fact: Json, key: string): ChatState {
           {
             kind: "prompt",
             id,
+            approval,
             title: str(request.title),
-            prompt: signIn ? "The agent needs a sign-in that this page cannot complete." : (str(request.prompt) ?? "The agent is asking for a decision."),
-            options: signIn ? [] : options,
+            prompt: signIn ? "The agent needs a sign-in that this page cannot complete." : (prompt ?? "The agent is asking for a decision."),
+            options: signIn ? [] : approval
+              ? options.filter((o) => o.id === "deny" || (o.id === "approve" && prompt?.trim()))
+              : options,
           },
         ],
       };
+    }
+
+    case "response.submitted": {
+      const id = str(data.interactionId);
+      const responseId = str(data.responseId);
+      if (!id || !responseId) return s;
+      return { ...s, items: s.items.map((item) =>
+        item.kind === "prompt" && item.approval && item.id === id && !item.outcome
+          ? { ...item, responseId, answering: false } : item) };
+    }
+
+    case "response.settled": {
+      const id = str(data.responseId);
+      if (!id || !["refused", "expired", "failed"].includes(str(data.outcome) ?? "")) return s;
+      const index = s.items.findIndex((i) => i.kind === "prompt" && i.responseId === id && !i.outcome);
+      if (index === -1) return s;
+      const item = s.items[index] as Extract<ChatItem, { kind: "prompt" }>;
+      const items = replaceItem(s.items, index, { ...item, responseId: undefined, answering: false });
+      return addNotice({ ...s, items }, id, "Eve could not accept that decision. Check the request before trying again.");
     }
 
     case "interaction.settled": {
@@ -253,7 +287,9 @@ function applyFact(state: ChatState, fact: Json, key: string): ChatState {
       const index = s.items.findIndex((i) => i.kind === "prompt" && i.id === id);
       if (index === -1) return s;
       const item = s.items[index] as Extract<ChatItem, { kind: "prompt" }>;
-      return { ...s, items: replaceItem(s.items, index, { ...item, outcome: str(data.outcome) ?? "settled", answering: false }) };
+      const items = replaceItem(s.items, index, { ...item, outcome: str(data.outcome) ?? "settled", answering: false });
+      const resumed = item.approval && !items.some(i => i.kind === "prompt" && !i.outcome);
+      return { ...s, items, paused: s.paused && !resumed };
     }
 
     case "session.ended": {

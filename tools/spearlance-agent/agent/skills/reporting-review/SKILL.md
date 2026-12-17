@@ -2,7 +2,7 @@
 name: reporting-review
 description: "Use for a client performance report, a period comparison, or a diagnosis of changed lead volume, search or ad performance."
 metadata:
-  version: "1.0"
+  version: "1.1"
 ---
 
 # Explain changes in performance
@@ -13,4 +13,4 @@ metadata:
 4. Verify totals and changes. Show each starting value, ending value and absolute change. Divide the change by the starting value only when the baseline is positive. Use percentage points for rate differences. State the denominator. Compare search queries and pages separately when there is no joint attribution.
 5. Support the leading explanation with a dated segment or page. Name the next check that could disprove it. Tie any recommendation to current commitments and existing work. Never attribute a change to an edit based only on timing.
 
-Return a draft for review. Lead with the business outcome, the strongest evidence, the biggest measurement gap and one next action with a success metric. Keep external delivery and new collection out of this review.
+Complete the internal report in chat without asking for approval to gather, analyze or verify the numbers. Lead with the business outcome, the strongest evidence, the biggest measurement gap and one next action with a success metric. Keep client-visible saves, share links, delivery, scheduling and new collection out of this review.

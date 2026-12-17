@@ -148,6 +148,13 @@ Deno.serve(async (req: Request) => {
       } else {
         const safe = payload(raw, !session);
         if (!safe) return invalid();
+        // Only reconstructed, structured answers can authorize a tool. Eve can
+        // interpret ordinary text (including "1") as an answer on its own.
+        // Do not forward any decision headers supplied by the browser.
+        const answer = JSON.parse(safe).answers?.[0];
+        if (answer && ["approve", "deny"].includes(answer.optionId)) {
+          headers["x-eve-decision"] = encodeURIComponent(JSON.stringify([session, answer.interactionId, answer.optionId]));
+        }
         body = safe;
         headers["Content-Type"] = "application/json";
       }

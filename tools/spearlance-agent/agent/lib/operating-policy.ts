@@ -1,5 +1,5 @@
 // First trial. A tool name must be explicitly reviewed before it can run.
-// This policy can only deny. The connection and the scoped tool still have
+// This policy can deny or require a decision. The connection and the scoped tool still have
 // to authorize the user, session, client, task and enabled service.
 // Read-only operations, checked against the Dev server's tools/list on 2026-12-11.
 // Every one is refused by the Fulfillment API for a client the key is not assigned
@@ -53,5 +53,7 @@ const permitted = new Set([
 ]);
 
 export function trialPolicy({ toolName }: { toolName: string }) {
+  // Every call waits for a fresh decision. The tool can still refuse it.
+  if (toolName === "duda_draft_text") return "user-approval" as const;
   return permitted.has(toolName) ? undefined : "denied" as const;
 }

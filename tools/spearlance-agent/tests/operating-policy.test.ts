@@ -38,3 +38,10 @@ test("all three roles load the same standing rules and the same execution limit"
   assert.match(read("lib/standing-rules.ts"),/role: "system"/);
   assert.match(read("RULES.md"),/First trial/);
 });
+
+test("a separate per-call decision is mandatory for the narrow Duda tool", () => {
+  assert.equal(decide("duda_draft_text"), "user-approval");
+  assert.equal(decide("duda_edit"), "denied");
+  assert.equal(decide("fulfillment__duda_draft_text"), "denied");
+  assert.equal(decide("fulfillment__get_reporting_summary"), undefined);
+});

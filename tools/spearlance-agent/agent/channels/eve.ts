@@ -17,7 +17,8 @@ const relay: AuthFn<Request> = async (request) => {
   const scope = request.headers.get("x-eve-scope");
   if (!user || !scope || request.headers.get("x-eve-project") !== fulfillmentTarget().ref) return null;
   try {
-    return { attributes: { user, scope }, authenticator: "spearlance-relay",
+    const decision = request.headers.get("x-eve-decision");
+    return { attributes: { user, scope, ...(decision ? { decision } : {}) }, authenticator: "spearlance-relay",
       principalId: principal(user, scope), principalType: "user" };
   } catch { return null; }
 };

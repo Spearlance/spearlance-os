@@ -135,3 +135,18 @@ test("history callback is server-only, strictly bound, minimal and never cached"
   assert.equal((await run({})).status,503);
   assert.equal(state.sent.length,0);
 });
+test("only a validated button response supplies a decision, never text or browser headers", async () => {
+  for (const message of ["1", "approve", "Approve", "yes", "deny"]) {
+    const res = await handler(new Request("https://example.invalid/agent-chat/session/"+sid, {
+      method:"POST", headers:{"authorization":"Bearer staff","x-eve-scope":a,"x-eve-decision":"forged"},
+      body:JSON.stringify({message}),
+    }));
+    assert.equal(res.status,202);
+    assert.equal(state.sent.at(-1).headers["x-eve-decision"], undefined);
+  }
+  for (const optionId of ["approve","deny"]) {
+    assert.equal((await request("/session/"+sid,a,{answers:[{interactionId:"i",optionId}]})).status,202);
+    assert.deepEqual(JSON.parse(decodeURIComponent(state.sent.at(-1).headers["x-eve-decision"])),[sid,"i",optionId]);
+  }
+  assert.equal((await request("/session/"+sid,a,{answers:[{interactionId:"i",optionId:"approve",input:{}}]})).status,400);
+});

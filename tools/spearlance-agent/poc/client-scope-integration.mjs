@@ -78,6 +78,7 @@ export async function createBridge(bearer, base) {
   const refused = request => request.then(() => false, error => error.status === 403);
   return {
     read,
+    answer: (id, interaction, decision, scope) => transport.sendAnswer(view(scope), id, interaction, decision),
     send: (id, message, scope) => id ? transport.sendMessage(view(scope), id, message) : transport.startSession(view(scope), message),
     async callback(req, input) {
       const result = await handler(new Request(project + req.url, { headers: req.headers, method: "POST", body: JSON.stringify(input) }));

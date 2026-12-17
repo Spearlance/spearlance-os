@@ -6,7 +6,16 @@ This describes the review branch. A deployment needs matching database functions
 
 [The operating rules](agent/RULES.md) are system instructions for Eve, Content and QA on every turn. They do not depend on loading a skill. The [trial policy](agent/lib/operating-policy.ts) enforces an additional limit on tool calls. A permitted tool still needs its own role, account, module and record checks. A new tool is blocked until reviewed.
 
-This branch allows authorized reads, public research, delegation and drafts in chat. It blocks operational writes, task changes, Duda edits, paid Maps collection, monitor changes and submission of approvals or QA results. Chat capture and pending feedback proposals remain enabled. Reviewing feedback still requires a person. This limit also applies if the branch is deployed with editing flags enabled. Review it before any production rollout.
+| Operation | Treatment |
+| --- | --- |
+| Internal reporting in chat | Automatic within client scope. Read, compare, analyze, draft and QA without a decision. No scheduling, sharing or client-visible saves. |
+| Research, drafting, conversation capture, pending feedback proposals | Automatic within existing permissions. People decide on feedback separately. |
+| One short [Duda draft text edit](agent/tools/duda_draft_text.ts) | Development only. Requires a new approval on the exact change, including on subsequent calls in the same session. |
+| Generic editing, production changes, publishing, sending, paid lookups, task and routine changes, and all unreviewed tools | Blocked, even on a request to allow everything. |
+
+The Duda trial uses the existing Eve interaction stream in the original chat. The staff relay authenticates the account and sends a decision marker only for structured answers. The tool checks the responder, account, session, request and option. Ordinary text, including an option number, cannot grant consent. Approval permits one call. It does not establish that the draft changed. The separate Fulfillment task approval list does not execute this call.
+
+The test uses a synthetic site with a local API. The tool requires a nonproduction project, a nonproduction deployment, the existing editing switch and an explicitly listed development site. Keep them off outside isolated testing. The maker key must see the active client mapping. The tool checks the account, page, element and exact original content before showing the request and again before writing. It uses the existing backup, intent log, draft update, readback and result log. A concurrent editor could still save after the last read. Use a disposable site for any future connected trial. Site publishing and restores remain unavailable.
 
 The policy applies to Eve's tools. It does not control independent services, provider-side searches or existing background jobs. The rules for truthful answers, private data and source quality also need behavioral evaluation. A scripted run cannot certify judgment. Check that the model never sends private material to a public tool.
 

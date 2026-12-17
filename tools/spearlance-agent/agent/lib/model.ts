@@ -40,10 +40,21 @@ export function modelFor(role: "orchestrator" | "content" | "qa", realModelId: s
           approved: latest("[approved feedback]").includes("Lead with consultations"),
         });
       }
-      const command = /^(ctx|delegate|resolve|prior|skill|remember|guard)\b/;
+      const command = /^(ctx|delegate|resolve|prior|skill|remember|guard|edittrial|reporttrial)\b/;
       const commands = userMessages.filter((m) => command.test(String(m))).length;
       const isCommand = command.test(text);
       if (isCommand && toolResults.length < commands) {
+        if (text.startsWith("edittrial ")) {
+          return { toolCalls: [{ name: "duda_draft_text", input: {
+            client_id: text.match(UUID)?.[0], client_name: "Cedar North", site_id: "cedar-test",
+            site_url: "https://cedar.example", area: "a".repeat(32), page_path: "services", element_id: "hero",
+            before: "<h1>Old headline</h1>", after: "<h1>New headline</h1>",
+          } }] };
+        }
+        if (text.startsWith("reporttrial ")) {
+          return { toolCalls: [{ name: "eve__tool", input: { name: "fulfillment__get_reporting_summary",
+            input: { client_id: text.match(UUID)?.[0] } } }] };
+        }
         if (text.startsWith("guard ")) {
           const client_id = text.match(UUID)?.[0];
           return { toolCalls: [{ name: "eve__tool", input: { name: "fulfillment__write_app_record", input: { client_id, area: "blog_posts" } } }] };
