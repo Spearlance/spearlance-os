@@ -40,10 +40,14 @@ export function modelFor(role: "orchestrator" | "content" | "qa", realModelId: s
           approved: latest("[approved feedback]").includes("Lead with consultations"),
         });
       }
-      const command = /^(ctx|delegate|resolve|prior|skill|remember)\b/;
+      const command = /^(ctx|delegate|resolve|prior|skill|remember|guard)\b/;
       const commands = userMessages.filter((m) => command.test(String(m))).length;
       const isCommand = command.test(text);
       if (isCommand && toolResults.length < commands) {
+        if (text.startsWith("guard ")) {
+          const client_id = text.match(UUID)?.[0];
+          return { toolCalls: [{ name: "eve__tool", input: { name: "fulfillment__write_app_record", input: { client_id, area: "blog_posts" } } }] };
+        }
         if (text.startsWith("prior ")) return { toolCalls: [{ name: "feedback__history", input: { query: text.slice(6) } }] };
         if (text.startsWith("skill ")) return { toolCalls: [{ name: "eve__skill", input: { name: text.slice(6) } }] };
         if (text.startsWith("remember ")) return { toolCalls: [{ name: "feedback__propose", input: {

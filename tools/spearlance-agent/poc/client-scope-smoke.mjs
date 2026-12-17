@@ -22,7 +22,7 @@ const calls = [];
 const recorded = [];
 const claims = new Map();
 const tools = ["get_client_context", "write_app_record", "request_app_approval"].map(name => ({
-  name, description: "Synthetic " + name, inputSchema: { type: "object", properties: { client_id: { type: "string" } }, required: ["client_id"] },
+  name, description: "Synthetic " + name, inputSchema: { type: "object", properties: { client_id: { type: "string" }, area: { type: "string" } }, required: ["client_id"] },
 }));
 const bearer = randomUUID();
 const host = "127.0.0.1";
@@ -243,6 +243,12 @@ try {
       check("built orchestrator loads " + name, heading && loaded.reply.includes(heading));
     }
     await waitForCapture(fresh.sessionId,"skill authority-review");
+    // The fake MCP server offers this write and would accept it for this client.
+    const blocked = await send(fresh.sessionId,"guard " + a);
+    // A filtered method is absent from the dispatcher schema. A policy refusal also prevents execution.
+    check("trial prevents a matching client write before MCP", !calls.some(c => c.mcp && c.operation === "write_app_record") &&
+      /denied|InvalidToolInputError|unknown tool|not available|not allowed/i.test(blocked.reply));
+    await waitForCapture(fresh.sessionId,"guard " + a);
     await bridge.verify(check, id, second.sessionId, fresh.sessionId);
   }
   console.log(total - failed + "/" + total + " checks passed");

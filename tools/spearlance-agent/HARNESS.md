@@ -2,6 +2,14 @@
 
 This describes the review branch. A deployment needs matching database functions, the Supabase relay, the Eve application and the web app. See [README.md](README.md) for the isolated test setup and release checks.
 
+## Standing rules and the first trial
+
+[The operating rules](agent/RULES.md) are system instructions for Eve, Content and QA on every turn. They do not depend on loading a skill. The [trial policy](agent/lib/operating-policy.ts) enforces an additional limit on tool calls. A permitted tool still needs its own role, account, module and record checks. A new tool is blocked until reviewed.
+
+This branch allows authorized reads, public research, delegation and drafts in chat. It blocks operational writes, task changes, Duda edits, paid Maps collection, monitor changes and submission of approvals or QA results. Chat capture and pending feedback proposals remain enabled. Reviewing feedback still requires a person. This limit also applies if the branch is deployed with editing flags enabled. Review it before any production rollout.
+
+The policy applies to Eve's tools. It does not control independent services, provider-side searches or existing background jobs. The rules for truthful answers, private data and source quality also need behavioral evaluation. A scripted run cannot certify judgment. Check that the model never sends private material to a public tool.
+
 ## What goes into an answer
 
 | Question | Where Eve looks | What the answer can establish |

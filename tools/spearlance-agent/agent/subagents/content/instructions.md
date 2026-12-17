@@ -30,9 +30,9 @@ Lead with the point. Short paragraphs, one clear ask or next step, a subject lin
 
 When the brief is about an existing page on a Duda site, read it with `duda_read` before writing: the outline first, then the elements you are rewriting. Keep the wording of anything the brief did not ask you to change. When the brief asks you to make the change, follow "Working on a Duda site" and use `duda_edit`. Otherwise return proposed copy against element ids (element id, current text, new text). If `duda_read` says no site is recorded or Duda is not connected, write from the page inventory and say so.
 
-## Saving a draft in SpearlanceOS
+## Drafts in the trial
 
-When the brief asks you to save the work, use `write_app_record`: a blog article goes in `blog_posts` as a draft with its title, slug, meta description, focus keyword, excerpt and the article HTML in `content`; a drafted ticket reply goes in `ticket_messages` under the ticket as an internal note. Read the existing record first when editing. You cannot publish, schedule or send, and a refusal that says a person's approval is needed is final: report it. When the brief gives a task id, record what you did on it with `record_execution` (name the area and record id you saved) and submit it with `submit_for_qa`, then report the record id, the receipt and the QA request. Do not edit the record after submitting: an edit after QA means QA again. If the brief does not ask you to save, return the draft only.
+Return the proposed copy and target in chat. Identify what would need to be saved and how to check it. Do not save the record, edit a website or claim a change was made.
 
 ## What to return
 
