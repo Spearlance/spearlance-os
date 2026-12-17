@@ -72,7 +72,6 @@ const WebsiteBuildDetail = lazy(() => import("./pages/WebsiteBuildDetail"));
 const FulfillmentOverview = lazy(() => import("./pages/fulfillment/FulfillmentOverview"));
 const FulfillmentModule = lazy(() => import("./pages/fulfillment/FulfillmentModule"));
 const AutomationRegistry = lazy(() => import("./pages/fulfillment/AutomationRegistry"));
-const AgentChat = lazy(() => import("./pages/AgentChat"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -168,7 +167,8 @@ const App = () => (
                       <Route path="/fulfillment" element={<MainLayout><FulfillmentOverview /></MainLayout>} />
                       <Route path="/fulfillment/automations" element={<MainLayout><AutomationRegistry /></MainLayout>} />
                       <Route path="/fulfillment/:moduleSlug" element={<MainLayout><FulfillmentModule /></MainLayout>} />
-                      <Route path="/agent" element={<MainLayout><AgentChat /></MainLayout>} />
+                      {/* MainLayout keeps the same Eve workspace mounted across route changes. */}
+                      <Route path="/agent" element={<MainLayout />} />
                       <Route path="/calendar/callback" element={<CalendarCallback />} />
                       {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                       <Route path="*" element={<MainLayout><NotFound /></MainLayout>} />

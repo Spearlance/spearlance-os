@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, type FormEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
@@ -23,14 +23,22 @@ import { useAgentChat } from "@/hooks/useAgentChat";
 import type { ChatItem } from "@/lib/agentChat/conversation";
 import { type AgentScope, type SavedConversation, rememberSession, restoreConversations, titleFrom } from "@/lib/agentChat/store";
 import { listMyConversations } from "@/lib/agentChat/memory";
+import { PreviousChats } from "@/components/agent/PreviousChats";
 import { AgentMemoryDialog } from "@/components/agent/AgentMemoryDialog";
 import { cn } from "@/lib/utils";
+
+interface ChatLayout {
+  compact?: boolean;
+  controls?: ReactNode;
+  onPending?: (pending: boolean) => void;
+}
 
 const CLIENT_SUGGESTIONS = [
   "What should we work on next? Show the evidence and its date.",
   "What’s already in progress for this client?",
   "Which page would you improve first and how would we measure the result?",
   "Which buyer questions are still unanswered?",
+  "Help me build an offer for this client.",
 ];
 const AGENCY_SUGGESTIONS = [
   "Which clients can you see, and which modules are active for each?",
@@ -221,7 +229,7 @@ function Composer({ working, disabled, placeholder, onSend, onStop }: ComposerPr
         onKeyDown={onKeyDown}
         placeholder={placeholder}
         aria-label="Message the agent"
-        className="max-h-[200px] flex-1 resize-none bg-transparent py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+        className="min-w-0 max-h-[200px] flex-1 resize-none bg-transparent py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
       />
       {working ? (
         <Button type="button" size="icon" variant="secondary" className="h-9 w-9 shrink-0 rounded-full" onClick={onStop} aria-label="Stop">
@@ -238,15 +246,21 @@ function Composer({ working, disabled, placeholder, onSend, onStop }: ComposerPr
 
 // --- One conversation ----------------------------------------------------------
 
-interface ChatViewProps {
+interface ChatViewProps extends ChatLayout {
   view: AgentScope;
   initialSessionId: string | null;
   onSessionCreated: (sessionId: string, firstMessage: string) => void;
   onActivity: (sessionId: string) => void;
 }
 
-function ChatView({ view, initialSessionId, onSessionCreated, onActivity }: ChatViewProps) {
+function ChatView({ view, initialSessionId, onSessionCreated, onActivity, compact, onPending }: ChatViewProps) {
   const chat = useAgentChat({ view, initialSessionId, onSessionCreated, onActivity });
+  const pending = !chat.ended && (chat.sending || chat.working ||
+    chat.items.some(item => item.kind === "prompt" && item.answering && !item.outcome));
+  useLayoutEffect(() => {
+    onPending?.(pending);
+    return () => onPending?.(false);
+  }, [pending, onPending]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
 
@@ -259,7 +273,7 @@ function ChatView({ view, initialSessionId, onSessionCreated, onActivity }: Chat
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (el && pinnedRef.current) el.scrollTop = el.scrollHeight;
-  }, [chat.items, chat.working]);
+  }, [chat.items, chat.working, compact]);
 
   const send = (text: string) => {
     pinnedRef.current = true;
@@ -272,16 +286,16 @@ function ChatView({ view, initialSessionId, onSessionCreated, onActivity }: Chat
   // Production reads real client records; every other environment reads the synthetic Dev clients.
   const onProduction = (import.meta.env.VITE_SUPABASE_URL ?? "").includes("chikljxwgiskyjsnjelf") || (import.meta.env.VITE_SUPABASE_URL ?? "").includes("app.os.spearlance.com");
   const footnote = onProduction
-    ? "The agent reads live client records and can be wrong. Check anything important."
-    : "Test environment: the agent works on synthetic clients only. Check anything important.";
+    ? "Eve reads live client records. Check anything important."
+    : "Test environment · Check Eve’s answers before acting.";
 
   if (empty) {
     return (
       <div className="flex h-full flex-col items-center overflow-y-auto px-4 py-6">
         <div className="my-auto w-full max-w-2xl space-y-6">
-          <h1 className="text-center text-3xl font-semibold tracking-tight">What can I help with?</h1>
-          <Composer working={false} disabled={false} placeholder="Ask the Spearlance agent" onSend={send} onStop={chat.stop} />
-          <div className="grid gap-2 sm:grid-cols-2">
+          <h2 className={cn("text-center font-semibold tracking-tight", compact ? "text-xl" : "text-3xl")}>What can I help with?</h2>
+          <Composer working={false} disabled={false} placeholder="Ask Eve" onSend={send} onStop={chat.stop} />
+          <div className={cn("grid gap-2", !compact && "sm:grid-cols-2")}>
             {(view.scope === "agency" ? AGENCY_SUGGESTIONS : CLIENT_SUGGESTIONS).map((suggestion) => (
               <button
                 key={suggestion}
@@ -324,7 +338,7 @@ function ChatView({ view, initialSessionId, onSessionCreated, onActivity }: Chat
         <Composer
           working={chat.working}
           disabled={chat.sending || chat.ended || chat.loadingHistory}
-          placeholder={chat.ended ? "This conversation has ended. Start a new chat." : "Reply to the agent"}
+          placeholder={chat.ended ? "This conversation has ended. Start a new chat." : "Reply to Eve"}
           onSend={send}
           onStop={chat.stop}
         />
@@ -336,7 +350,7 @@ function ChatView({ view, initialSessionId, onSessionCreated, onActivity }: Chat
 
 // --- Page ----------------------------------------------------------------------
 
-function Workspace({ view, label }: { view: AgentScope; label: string }) {
+function Workspace({ view, label, compact, onPending }: ChatLayout & { view: AgentScope; label: string }) {
   const [conversations, setConversations] = useState<SavedConversation[]>([]);
   const [ready, setReady] = useState(false);
   const [listFailed, setListFailed] = useState(false);
@@ -350,6 +364,7 @@ function Workspace({ view, label }: { view: AgentScope; label: string }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const counter = useRef(0);
+  const sidebar = !compact && listOpen;
 
   useEffect(() => {
     let cancelled = false;
@@ -405,9 +420,9 @@ function Workspace({ view, label }: { view: AgentScope; label: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 bg-background">
-      {(listOpen || mobileOpen) && (
-        <aside className={cn("shrink-0 flex-col border-r border-border bg-card/50 md:w-64", mobileOpen ? "flex w-full" : "hidden", listOpen ? "md:flex" : "md:hidden")}>
-          <Button className="self-end md:hidden" size="sm" variant="ghost" onClick={() => setMobileOpen(false)}>Back to chat</Button>
+      {(sidebar || mobileOpen) && (
+        <aside className={cn("shrink-0 flex-col border-r border-border bg-card/50", mobileOpen ? "flex w-full" : "hidden", !compact && (sidebar ? "md:flex md:w-64" : "md:hidden"))}>
+          <Button className={cn("self-end", !compact && "md:hidden")} size="sm" variant="ghost" onClick={() => setMobileOpen(false)}>Back to chat</Button>
           <div className="p-3">
             <Button variant="outline" className="w-full justify-start gap-2" onClick={newChat}>
               <MessageSquarePlus className="h-4 w-4" />
@@ -439,6 +454,7 @@ function Workspace({ view, label }: { view: AgentScope; label: string }) {
             ))}
           </nav>
           <div className="border-t border-border p-2">
+            <PreviousChats view={view} />
             <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => setMemoryOpen(true)}>
               <Brain className="h-4 w-4" />
               Memory
@@ -446,27 +462,27 @@ function Workspace({ view, label }: { view: AgentScope; label: string }) {
           </div>
         </aside>
       )}
-      <section className={cn("relative min-w-0 flex-1 flex-col md:flex", mobileOpen ? "hidden" : "flex")}>
+      <section className={cn("relative min-w-0 flex-1 flex-col", mobileOpen ? "hidden" : "flex", !compact && "md:flex")}>
         <div className="flex shrink-0 gap-1 px-2 pt-1">
-          <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open chat history">
+          <Button variant="ghost" size="icon" className={cn("h-8 w-8", !compact && "md:hidden")} onClick={() => setMobileOpen(true)} aria-label="Open chat history">
             <PanelLeft className="h-4 w-4" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="hidden h-8 w-8 md:inline-flex"
+            className={cn("hidden h-8 w-8", !compact && "md:inline-flex")}
             onClick={() => setListOpen((v) => !v)}
             aria-label={listOpen ? "Hide conversations" : "Show conversations"}
           >
             <PanelLeft className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" className={cn("h-8 w-8", listOpen && "md:hidden")} onClick={newChat} aria-label="New chat">
+          <Button variant="ghost" size="icon" className={cn("h-8 w-8", sidebar && "md:hidden")} onClick={newChat} aria-label="New chat">
             <MessageSquarePlus className="h-4 w-4" />
           </Button>
         </div>
         <AgentMemoryDialog view={view} label={label} open={memoryOpen} onOpenChange={setMemoryOpen} />
         <div className="min-h-0 flex-1">
-          <ChatView view={view} key={active.viewKey} initialSessionId={active.initialSessionId} onSessionCreated={onSessionCreated} onActivity={onActivity} />
+          <ChatView compact={compact} onPending={onPending} view={view} key={active.viewKey} initialSessionId={active.initialSessionId} onSessionCreated={onSessionCreated} onActivity={onActivity} />
         </div>
       </section>
     </div>
@@ -474,7 +490,7 @@ function Workspace({ view, label }: { view: AgentScope; label: string }) {
 }
 
 /** Keyed by person and selection so switching accounts also exits agency mode. */
-function ScopePicker({ userId }: { userId: string }) {
+function ScopePicker({ userId, compact, onPending, controls }: ChatLayout & { userId: string }) {
   const { selectedClient, selectionConfirmed, setSelectedClient } = useClient();
   const [agency, setAgency] = useState(false);
   const scope = agency ? "agency" : selectionConfirmed ? selectedClient?.id : null;
@@ -482,18 +498,21 @@ function ScopePicker({ userId }: { userId: string }) {
   const view = useMemo(() => scope ? { scope, userId } : null, [scope, userId]);
 
   return (
-    <div className="-m-6 flex h-[calc(100dvh-4rem)] flex-col">
-      <header className="flex items-center gap-2 border-b px-4 py-2">
-        <span className="text-sm text-muted-foreground">Eve</span>
-        <strong aria-live="polite" className="min-w-0 flex-1 break-words text-sm">
-          {view ? label : "Select an account"}
-        </strong>
-        <Button size="sm" variant="outline" onClick={() => setAgency((v) => !v)}>
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-center gap-1.5 border-b px-3 py-2">
+        <div className="min-w-0 flex-1">
+          <span className="text-xs font-medium text-muted-foreground">{agency ? "Eve · Read only" : "Eve"}</span>
+          <strong aria-live="polite" className="block break-words text-sm">
+            {view ? label : "Select an account"}
+          </strong>
+        </div>
+        <Button size="sm" variant="outline" className="shrink-0 px-2 text-xs" onClick={() => setAgency((v) => !v)}>
           {agency ? "Back to client" : "Agency-wide chat"}
         </Button>
+        {controls}
       </header>
       {view ? (
-        <Workspace key={view.scope} view={view} label={label} />
+        <Workspace key={view.scope} view={view} label={label} compact={compact} onPending={onPending} />
       ) : (
         <div className="m-auto space-y-3 p-6 text-center">
           <p>Choose an account in the sidebar or open an agency-wide chat.</p>
@@ -504,7 +523,7 @@ function ScopePicker({ userId }: { userId: string }) {
   );
 }
 
-export default function AgentChat() {
+export default function AgentChat(layout: ChatLayout = {}) {
   const { userId, isAdmin, selectedClient, loading, selectionConfirmed } = useClient();
 
   if (loading) {
@@ -535,5 +554,5 @@ export default function AgentChat() {
     );
   }
 
-  return <ScopePicker key={`${userId}:${selectedClient?.id}:${selectionConfirmed}`} userId={userId} />;
+  return <ScopePicker {...layout} key={`${userId}:${selectedClient?.id}:${selectionConfirmed}`} userId={userId} />;
 }

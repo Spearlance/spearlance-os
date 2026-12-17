@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useMatch, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
@@ -20,12 +20,12 @@ import { SaveStatusIndicator } from "@/components/SaveStatusIndicator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 interface MainLayoutProps {
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 function MainLayoutContent({ children }: MainLayoutProps) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const evePage = !!useMatch("/agent");
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
@@ -101,7 +101,7 @@ function MainLayoutContent({ children }: MainLayoutProps) {
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
         <AppSidebar />
-        <div className="flex-1 flex flex-col">
+        <div className="min-w-0 flex-1 flex flex-col">
           <header className="h-16 border-b border-border bg-card flex items-center justify-between px-6">
             <div className="flex items-center gap-4">
               <SidebarTrigger className="md:hidden" />
@@ -122,7 +122,7 @@ function MainLayoutContent({ children }: MainLayoutProps) {
             </div>
           </header>
           <main className="flex-1 p-6 overflow-auto">
-            <MobileNoticeBanner />
+            {!evePage && <MobileNoticeBanner />}
             
             {/* Show lockout banner if access issues */}
             {(isAccessLocked || isInGracePeriod) && <SubscriptionLockoutBanner />}
@@ -145,12 +145,14 @@ function MainLayoutContent({ children }: MainLayoutProps) {
                 {children}
               </ErrorBoundary>
             )}
+            {!isAccessLocked && (
+              <ErrorBoundary>
+                <ChatbotWidget fullPage={evePage} />
+              </ErrorBoundary>
+            )}
           </main>
         </div>
       </div>
-
-      {/* AI Chatbot Widget. Hidden on the Agent page, which is a chat already. */}
-      {pathname !== "/agent" && <ChatbotWidget />}
 
       <PricingModal
         open={pricingModalOpen}

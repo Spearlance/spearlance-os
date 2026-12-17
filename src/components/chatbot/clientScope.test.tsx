@@ -39,10 +39,10 @@ beforeEach(() => {
       eq(key: string, val: string) { where[key] = val; return this; },
       select() { return this; }, is() { return this; }, update() { return this; },
       insert(row: typeof saved[number]) { if (table === 'chat_messages') saved.push(row); return this; },
-      maybeSingle: async () => ({ data: { role: 'admin' } }),
+      maybeSingle: async () => ({ data: { role: 'fmm' } }),
       in: async () => ({ data: [] }),
-      order: async () => {
-        if (table === 'clients') return { data: visible };
+      order: () => {
+        if (table === 'clients') return { in: async () => ({ data: visible }) };
         if (table === 'chat_conversations') return { data: [{
           id: 'thread-' + where.client_id, client_id: where.client_id, user_id: userId,
           title: 'Review', auto_delete_at: '2027-01-01',

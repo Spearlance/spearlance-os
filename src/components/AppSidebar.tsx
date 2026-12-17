@@ -463,13 +463,13 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               </Collapsible>
 
-              {/* Agent chat (proof of concept): admins only */}
+              {/* Eve fulfillment chat for admins */}
               {!isLoading && userRole === "admin" && (
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild>
                     <NavLink to="/agent" className={getNavClass}>
                       <Bot className="h-4 w-4" />
-                      {!collapsed && <span>Agent</span>}
+                      {!collapsed && <span>Eve</span>}
                     </NavLink>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

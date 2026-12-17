@@ -5,6 +5,7 @@ import { MessageSquare, Archive, ChevronDown, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useClient } from '@/contexts/ClientContext';
 import { useChatbot } from './useChatbot';
+import { EveDock } from '@/components/agent/EveDock';
 import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
 import { TypingIndicator } from './TypingIndicator';
@@ -14,11 +15,16 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import spearlanceLogo from '@/assets/spearlance-logo-white.png';
 import spearlanceLogoGreen from '@/assets/spearlance-logo.png';
 
-export const ChatbotWidget = () => {
-  const { selectedClient, userId } = useClient();
-  // Remount the entire sheet, including local input, dialogs and request refs.
-  return <ClientChat key={JSON.stringify([userId, selectedClient?.id])} />;
-};
+export function ChatbotWidget({ fullPage = false }: { fullPage?: boolean }) {
+  const { selectedClient, userId, isAdmin, loading } = useClient();
+  if (loading || !userId) return fullPage ? (
+    loading ? <p role="status">Checking access…</p> : <p role="alert">Eve couldn’t verify your account. Reload to retry.</p>
+  ) : null;
+  const key = JSON.stringify([userId, selectedClient?.id]);
+  // Keep the customer assistant separate. Never fall back to it on an Eve error.
+  if (isAdmin || fullPage) return <EveDock key={key} fullPage={fullPage} />;
+  return <ClientChat key={key} />;
+}
 
 function ClientChat() {
   const { selectedClient, userId, selectionConfirmed, setSelectedClient } = useClient();
@@ -66,6 +72,7 @@ function ClientChat() {
     <>
       <div className="fixed bottom-6 right-6 z-50">
         <button
+          id="open-customer-assistant"
           onClick={handleOpen}
           disabled={!selectedClient}
           className="ai-bubble group relative h-16 w-16 rounded-full transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"

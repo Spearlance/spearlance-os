@@ -19,6 +19,7 @@ let bridge;
 const modules = ["seo", "aeo", "website"];
 const clients = [{ id: a, name: "Cedar North" }, { id: b, name: "Cedar Snowfighters" }];
 const calls = [];
+const recorded = [];
 const claims = new Map();
 const tools = ["get_client_context", "write_app_record", "request_app_approval"].map(name => ({
   name, description: "Synthetic " + name, inputSchema: { type: "object", properties: { client_id: { type: "string" } }, required: ["client_id"] },
@@ -43,7 +44,11 @@ async function stub(req, body) {
     if (operation === "list_agent_feedback") return { ok: true, data: { feedback: client ? [{
       id: "pref-" + client.id, client_id: client.id, kind: "preference", text: "Example for " + client.name, reason: "Test",
     }] : [] } };
-    if (operation === "append_agent_messages") return { ok: true, data: bridge ? await bridge.append(input) : { appended: input.messages.length } };
+    if (operation === "append_agent_messages") {
+      const data = bridge ? await bridge.append(input) : { appended: input.messages.length };
+      recorded.push(input);
+      return { ok: true, data };
+    }
     if (operation === "get_client_context" && client) return { ok: true, data: context };
     return { ok: false, error: { code: "FORBIDDEN", message: "Unexpected operation" } };
   }
@@ -127,6 +132,16 @@ async function send(id, message, scope = a) {
   throw new Error("Timed out waiting for " + message);
 }
 
+// The model's delivery can settle before the memory hook finishes. Wait for
+// the actual append before stopping the process or revoking the test account.
+async function waitForCapture(id, question) {
+  for (let i = 0; i < 100; i++) {
+    if (recorded.some(r => r.session_key === id && r.messages.some(m => m.role === "user" && m.content === question))) return;
+    await sleep(100);
+  }
+  throw new Error("The completed turn did not reach conversation storage.");
+}
+
 let failed = 0, total = 0;
 function check(name, pass) {
   total++;
@@ -183,11 +198,13 @@ try {
   check("agency cannot reopen client session", [401, 403, 404].includes((await stream(id, headers("agency"))).status));
   const second = await send(null, "scope What should we work on next?", b);
   check("separate B thread", second.sessionId !== id && second.reply.includes(b) && !second.reply.includes(a));
+  await waitForCapture(second.sessionId, "scope What should we work on next?");
   await stop();
   await boot("start", "--host", host);
   const resumed = await send(id, "scope Has this already been done?");
   check("scope and history survive server restart", resumed.reply.includes(a) && JSON.stringify(resumed.facts).includes("Which page would you change?"));
-  const saved = calls.filter(c => c.operation === "append_agent_messages" && c.input.session_key === id).flatMap(c => c.input.messages);
+  await waitForCapture(id, "scope Has this already been done?");
+  const saved = recorded.filter(r => r.session_key === id).flatMap(r => r.messages);
   check("capture records the right conversation", saved.some(m => m.content.includes("Which page would you change?")) && !saved.some(m => m.content.includes("Example for Cedar Snowfighters")));
   check("no system task messages saved as staff input", !saved.some(m => m.role === "user" && /^(?:\[Tasks\]|<task_result |Tasks\n- A call)/.test(m.content)));
   if (bridge) await bridge.verify(check, id, second.sessionId);

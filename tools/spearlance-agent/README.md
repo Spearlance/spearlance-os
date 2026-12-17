@@ -1,6 +1,10 @@
 # Spearlance agent
 
-Eve serves the admin-only Agent page through the Supabase agent-chat relay. The floating widget uses a different backend, chat-assistant. This branch changes the app protocol. It is for review and isolated testing only.
+For admins the Eve panel and /agent share one React workspace, one session and the Supabase agent-chat relay. Expand and minimize preserve drafts, streams and pending decisions. Closing the panel keeps a pending turn attached until it settles. Reopening a detached view rechecks the allowed session list. The local draft is never persisted. Review and isolated testing only.
+
+The existing customer assistant stays available to non-admin users. Launch Pad keeps its onboarding handler. Neither gains access to Eve. Admins can open their own unexpired, unarchived messages for the selected client in Previous assistant chats. This view is read-only and never feeds the model. The offer starter asks Eve for a guided draft, without the earlier assistant’s save controls.
+
+Eve coordinates staff requests and delegates content and independent QA. Fulfillment reads and writes still use the existing Supabase service. Linked tasks alone cannot establish current ClickUp coverage. No new permissions, paid calls, schedules or task mirrors are introduced by the panel change.
 
 ## Account contract
 
@@ -18,7 +22,7 @@ From the repository root run
 
     npm ci --legacy-peer-deps
     npm install --no-save --package-lock=false --legacy-peer-deps @electric-sql/pglite@0.6.3
-    npm test -- src/lib/agentChat/__tests__ src/components/chatbot/clientScope.test.tsx
+    npm test -- src/lib/agentChat/__tests__ src/components/chatbot/clientScope.test.tsx src/components/agent/PreviousChats.test.tsx
     node --test supabase/functions/agent-chat/tests/relay.test.mjs supabase/functions/chat-assistant/tests/context.test.mjs supabase/tests/eve-session-scope.mjs
 
 Then in tools/spearlance-agent run
