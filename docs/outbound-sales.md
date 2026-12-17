@@ -8,7 +8,7 @@ No live discovery, report delivery, scheduled worker, account changes or sends a
 
 Use Node 22.16 or later with the development dependencies installed via `npm ci`. Run `npm run sales:research` to replay the fictional provider responses used by the preview. This mode requires no keys, opens no network connections and writes no records. Inspect the counts and each draft or exclusion reason in the output. The preview also exposes the qualification evidence for each draft.
 
-The Concord physical therapy example in `src/lib/sales/therapyCampaign.ts` requests up to 20 listings from one Maps provider. It screens the office, specialty, domain, exclusions and reputation (4.5 stars and 100 reviews). Discovery order is never used as the rank in a report. An empty provider response requires investigation.
+The physical therapy pilot defaults to 20 listings in Concord, NH. The Dev worker can search a different city or request a deeper DataForSEO sample. It screens the office, specialty, domain, exclusions and reputation (4.5 stars and 100 reviews). Discovery order is never used as the rank in a report. An empty provider response requires investigation.
 
 ### How Eve participates
 
@@ -70,6 +70,8 @@ Use the Dev migrations in Rollout below. Keep this mode disabled until the serve
 | `SALES_DEV_SECRET` | Server key for the Dev project pinned in `scripts/sales/devResearch.ts`. The outbound feature must also be enabled. |
 | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Visibility checks and optional Maps discovery. |
 | `SALES_MAP_SOURCE` | Use `dataforseo` or `apify`. Apify also requires `APIFY_TOKEN`. |
+| `SALES_RESEARCH_MARKET` | Optional. Choose one exact city name from the list below. Defaults to `Concord, NH`. |
+| `SALES_DISCOVERY_DEPTH` | Optional. Defaults to `20`. Only DataForSEO Maps supports `100` in this pilot. A larger sample can consume more of the same daily research budget. |
 | `SALES_APIFY_CONTACTS` | Set to `on` to enable registry checks, GetProspect and both verifiers. Requires a server-only `APIFY_TOKEN` even with DataForSEO Maps. Defaults to `off`. |
 | `SALES_PUBLIC_CONTACT_SEARCH` | Optional `on` only with Apify contacts. Permits one quoted name and domain search after an explicit no-match. Defaults to `off`. |
 | `SALES_HUNTER_MODE` | Defaults to `off`. Only `free` opts in. In free mode supply `HUNTER_API_KEY` on the worker only. |
@@ -78,6 +80,10 @@ Use the Dev migrations in Rollout below. Keep this mode disabled until the serve
 | `SALES_FINDER_MICROS`, `SALES_VERIFICATION_MICROS` | Required in free mode only. Positive integer reservations for lookup and verification in the same units. These never authorize paid Hunter use. |
 | `SALES_MAX_USD` | One campaign and one fixed daily allowance up to $5. Set provider-side limits too. |
 | `SALES_STATE_DIR` | Absolute path to a pre-existing private directory with mode 0700 for rendered reports. Protect it and its backups. |
+
+Supported markets are `Concord, NH`, `Charlotte, NC`, `Austin, TX`, `Denver, CO`, `Tampa, FL`, `Phoenix, AZ`, `Atlanta, GA`, `Raleigh, NC`, `Nashville, TN`, `Columbus, OH` and `Dallas, TX`. Each market has a fixed search center. The worker requires listings in the selected city and state. It uses that same market in report prompts.
+
+For a larger Austin sample set `SALES_RESEARCH_MARKET="Austin, TX"`, `SALES_MAP_SOURCE=dataforseo` and `SALES_DISCOVERY_DEPTH=100` before the first run of the UTC day. Keep these settings fixed for all resumes that day. Changing the market or depth requires a new UTC day. The daily spend and mailbox limits still apply.
 
 `npm run sales:research -- --dev-research` starts or resumes the Dev run. No trigger or scheduled task is installed. Set the enable flag to false to prevent another run. Disabling the database feature flag blocks new operations. Reconcile any in-flight work separately.
 

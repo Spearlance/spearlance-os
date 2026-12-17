@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { checkpoints, fingerprint } from "../../../scripts/sales/checkpoints";
-import { providers, serverSettings } from "../../../scripts/sales/providers";
+import { devCampaign, providers, serverSettings } from "../../../scripts/sales/providers";
 import { agentExample } from "./agentExample";
-import { collectResearch, researchDecisions, StopResearch } from "./runDiscovery";
+import { findPlaces } from "./findPlaces";
+import { collectResearch, researchDecisions, StopResearch, validateCampaign } from "./runDiscovery";
 import type { Deliberate } from "./salesBrain";
 import { exampleConfig, exampleProviders } from "./campaignExample";
 
@@ -44,6 +45,54 @@ function database() {
 }
 
 describe("server-only research calls", () => {
+  it("preserves the original campaign when market and depth are omitted", () => {
+    const original = devCampaign(serverSettings.parse(settings));
+    expect(original).toEqual(exampleConfig);
+    expect(original).toMatchObject({ market: "Concord, NH", limit: 20 });
+    expect(devCampaign(serverSettings.parse({ ...settings, SALES_RESEARCH_MARKET: "Concord, NH",
+      SALES_DISCOVERY_DEPTH: "20" }))).toEqual(original);
+    expect(devCampaign(serverSettings.parse({ ...settings, SALES_MAP_SOURCE: "dataforseo" })))
+      .toEqual({ ...original, provider: "dataforseo" });
+  });
+
+  it("rejects ambiguous markets, unsupported depths and larger Apify Maps runs", () => {
+    for (const SALES_RESEARCH_MARKET of ["Austin", "Austin, MA", "Charlotte, NC ", "Austin, TX; Denver, CO", "constructor"])
+      expect(serverSettings.safeParse({ ...settings, SALES_RESEARCH_MARKET }).success).toBe(false);
+    for (const SALES_DISCOVERY_DEPTH of ["", "0", "21", "101", "1e2", "020"])
+      expect(serverSettings.safeParse({ ...settings, SALES_MAP_SOURCE: "dataforseo", SALES_DISCOVERY_DEPTH }).success).toBe(false);
+    expect(serverSettings.safeParse({ ...settings, SALES_DISCOVERY_DEPTH: "100" }).success).toBe(false);
+    expect(serverSettings.safeParse({ ...settings, SALES_DISCOVERY_DEPTH: "100",
+      SALES_APIFY_CONTACTS: "on", SALES_HUNTER_MODE: "off" }).success).toBe(false);
+  });
+
+  it("binds a deeper Maps request to the selected city without changing limits or repeating paid work", async () => {
+    const opts = { ...settings, SALES_MAP_SOURCE: "dataforseo", SALES_RESEARCH_MARKET: "Austin, TX" };
+    const parsed = serverSettings.parse({ ...opts, SALES_DISCOVERY_DEPTH: "100" });
+    const config = devCampaign(parsed);
+    validateCampaign(config);
+    expect(config.campaign).toEqual({ ...exampleConfig.campaign, markets: ["Austin, TX"] });
+    expect(config.prompts.every(q => q.includes("Austin, TX"))).toBe(true);
+    expect(fingerprint(config)).not.toEqual(fingerprint(devCampaign(serverSettings.parse(opts))));
+    expect(fingerprint(config)).not.toEqual(fingerprint(devCampaign({ ...parsed, SALES_RESEARCH_MARKET: "Denver, CO" })));
+    const place = { type: "maps_search", title: "Example PT", domain: "practice.com", category: "Physical therapist",
+      rating: { rating_type: "Max5", value: 5, votes_count: 120 }, latitude: 30.26, longitude: -97.74,
+      address_info: { country_code: "US", city: "Austin", region: "TX" }, place_id: "austin" };
+    const items = [...Array(99).fill({ ...place, address_info: { ...place.address_info, city: "Dallas" } }), place];
+    const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({
+      cost: 0.002, status_code: 20000, tasks: [{ status_code: 20000, result: [{ type: "maps", items }] }],
+    }));
+    const ledger = checkpoints(database(), date, { config }, 500000);
+    const api = providers(parsed, config, ledger, request);
+    const places = await findPlaces(config, api);
+    expect(places).toMatchObject([{ placeId: "austin", city: "Austin", state: "TX" }]);
+    expect(await findPlaces(config, api)).toEqual(places);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toMatchObject([{
+      depth: 100, location_coordinate: "30.2672000,-97.7431000,12z",
+    }]);
+    expect(ledger.stats()).toEqual({ replayed: 1, completed: 1, reservedUsd: 0.005 });
+  });
+
   it("requires explicit capped Apify contacts, independently of Maps, without Hunter fallback", async () => {
     const opts = { ...settings, SALES_APIFY_CONTACTS: "on", SALES_HUNTER_MODE: "off", SALES_MAP_SOURCE: "dataforseo" };
     expect(serverSettings.safeParse({ ...opts, APIFY_TOKEN: undefined }).success).toBe(false);

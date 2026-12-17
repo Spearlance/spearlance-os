@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ContactHold, StopResearch, type DiscoveryConfig, type DiscoveryPorts } from "../../src/lib/sales/runDiscovery";
+import { therapyCampaign } from "../../src/lib/sales/therapyCampaign";
 
 import { apifyContacts, apifyContactMicros } from "./apifyContacts";
 import { publicContact, publicSearchMicros } from "./publicContact";
@@ -58,20 +59,48 @@ const freeAccount = z.object({ data: z.object({
 }) });
 const creditHold = { creditHold: true } as const;
 
+// Keep the city filter, search center and local prompts together for a single Dev run.
+const centers = {
+  "Concord, NH": [43.2022, -71.539],
+  "Charlotte, NC": [35.2271, -80.8431],
+  "Austin, TX": [30.2672, -97.7431],
+  "Denver, CO": [39.7392, -104.9903],
+  "Tampa, FL": [27.9506, -82.4572],
+  "Phoenix, AZ": [33.4484, -112.074],
+  "Atlanta, GA": [33.749, -84.388],
+  "Raleigh, NC": [35.7796, -78.6382],
+  "Nashville, TN": [36.1627, -86.7816],
+  "Columbus, OH": [39.9612, -82.9988],
+  "Dallas, TX": [32.7767, -96.797],
+} as const;
+type Market = keyof typeof centers;
+
 export const serverSettings = z.object({
   SALES_DEV_SECRET: apiKey, DATAFORSEO_LOGIN: apiKey, DATAFORSEO_PASSWORD: apiKey,
   SALES_PUBLIC_CONTACT_SEARCH: z.enum(["off", "on"]).optional(),
   SALES_APIFY_CONTACTS: z.enum(["off", "on"]).optional(),
   SALES_MAP_SOURCE: z.enum(["apify", "dataforseo"]), APIFY_TOKEN: apiKey.optional(),
+  SALES_RESEARCH_MARKET: z.enum(Object.keys(centers) as [Market, ...Market[]]).optional(),
+  SALES_DISCOVERY_DEPTH: z.enum(["20", "100"]).optional(),
   SALES_EVE_URL: apiKey, SALES_EVE_BEARER: z.string().trim().min(32),
   SALES_EVE_MICROS: z.coerce.number().int().positive().max(1e6),
   SALES_RESEARCH_DATE: z.string().date(),
   SALES_MAX_USD: z.coerce.number().positive().max(5), SALES_STATE_DIR: apiKey,
 }).and(hunterMode).refine(s => {
+  if (s.SALES_MAP_SOURCE === "apify" && s.SALES_DISCOVERY_DEPTH === "100") return false;
   if (s.SALES_PUBLIC_CONTACT_SEARCH === "on" && s.SALES_APIFY_CONTACTS !== "on") return false;
   if (s.SALES_APIFY_CONTACTS === "on") return !!s.APIFY_TOKEN && s.SALES_HUNTER_MODE === "off";
   return s.SALES_MAP_SOURCE !== "apify" || !!s.APIFY_TOKEN;
 });
+
+export function devCampaign(settings: z.infer<typeof serverSettings>): DiscoveryConfig {
+  const market = settings.SALES_RESEARCH_MARKET ?? "Concord, NH";
+  const [lat, lng] = centers[market];
+  const config = therapyCampaign(market, lat, lng);
+  config.provider = settings.SALES_MAP_SOURCE;
+  if (settings.SALES_DISCOVERY_DEPTH) config.limit = Number(settings.SALES_DISCOVERY_DEPTH);
+  return config;
+}
 
 export function providers(settings: z.infer<typeof serverSettings>, config: DiscoveryConfig,
   ledger: Checkpoints, fetcher = fetch): Pick<DiscoveryPorts, "dataforseo" | "apify" | "verify" | "hasCapacity" | "contacts"> & { brain: Brain } {

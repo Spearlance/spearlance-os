@@ -1,9 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { exampleConfig, exampleProviders } from "../../src/lib/sales/campaignExample";
 import { collectResearch, researchDecisions, StopResearch, validateCampaign } from "../../src/lib/sales/runDiscovery";
-import { therapyCampaign } from "../../src/lib/sales/therapyCampaign";
 import { devResearch } from "./devResearch";
-import { providers, serverSettings } from "./providers";
+import { devCampaign, providers, serverSettings } from "./providers";
 import { readSitePage } from "./siteReader";
 import { eveClient } from "./eve";
 import { checkpoints } from "./checkpoints";
@@ -40,8 +39,7 @@ async function main(args: string[]) {
   const parsed = serverSettings.safeParse(process.env);
   if (!parsed.success) throw new StopResearch("Incomplete Dev research configuration.");
   const settings = parsed.data;
-  const config = therapyCampaign("Concord, NH", 43.2022, -71.539);
-  config.provider = settings.SALES_MAP_SOURCE;
+  const config = devCampaign(settings);
   validateCampaign(config);
   const db = devResearch(settings.SALES_DEV_SECRET);
   const date = () => new Date().toISOString().slice(0, 10);
@@ -77,7 +75,7 @@ async function main(args: string[]) {
         saved++;
       } else reasons.set(row.reason, (reasons.get(row.reason) ?? 0) + 1);
     }
-    console.log(JSON.stringify({ mode: "dev-research", ...batch.counts, saved,
+    console.log(JSON.stringify({ mode: "dev-research", market: config.market, depth: config.limit, ...batch.counts, saved,
       reasons: Object.fromEntries(reasons), ...ledger.stats() }));
   } finally {
     await reports.close();
