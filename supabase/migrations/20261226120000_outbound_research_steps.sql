@@ -5,6 +5,37 @@ create schema sales_research;
 revoke all on schema sales_research from public, anon, authenticated;
 grant usage on schema sales_research to service_role;
 
+-- One private switch and allowance for the entire pilot. After the smoke test,
+-- the operator sets max_micros to the remaining allowance after prior spend.
+-- Keep reserved across UTC boundaries and payload or ledger cleanup. An actual
+-- overage may put it above max_micros, so account for the excess and freeze.
+create table sales_research.pilot (
+  singleton boolean primary key default true check (singleton),
+  enabled boolean not null default false,
+  max_micros integer not null default 0 check (max_micros between 0 and 5000000),
+  reserved bigint not null default 0 check (reserved >= 0),
+  frozen boolean not null default false
+);
+insert into sales_research.pilot default values;
+alter table sales_research.pilot enable row level security;
+revoke all on sales_research.pilot from public, anon, authenticated, service_role;
+grant select, update (reserved, frozen) on sales_research.pilot to service_role;
+
+-- Only the operator can change the switch or allowance. A server role with
+-- BYPASSRLS must not be able to refund earlier reservations or clear a freeze.
+create function sales_research.guard_pilot() returns trigger
+language plpgsql security invoker set search_path = '' as $$
+begin
+  if new.reserved < old.reserved or (old.frozen and not new.frozen) then
+    raise insufficient_privilege using message = 'Preserve pilot reservations and overage freeze';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function sales_research.guard_pilot() from public, anon, authenticated;
+create trigger guard_pilot before update on sales_research.pilot
+  for each row execute function sales_research.guard_pilot();
+
 create table sales_research.days (
   day date primary key,
   campaign text not null check (campaign ~ '^[0-9a-f]{64}$'),
@@ -41,6 +72,7 @@ create function public.sales_research_claim(
 ) returns jsonb
 language plpgsql security invoker set search_path = '' as $$
 declare
+  pilot sales_research.pilot%rowtype;
   ledger sales_research.days%rowtype;
   prior sales_research.steps%rowtype;
   first_today boolean;
@@ -58,7 +90,12 @@ begin
     raise invalid_parameter_value using message = 'Invalid research reservation';
   end if;
 
-  -- The day row serializes both pure reads and reservations across replicas.
+  -- Always lock the singleton before the day row. This also serializes a
+  -- midnight date change, a late overage and a concurrent operator pause.
+  select * into strict pilot from sales_research.pilot where singleton for update;
+  if not pilot.enabled then
+    raise insufficient_privilege using message = 'Research pilot disabled';
+  end if;
   insert into sales_research.days(day, campaign, max_micros)
   values (p_day, p_campaign, p_limit) on conflict (day) do nothing;
   first_today := found;
@@ -74,7 +111,7 @@ begin
     -- Results may contain provider and owner data. Only today's results can be replayed.
     update sales_research.steps set result = null where day < p_day and result is not null;
   end if;
-  if ledger.frozen then
+  if pilot.frozen or ledger.frozen then
     return jsonb_build_object('status', 'budget', 'reserved', ledger.reserved);
   end if;
 
@@ -92,12 +129,13 @@ begin
   if exists (select from sales_research.steps where operation_key = p_key and finished_at is null) then
     return jsonb_build_object('status', 'pending', 'reserved', ledger.reserved);
   end if;
-  if ledger.reserved + p_micros > p_limit or
+  if pilot.reserved + p_micros > pilot.max_micros or ledger.reserved + p_micros > p_limit or
      (p_kind = 'verify' and (select count(*) from sales_research.steps where day = p_day and kind = 'verify') >= 10) then
     return jsonb_build_object('status', 'budget', 'reserved', ledger.reserved);
   end if;
   insert into sales_research.steps(day, operation_key, kind, token, micros)
     values (p_day, p_key, p_kind, p_token, p_micros);
+  update sales_research.pilot set reserved = reserved + p_micros where singleton;
   update sales_research.days set reserved = reserved + p_micros
     where day = p_day returning reserved into ledger.reserved;
   return jsonb_build_object('status', 'claimed', 'reserved', ledger.reserved);
@@ -115,6 +153,11 @@ begin
      or not exists (select from public.feature_flags where key = 'outbound_sales' and enabled) then
     raise insufficient_privilege using message = 'Server research disabled';
   end if;
+  -- Pause blocks claims but still allows reconciliation of in-flight charges.
+  perform 1 from sales_research.pilot where singleton for update;
+  if not found then
+    raise invalid_parameter_value using message = 'Missing pilot controls';
+  end if;
   -- Take the same day lock as claim. A late finish can reconcile an older date,
   -- but must never publish yesterday's personal data into today's replay cache.
   perform 1 from sales_research.days where day = p_day and campaign = p_campaign for update;
@@ -128,6 +171,8 @@ begin
   end if;
   if p_cost > allowance then
     -- Commit the freeze even if the payload is unusable. Raising would undo it.
+    update sales_research.pilot set frozen = true, reserved = reserved + (p_cost - allowance)
+      where singleton;
     update sales_research.days set frozen = true where day = p_day;
     update sales_research.steps set finished_at = clock_timestamp(), cost = p_cost
       where day = p_day and operation_key = p_key;
@@ -155,4 +200,5 @@ grant execute on function public.sales_research_claim(date,text,text,text,intege
 -- update sales_research.steps set result = null where day < (now() at time zone 'UTC')::date;
 -- After 30 days, delete reconciled steps then empty day rows. Keep unresolved
 -- reservations until provider charges and any side effects have been reconciled.
+-- Never delete the pilot singleton or subtract old reservations during cleanup.
 -- No scheduler or automated permission to contact providers is created here.

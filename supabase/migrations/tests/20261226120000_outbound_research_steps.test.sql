@@ -1,15 +1,17 @@
 -- Run with the worker stopped. The fixtures and temporary flag changes roll back.
 begin;
-lock table sales_research.days, sales_research.steps in access exclusive mode;
+lock table sales_research.pilot, sales_research.days, sales_research.steps in access exclusive mode;
 do $$
 declare
   web_role text;
 begin
-  if exists (select from sales_research.days) then
+  if exists (select from sales_research.days) or not exists
+    (select from sales_research.pilot where not enabled and reserved = 0 and not frozen) then
     raise exception 'Run this test on an empty pilot ledger';
   end if;
   foreach web_role in array array['anon','authenticated'] loop
     if has_schema_privilege(web_role,'sales_research','USAGE')
+       or has_table_privilege(web_role,'sales_research.pilot','SELECT,INSERT,UPDATE,DELETE')
        or has_table_privilege(web_role,'sales_research.steps','SELECT,INSERT,UPDATE,DELETE')
        or has_table_privilege(web_role,'sales_research.days','SELECT,INSERT,UPDATE,DELETE')
        or has_function_privilege(web_role,'public.sales_research_claim(date,text,text,text,integer,integer,uuid)','EXECUTE')
@@ -34,6 +36,37 @@ begin
 end $$;
 reset role;
 update public.feature_flags set enabled = true where key = 'outbound_sales';
+set local role service_role;
+do $
+declare d date := (clock_timestamp() at time zone 'UTC')::date;
+begin
+  begin
+    perform public.sales_research_claim(d,repeat('a',64),repeat('e',64),'eve',10,1000,gen_random_uuid());
+    raise exception 'Paused pilot accepted a claim';
+  exception when insufficient_privilege then null; end;
+  if has_column_privilege('service_role','sales_research.pilot','enabled','UPDATE')
+     or has_column_privilege('service_role','sales_research.pilot','max_micros','UPDATE') then
+    raise exception 'Worker can change the pilot settings';
+  end if;
+end $;
+reset role;
+-- Keep a prior reservation after daily cleanup.
+update sales_research.pilot set enabled = true, max_micros = 1150, reserved = 150;
+savepoint check_cap;
+set local role service_role;
+do $
+declare d date := (clock_timestamp() at time zone 'UTC')::date;
+begin
+  begin
+    update sales_research.pilot set reserved = 0;
+    raise exception 'Reservation cleared';
+  exception when insufficient_privilege then null; end;
+  if public.sales_research_claim(d,repeat('a',64),repeat('e',64),'eve',1001,2000,gen_random_uuid())->>'status' is distinct from 'budget' then
+    raise exception 'Cumulative allowance exceeded';
+  end if;
+end $;
+rollback to savepoint check_cap;
+release savepoint check_cap;
 set local role service_role;
 do $$
 declare
@@ -124,5 +157,15 @@ begin
   end if;
 end $$;
 reset role;
-select 'passed' as sales_research;
+do $
+begin
+  if not exists (select from sales_research.pilot where frozen and reserved = 1151) then
+    raise exception 'Overage did not freeze the pilot';
+  end if;
+  begin
+    update sales_research.pilot set frozen = false;
+    raise exception 'Pilot freeze cleared';
+  exception when insufficient_privilege then null; end;
+end $;
 rollback;
+select 'passed' as sales_research;

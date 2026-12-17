@@ -87,6 +87,12 @@ For a larger Austin sample set `SALES_RESEARCH_MARKET="Austin, TX"`, `SALES_MAP_
 
 `npm run sales:research -- --dev-research` starts or resumes the Dev run. No trigger or scheduled task is installed. Set the enable flag to false to prevent another run. Disabling the database feature flag blocks new operations. Reconcile any in-flight work separately.
 
+### Pause and cumulative pilot limit
+
+The private `sales_research.pilot` row starts paused with zero allowance. Before use, run the rollback-only SQL test on an empty ledger. A privileged Dev operator sets `max_micros` to the approved remaining allowance after accounting for earlier charges and uncertain costs. All amounts are millionths of a US dollar. The pilot total survives daily cleanup. Both the daily and cumulative limits apply.
+
+Enable the pilot only for an approved research run. Set `enabled` to false in this row to block new claims. Leave the outbound feature flag enabled while reconciling in-flight receipts. A reported overage freezes the entire pilot. Do not refund reservations during cleanup. The worker has no access to Instantly and Dev exclusions alone cannot establish permission to send.
+
 ### Resume and reconciliation
 
 - The Dev server reserves estimated costs atomically before each external operation. The migration serializes competing claims, bounds new mailbox checks to ten per UTC day, fixes the budget and campaign configuration for the day, and freezes further claims on a reported overage. Only DataForSEO reports a per-request price to this worker. Reservations are estimates and do not guarantee an external billing ceiling.
