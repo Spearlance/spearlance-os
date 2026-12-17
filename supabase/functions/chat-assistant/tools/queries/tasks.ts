@@ -270,6 +270,7 @@ export async function updateTask(supabase: any, params: any, clientId: string, u
       .from('tasks')
       .update(updates)
       .eq('id', task_id)
+      .eq('client_id', clientId)
       .select()
       .single();
 

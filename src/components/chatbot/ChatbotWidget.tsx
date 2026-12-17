@@ -15,7 +15,13 @@ import spearlanceLogo from '@/assets/spearlance-logo-white.png';
 import spearlanceLogoGreen from '@/assets/spearlance-logo.png';
 
 export const ChatbotWidget = () => {
-  const { selectedClient } = useClient();
+  const { selectedClient, userId } = useClient();
+  // Remount the entire sheet, including local input, dialogs and request refs.
+  return <ClientChat key={JSON.stringify([userId, selectedClient?.id])} />;
+};
+
+function ClientChat() {
+  const { selectedClient, userId, selectionConfirmed, setSelectedClient } = useClient();
   const { 
     messages, 
     conversations,
@@ -54,6 +60,8 @@ export const ChatbotWidget = () => {
 
   const activeConversation = conversations.find(c => c.id === activeConversationId);
 
+  const readOnly = !!activeConversation && activeConversation.user_id !== userId;
+
   return (
     <>
       <div className="fixed bottom-6 right-6 z-50">
@@ -87,6 +95,16 @@ export const ChatbotWidget = () => {
           side="right" 
           className="w-full sm:w-[400px] p-0 flex flex-col"
         >
+          {!selectionConfirmed ? (
+            <SheetHeader className="p-4 pr-12">
+              <SheetTitle>Choose your account</SheetTitle>
+              <SheetDescription>Confirm this account or choose another in the sidebar.</SheetDescription>
+              <Button disabled={!selectedClient} onClick={() => setSelectedClient(selectedClient)}>
+                Chat about {selectedClient?.name}
+              </Button>
+            </SheetHeader>
+          ) : (
+          <>
           <SheetHeader className="p-4 border-b pr-12">
             <SheetTitle>SpearlanceAI</SheetTitle>
             <SheetDescription className="truncate">
@@ -96,7 +114,7 @@ export const ChatbotWidget = () => {
             <div className="pt-2 flex gap-2">
               <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="flex-1 justify-between">
+                  <Button variant="outline" size="sm" disabled={isLoading || isLoadingConversations || isCreatingConversation} className="flex-1 justify-between">
                     <span>Previous Chats</span>
                     <ChevronDown className="h-4 w-4" />
                   </Button>
@@ -109,8 +127,6 @@ export const ChatbotWidget = () => {
                       e.preventDefault();
                       setDropdownOpen(false);
                       setIsCreatingConversation(true);
-                      
-                      await new Promise(resolve => setTimeout(resolve, 150));
                       
                       await createNewConversation();
                       setIsCreatingConversation(false);
@@ -144,6 +160,7 @@ export const ChatbotWidget = () => {
                           {conv.title}
                         </span>
                         <Button
+                          disabled={conv.user_id !== userId}
                           variant="ghost"
                           size="icon"
                           className="h-6 w-6"
@@ -228,7 +245,7 @@ export const ChatbotWidget = () => {
             )}
 
               {messages.map((message, index) => (
-                <ChatMessage key={index} message={message} onRetry={retryMessage} userProfile={userProfile} />
+                <ChatMessage key={index} message={message} onRetry={readOnly ? undefined : retryMessage} userProfile={userProfile} />
               ))}
 
             {isLoading && messages.length > 0 && messages[messages.length - 1]?.role === 'user' && (
@@ -238,14 +255,21 @@ export const ChatbotWidget = () => {
             <div ref={messagesEndRef} />
           </ScrollArea>
 
-          <ChatInput
+          {readOnly ? (
+            <p className="p-4 text-sm text-muted-foreground">
+              This shared chat is read-only. Start a new conversation to reply.
+            </p>
+          ) : <ChatInput
+            key={activeConversationId ?? 'new'}
             onSend={sendMessage}
             isLoading={isLoading}
-            disabled={!selectedClient}
+            disabled={!selectedClient || isLoadingConversations || isCreatingConversation}
             isOfferMode={isOfferMode}
-          />
+          />}
+          </>
+          )}
         </SheetContent>
       </Sheet>
     </>
   );
-};
+}

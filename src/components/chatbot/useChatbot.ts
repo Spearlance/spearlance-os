@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { ChatMessage, Conversation } from './types';
 import { useClient } from '@/contexts/ClientContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -10,7 +10,8 @@ export interface UserProfile {
 }
 
 export const useChatbot = () => {
-  const { selectedClient } = useClient();
+  const { selectedClient: selected, selectionConfirmed, userId } = useClient();
+  const selectedClient = selectionConfirmed ? selected : null;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
@@ -21,6 +22,16 @@ export const useChatbot = () => {
   const [isOfferMode, setIsOfferMode] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const disposed = useRef(false);
+  const justCreated = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    disposed.current = false;
+    return () => {
+      disposed.current = true;
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   // Fetch user profile once when chat opens
   useEffect(() => {
@@ -51,7 +62,9 @@ export const useChatbot = () => {
   // Load active conversation messages when conversation changes
   useEffect(() => {
     if (activeConversationId) {
-      loadConversationMessages(activeConversationId);
+      // Do not replace a just-sent message with a racing read of an empty thread.
+      if (activeConversationId !== justCreated.current) loadConversationMessages(activeConversationId);
+      justCreated.current = null;
     } else {
       setMessages([]);
     }
@@ -63,7 +76,7 @@ export const useChatbot = () => {
     setIsLoadingConversations(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
+      if (disposed.current || !user || user.id !== userId) return null;
 
       // Step 1: Fetch conversations with creator names
       const { data, error } = await supabase
@@ -97,12 +110,14 @@ export const useChatbot = () => {
         creator_role: roleMap.get(conv.user_id) || 'client'
       }));
       
+      if (disposed.current) return;
       setConversations(conversationsWithCreator);
       
-      // Auto-select most recent conversation
-      if (conversationsWithCreator.length > 0 && !activeConversationId) {
-        setActiveConversationId(conversationsWithCreator[0].id);
-      }
+      // Authorized staff can inspect shared threads. Only resume the caller's own work.
+      const mine = conversationsWithCreator.find(c => c.user_id === userId);
+      setActiveConversationId(current =>
+        conversationsWithCreator.some(c => c.id === current) ? current : mine?.id ?? null
+      );
     } catch (err: any) {
       toast.error("Error", { description: "Failed to load conversations." });
     } finally {
@@ -111,12 +126,17 @@ export const useChatbot = () => {
   };
 
   const loadConversationMessages = async (conversationId: string) => {
+    if (!selectedClient) return;
+    setMessages([]);
+    setError(null);
     setIsLoading(true);
     try {
       const { data, error } = await supabase
         .from('chat_messages')
-        .select('*')
+        .select('role, content, created_at, chat_conversations!inner(id)')
         .eq('conversation_id', conversationId)
+        .eq('chat_conversations.client_id', selectedClient.id)
+        .is('chat_conversations.archived_at', null)
         .order('created_at', { ascending: true });
 
       if (error) throw error;
@@ -140,7 +160,7 @@ export const useChatbot = () => {
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
+      if (disposed.current || !user || user.id !== userId) return null;
 
       const { data, error } = await supabase
         .from('chat_conversations')
@@ -154,6 +174,8 @@ export const useChatbot = () => {
 
       if (error) throw error;
 
+      if (disposed.current) return null;
+      justCreated.current = data.id;
       setActiveConversationId(data.id);
       setConversations(prev => [data, ...prev]);
       setMessages([]);
@@ -167,7 +189,7 @@ export const useChatbot = () => {
 
   const saveMessage = async (message: ChatMessage, conversationId?: string) => {
     const convId = conversationId || activeConversationId;
-    if (!convId) return;
+    if (!convId || !selectedClient || disposed.current) return false;
 
     try {
       const { error } = await supabase
@@ -184,7 +206,7 @@ export const useChatbot = () => {
       await supabase
         .from('chat_conversations')
         .update({ updated_at: new Date().toISOString() })
-        .eq('id', convId);
+        .eq('id', convId).eq('client_id', selectedClient.id).eq('user_id', userId);
 
       // Auto-generate title from first user message
       const conversation = conversations.find(c => c.id === convId);
@@ -193,14 +215,16 @@ export const useChatbot = () => {
         await supabase
           .from('chat_conversations')
           .update({ title: autoTitle })
-          .eq('id', convId);
+          .eq('id', convId).eq('client_id', selectedClient.id).eq('user_id', userId);
         
         setConversations(prev => 
           prev.map(c => c.id === convId ? { ...c, title: autoTitle } : c)
         );
       }
-    } catch (err: any) {
-      console.error('Error saving message:', err);
+      return true;
+    } catch {
+      if (!disposed.current) setError('Message was not saved. Reload the conversation before continuing.');
+      return false;
     }
   };
 
@@ -210,11 +234,12 @@ export const useChatbot = () => {
   };
 
   const archiveConversation = async (conversationId: string) => {
+    if (!selectedClient || !userId || isLoading || disposed.current) return;
     try {
       const { error } = await supabase
         .from('chat_conversations')
         .update({ archived_at: new Date().toISOString() })
-        .eq('id', conversationId);
+        .eq('id', conversationId).eq('client_id', selectedClient.id).eq('user_id', userId);
 
       if (error) throw error;
 
@@ -232,7 +257,16 @@ export const useChatbot = () => {
   };
 
   const sendMessage = async (content: string) => {
-    if (!selectedClient?.id || !content.trim()) return;
+    if (!selectedClient || !userId || !content.trim() || isLoading || isLoadingConversations ||
+        disposed.current || abortControllerRef.current) return;
+    if (activeConversationId && !conversations.some(c =>
+      c.id === activeConversationId && c.client_id === selectedClient.id && c.user_id === userId
+    )) return;
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    setIsLoading(true);
+    setError(null);
 
     // Create new conversation if none exists
     let conversationId = activeConversationId;
@@ -240,8 +274,9 @@ export const useChatbot = () => {
     if (!conversationId) {
       conversationId = await createNewConversation();
       
-      if (!conversationId) {
-        // Error toast already shown by createNewConversation()
+      if (!conversationId || controller.signal.aborted) {
+        abortControllerRef.current = null;
+        setIsLoading(false);
         return;
       }
     }
@@ -253,16 +288,16 @@ export const useChatbot = () => {
     };
 
     setMessages(prev => [...prev, userMessage]);
-    await saveMessage(userMessage, conversationId);
-
-    setIsLoading(true);
-    setError(null);
-
-    abortControllerRef.current = new AbortController();
+    if (!await saveMessage(userMessage, conversationId) || controller.signal.aborted) {
+      setIsLoading(false);
+      abortControllerRef.current = null;
+      return;
+    }
 
     // Set up timeout for AI response
     const timeoutId = setTimeout(() => {
-      abortControllerRef.current?.abort();
+      if (disposed.current) return;
+      controller.abort();
       setError("Request timed out. The AI is taking longer than expected.");
       setIsLoading(false);
       toast.error("Timeout", { description: "AI response took too long. Please try again." });
@@ -271,7 +306,8 @@ export const useChatbot = () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       
-      if (!session) {
+      if (controller.signal.aborted) return;
+      if (!session || session.user.id !== userId) {
         throw new Error('Not authenticated');
       }
 
@@ -292,10 +328,11 @@ export const useChatbot = () => {
             conversation_id: conversationId,
             offer_mode: isOfferMode
           }),
-          signal: abortControllerRef.current.signal
+          signal: controller.signal
         }
       );
 
+      if (controller.signal.aborted) return;
       if (response.status === 429) {
         setError("Rate limit exceeded. Please try again in a few minutes.");
         toast.error("Rate Limit Exceeded", { description: "You've reached the maximum number of requests. Please wait a bit." });
@@ -303,8 +340,8 @@ export const useChatbot = () => {
       }
 
       if (response.status === 403) {
-        setError("Access denied to this client.");
-        toast.error("Access Denied", { description: "You don't have permission to access this client's data." });
+        setError("Access denied to this conversation.");
+        toast.error("Access Denied", { description: "Reopen a conversation you own for this client." });
         return;
       }
 
@@ -332,6 +369,7 @@ export const useChatbot = () => {
 
       while (true) {
         const { done, value } = await reader.read();
+        if (controller.signal.aborted) return;
         if (done) break;
 
         buffer += decoder.decode(value, { stream: true });
@@ -370,10 +408,8 @@ export const useChatbot = () => {
       assistantMessage.content = assistantContent;
       await saveMessage(assistantMessage, conversationId);
 
-      clearTimeout(timeoutId);
-
     } catch (err: any) {
-      clearTimeout(timeoutId);
+      if (disposed.current) return;
       
       if (err.name === 'AbortError') {
         // Mark the user message as failed
@@ -420,6 +456,7 @@ export const useChatbot = () => {
       setError(err.message);
       toast.error("Error", { description: "Failed to communicate with assistant. Click retry to try again." });
     } finally {
+      clearTimeout(timeoutId);
       setIsLoading(false);
       abortControllerRef.current = null;
     }
@@ -453,14 +490,6 @@ export const useChatbot = () => {
       abortControllerRef.current.abort();
     }
   };
-
-  useEffect(() => {
-    return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-    };
-  }, []);
 
   return {
     messages,

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 interface Client {
@@ -33,6 +33,10 @@ interface Client {
 }
 
 interface ClientContextType {
+  userId: string | null;
+  isAdmin: boolean;
+  /** An arbitrary first account is useful for navigation but insufficient for chat. */
+  selectionConfirmed: boolean;
   selectedClient: Client | null;
   setSelectedClient: (client: Client | null) => void;
   clients: Client[];
@@ -42,116 +46,115 @@ interface ClientContextType {
 
 const ClientContext = createContext<ClientContextType | undefined>(undefined);
 
+const selectionKey = (userId: string) => `selectedClient:v2:${userId}`;
+
 export const ClientProvider = ({ children }: { children: ReactNode }) => {
-  const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [adminProfile, setAdminProfile] = useState(false);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
+  const [choice, setChoice] = useState<{ id: string | null; confirmed: boolean } | null>(null);
+  const request = useRef(0);
+  const identity = useRef<string | null>(null);
 
-  // Custom setter that persists to localStorage
-  const setSelectedClientWithPersistence = (client: Client | null) => {
-    setSelectedClient(client);
-    if (client) {
-      localStorage.setItem('selectedClientId', client.id);
-    } else {
-      localStorage.removeItem('selectedClientId');
-    }
+  const setSelectedClient = (client: Client | null) => {
+    if (!userId || userId !== identity.current || (client && !clients.some(c => c.id === client.id))) return;
+    setChoice({ id: client?.id ?? null, confirmed: !!client });
+    try {
+      if (client) sessionStorage.setItem(selectionKey(userId), client.id);
+      else sessionStorage.removeItem(selectionKey(userId));
+    } catch { /* Storage may be unavailable. Keep the in-memory selection. */ }
   };
 
-  useEffect(() => {
-    loadClients();
+  const refreshClients = useCallback(async () => {
+    const generation = ++request.current;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (generation !== request.current) return;
+      if (!user) throw new Error('No user');
+      if (identity.current !== user.id) {
+        identity.current = user.id;
+        setClients([]);
+        setChoice(null);
+        setUserId(null);
+        setLoading(true);
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('role, associated_client_ids')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (profileError || !profile) throw new Error('Profile unavailable');
+      let query = supabase.from('clients').select(`
+        *,
+        billing_plans(name, price_monthly, max_team_members)
+      `).order('name');
+
+      if (profile.role !== 'admin') {
+        query = query.in('id', profile.associated_client_ids ?? []);
+      }
+
+      const { data, error } = await query;
+      if (generation !== request.current) return;
+      if (error) throw error;
+      const accounts = (data ?? []) as Client[];
+      let savedId: string | null = null;
+      try { savedId = sessionStorage.getItem(selectionKey(user.id)); } catch { /* no restoration */ }
+
+      setClients(accounts);
+      setUserId(user.id);
+      setAdminProfile(profile.role === 'admin');
+      setChoice(current => {
+        // An explicit switch during refresh wins. Never confirm a fallback after revocation.
+        if (current && (!current.id || accounts.some(c => c.id === current.id))) return current;
+        const saved = !current && accounts.find(c => c.id === savedId);
+        return {
+          id: saved ? saved.id : accounts[0]?.id ?? null,
+          confirmed: !!saved || (!current && !savedId && accounts.length === 1),
+        };
+      });
+    } catch {
+      if (generation !== request.current) return;
+      setClients([]);
+      setChoice(null);
+      setUserId(null);
+      console.error('Client access could not be verified.');
+    } finally {
+      if (generation === request.current) setLoading(false);
+    }
   }, []);
 
-  const loadClients = async () => {
-    try {
-      // Fetch current user's profile to check role
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('No user');
+  useEffect(() => {
+    void refreshClients();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const next = session?.user.id ?? null;
+      if (event === 'INITIAL_SESSION' || (next && next === identity.current)) return;
+      ++request.current;
+      clearTimeout(timer);
+      identity.current = next;
+      setUserId(null);
+      setClients([]);
+      setChoice(null);
+      setLoading(!!next);
+      // Supabase auth listeners run under its lock. Revalidate outside it.
+      if (next) timer = setTimeout(refreshClients, 0);
+    });
+    return () => {
+      ++request.current;
+      clearTimeout(timer);
+      subscription.unsubscribe();
+    };
+  }, [refreshClients]);
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role, associated_client_ids')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      let query = supabase.from('clients').select(`
-        *,
-        billing_plans(name, price_monthly, max_team_members)
-      `).order('name');
-
-      // If not admin, filter by associated_client_ids
-      if (profile?.role !== 'admin' && profile?.associated_client_ids) {
-        query = query.in('id', profile.associated_client_ids);
-      }
-
-      const { data, error } = await query;
-      if (error) throw error;
-
-      setClients(data as Client[] || []);
-      
-      // Auto-select client from localStorage or first client if none selected
-      const savedClientId = localStorage.getItem('selectedClientId');
-      if (!selectedClient && data && data.length > 0) {
-        const clientToSelect = savedClientId 
-          ? data.find(c => c.id === savedClientId) || data[0]
-          : data[0];
-        setSelectedClient(clientToSelect as Client);
-      }
-    } catch (error) {
-      console.error('Error loading clients:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const refreshClients = async () => {
-    const currentSelectedId = selectedClient?.id;
-    
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role, associated_client_ids')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      let query = supabase.from('clients').select(`
-        *,
-        billing_plans(name, price_monthly, max_team_members)
-      `).order('name');
-
-      if (profile?.role !== 'admin' && profile?.associated_client_ids) {
-        query = query.in('id', profile.associated_client_ids);
-      }
-
-      const { data, error } = await query;
-      if (error) throw error;
-
-      setClients(data as Client[] || []);
-      
-      // If we had a selected client, re-select the refreshed version
-      if (currentSelectedId && data) {
-        const refreshedClient = data.find(c => c.id === currentSelectedId);
-        if (refreshedClient) {
-          setSelectedClient(refreshedClient as Client);
-        }
-      }
-    } catch (error) {
-      console.error('Error refreshing clients:', error);
-    }
-  };
-
+  const selectedClient = clients.find(c => c.id === choice?.id) ?? null;
   return (
-    <ClientContext.Provider
-      value={{
-        selectedClient,
-        setSelectedClient: setSelectedClientWithPersistence,
-        clients,
-        loading,
-        refreshClients,
-      }}
-    >
+    <ClientContext.Provider value={{
+      userId, isAdmin: !!userId && adminProfile, clients, selectedClient, setSelectedClient, loading, refreshClients,
+      selectionConfirmed: !!selectedClient && !!choice?.confirmed,
+    }}>
       {children}
     </ClientContext.Provider>
   );

@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
@@ -15,22 +15,26 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { useClient } from "@/contexts/ClientContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ArticleMarkdown } from "@/components/support-docs/ArticleMarkdown";
-import { useUserRole } from "@/hooks/useUserRole";
 import { useAgentChat } from "@/hooks/useAgentChat";
 import type { ChatItem } from "@/lib/agentChat/conversation";
-import { type SavedConversation, loadConversations, mergeServerConversations, removeConversation, titleFrom, touchConversation } from "@/lib/agentChat/store";
+import { type AgentScope, type SavedConversation, rememberSession, restoreConversations, titleFrom } from "@/lib/agentChat/store";
 import { listMyConversations } from "@/lib/agentChat/memory";
 import { AgentMemoryDialog } from "@/components/agent/AgentMemoryDialog";
 import { cn } from "@/lib/utils";
 
-const SUGGESTIONS = [
+const CLIENT_SUGGESTIONS = [
+  "What should we work on next? Show the evidence and its date.",
+  "What’s already in progress for this client?",
+  "Which page would you improve first and how would we measure the result?",
+  "Which buyer questions are still unanswered?",
+];
+const AGENCY_SUGGESTIONS = [
   "Which clients can you see, and which modules are active for each?",
-  "Summarise the open fulfillment tasks for Demo Construction Co.",
-  "Draft a blog outline that answers one of a client's buyer questions.",
+  "Which clients have overdue tasks? Group them by account.",
   "What can you do, and what are you not allowed to do?",
 ];
 
@@ -235,13 +239,14 @@ function Composer({ working, disabled, placeholder, onSend, onStop }: ComposerPr
 // --- One conversation ----------------------------------------------------------
 
 interface ChatViewProps {
+  view: AgentScope;
   initialSessionId: string | null;
   onSessionCreated: (sessionId: string, firstMessage: string) => void;
   onActivity: (sessionId: string) => void;
 }
 
-function ChatView({ initialSessionId, onSessionCreated, onActivity }: ChatViewProps) {
-  const chat = useAgentChat({ initialSessionId, onSessionCreated, onActivity });
+function ChatView({ view, initialSessionId, onSessionCreated, onActivity }: ChatViewProps) {
+  const chat = useAgentChat({ view, initialSessionId, onSessionCreated, onActivity });
   const scrollRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
 
@@ -272,12 +277,12 @@ function ChatView({ initialSessionId, onSessionCreated, onActivity }: ChatViewPr
 
   if (empty) {
     return (
-      <div className="flex h-full flex-col items-center justify-center px-4">
-        <div className="w-full max-w-2xl space-y-6">
+      <div className="flex h-full flex-col items-center overflow-y-auto px-4 py-6">
+        <div className="my-auto w-full max-w-2xl space-y-6">
           <h1 className="text-center text-3xl font-semibold tracking-tight">What can I help with?</h1>
           <Composer working={false} disabled={false} placeholder="Ask the Spearlance agent" onSend={send} onStop={chat.stop} />
           <div className="grid gap-2 sm:grid-cols-2">
-            {SUGGESTIONS.map((suggestion) => (
+            {(view.scope === "agency" ? AGENCY_SUGGESTIONS : CLIENT_SUGGESTIONS).map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
@@ -318,7 +323,7 @@ function ChatView({ initialSessionId, onSessionCreated, onActivity }: ChatViewPr
       <div className="mx-auto w-full max-w-3xl px-4 pb-4">
         <Composer
           working={chat.working}
-          disabled={chat.ended}
+          disabled={chat.sending || chat.ended || chat.loadingHistory}
           placeholder={chat.ended ? "This conversation has ended. Start a new chat." : "Reply to the agent"}
           onSend={send}
           onStop={chat.stop}
@@ -331,58 +336,78 @@ function ChatView({ initialSessionId, onSessionCreated, onActivity }: ChatViewPr
 
 // --- Page ----------------------------------------------------------------------
 
-function Workspace({ userId }: { userId: string }) {
-  const [conversations, setConversations] = useState<SavedConversation[]>(() => loadConversations(userId));
-  // `viewKey` remounts the chat; `sessionId` only marks which row is selected.
+function Workspace({ view, label }: { view: AgentScope; label: string }) {
+  const [conversations, setConversations] = useState<SavedConversation[]>([]);
+  const [ready, setReady] = useState(false);
+  const [listFailed, setListFailed] = useState(false);
+  // viewKey remounts the chat. Accepting the first send must not remount it.
   const [active, setActive] = useState<{ viewKey: string; initialSessionId: string | null; sessionId: string | null }>({
     viewKey: "new-0",
     initialSessionId: null,
     sessionId: null,
   });
   const [listOpen, setListOpen] = useState(true);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const counter = useRef(0);
 
-  // Conversations recorded on the server (started in another browser, say) join the list.
   useEffect(() => {
     let cancelled = false;
-    listMyConversations().then((rows) => {
-      if (!cancelled && rows.length) setConversations(mergeServerConversations(userId, rows));
+    listMyConversations(view.scope).then((rows) => {
+      if (cancelled) return;
+      const restored = restoreConversations(view, rows);
+      setConversations(restored.conversations);
+      const sessionId = restored.sessionId;
+      if (sessionId) setActive({ viewKey: `saved-${sessionId}`, initialSessionId: sessionId, sessionId });
+    }).catch(() => {
+      if (!cancelled) setListFailed(true);
+    }).finally(() => {
+      if (!cancelled) setReady(true);
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+    return () => { cancelled = true; };
+  }, [view]);
 
   const newChat = () => {
+    setMobileOpen(false);
+    rememberSession(view, null);
     counter.current += 1;
     setActive({ viewKey: `new-${counter.current}`, initialSessionId: null, sessionId: null });
   };
 
   const open = (sessionId: string) => {
+    setMobileOpen(false);
     if (sessionId === active.sessionId) return;
+    rememberSession(view, sessionId);
     setActive({ viewKey: `saved-${sessionId}`, initialSessionId: sessionId, sessionId });
   };
 
   const remove = (sessionId: string) => {
-    setConversations(removeConversation(userId, sessionId));
+    setConversations((list) => list.filter((item) => item.sessionId !== sessionId));
+    setMobileOpen(false);
     if (sessionId === active.sessionId) newChat();
   };
 
   const onSessionCreated = useCallback(
     (sessionId: string, firstMessage: string) => {
-      setConversations(touchConversation(userId, sessionId, titleFrom(firstMessage)));
+      rememberSession(view, sessionId);
+      setConversations((list) => [{ sessionId, title: titleFrom(firstMessage) }, ...list].slice(0, 50));
       setActive((current) => ({ ...current, sessionId }));
     },
-    [userId],
+    [view],
   );
 
-  const onActivity = useCallback((sessionId: string) => setConversations(touchConversation(userId, sessionId)), [userId]);
+  const onActivity = useCallback((sessionId: string) => {
+    setConversations((list) => [...list.filter((c) => c.sessionId === sessionId), ...list.filter((c) => c.sessionId !== sessionId)]);
+  }, []);
+
+  if (!ready) return <p role="status" className="p-4">Checking conversations…</p>;
+  if (listFailed) return <p role="alert" className="p-4">Eve couldn’t verify access. Check the selected account, Eve’s assignment and active modules, then reload.</p>;
 
   return (
-    <div className="-m-6 flex h-[calc(100vh-4rem)] bg-background">
-      {listOpen && (
-        <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-card/50 md:flex">
+    <div className="flex min-h-0 flex-1 bg-background">
+      {(listOpen || mobileOpen) && (
+        <aside className={cn("shrink-0 flex-col border-r border-border bg-card/50 md:w-64", mobileOpen ? "flex w-full" : "hidden", listOpen ? "md:flex" : "md:hidden")}>
+          <Button className="self-end md:hidden" size="sm" variant="ghost" onClick={() => setMobileOpen(false)}>Back to chat</Button>
           <div className="p-3">
             <Button variant="outline" className="w-full justify-start gap-2" onClick={newChat}>
               <MessageSquarePlus className="h-4 w-4" />
@@ -421,8 +446,11 @@ function Workspace({ userId }: { userId: string }) {
           </div>
         </aside>
       )}
-      <section className="relative min-w-0 flex-1">
-        <div className="absolute left-2 top-2 z-10 flex gap-1">
+      <section className={cn("relative min-w-0 flex-1 flex-col md:flex", mobileOpen ? "hidden" : "flex")}>
+        <div className="flex shrink-0 gap-1 px-2 pt-1">
+          <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open chat history">
+            <PanelLeft className="h-4 w-4" />
+          </Button>
           <Button
             variant="ghost"
             size="icon"
@@ -436,28 +464,58 @@ function Workspace({ userId }: { userId: string }) {
             <MessageSquarePlus className="h-4 w-4" />
           </Button>
         </div>
-        <AgentMemoryDialog open={memoryOpen} onOpenChange={setMemoryOpen} />
-        <ChatView key={active.viewKey} initialSessionId={active.initialSessionId} onSessionCreated={onSessionCreated} onActivity={onActivity} />
+        <AgentMemoryDialog view={view} label={label} open={memoryOpen} onOpenChange={setMemoryOpen} />
+        <div className="min-h-0 flex-1">
+          <ChatView view={view} key={active.viewKey} initialSessionId={active.initialSessionId} onSessionCreated={onSessionCreated} onActivity={onActivity} />
+        </div>
       </section>
     </div>
   );
 }
 
+/** Keyed by person and selection so switching accounts also exits agency mode. */
+function ScopePicker({ userId }: { userId: string }) {
+  const { selectedClient, selectionConfirmed, setSelectedClient } = useClient();
+  const [agency, setAgency] = useState(false);
+  const scope = agency ? "agency" : selectionConfirmed ? selectedClient?.id : null;
+  const label = agency ? "Agency-wide" : selectedClient?.name ?? "";
+  const view = useMemo(() => scope ? { scope, userId } : null, [scope, userId]);
+
+  return (
+    <div className="-m-6 flex h-[calc(100dvh-4rem)] flex-col">
+      <header className="flex items-center gap-2 border-b px-4 py-2">
+        <span className="text-sm text-muted-foreground">Eve</span>
+        <strong aria-live="polite" className="min-w-0 flex-1 break-words text-sm">
+          {view ? label : "Select an account"}
+        </strong>
+        <Button size="sm" variant="outline" onClick={() => setAgency((v) => !v)}>
+          {agency ? "Back to client" : "Agency-wide chat"}
+        </Button>
+      </header>
+      {view ? (
+        <Workspace key={view.scope} view={view} label={label} />
+      ) : (
+        <div className="m-auto space-y-3 p-6 text-center">
+          <p>Choose an account in the sidebar or open an agency-wide chat.</p>
+          {selectedClient && <Button onClick={() => setSelectedClient(selectedClient)}>Use {selectedClient.name}</Button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AgentChat() {
-  const { isAdmin, isLoading: roleLoading } = useUserRole();
-  const [userId, setUserId] = useState<string | null>(null);
+  const { userId, isAdmin, selectedClient, loading, selectionConfirmed } = useClient();
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null));
-  }, []);
-
-  if (roleLoading || !userId) {
+  if (loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center" aria-busy="true">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
+
+  if (!userId) return <p role="alert">Eve couldn’t verify your account. Reload to retry.</p>;
 
   // Mirrors what the relay enforces: admins only.
   if (!isAdmin) {
@@ -477,5 +535,5 @@ export default function AgentChat() {
     );
   }
 
-  return <Workspace userId={userId} />;
+  return <ScopePicker key={`${userId}:${selectedClient?.id}:${selectionConfirmed}`} userId={userId} />;
 }

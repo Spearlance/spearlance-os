@@ -193,6 +193,7 @@ export async function getFormSubmissions(supabase: any, params: any, clientId: s
   let query = supabase
     .from('website_form_submissions')
     .select('id, form_name, submitted_at, status, page_url, form_data, submission_source', { count: 'exact' })
+    .eq('client_id', clientId)
     .eq('site_id', client.site_id);
 
   // Apply filters

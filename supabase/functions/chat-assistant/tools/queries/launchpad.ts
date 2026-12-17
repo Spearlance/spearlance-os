@@ -49,10 +49,11 @@ export async function extractLaunchpadData(
     const { data: submission } = await supabase
       .from('launchpad_submissions')
       .select('responses_json')
-      .eq('id', submissionId)
+      .eq('id', submissionId).eq('client_id', clientId)
       .single();
 
-    const currentResponses = submission?.responses_json || {};
+    if (!submission) return { error: 'Submission unavailable for the selected client.' };
+    const currentResponses = submission.responses_json || {};
     const existingStageData = currentResponses[stage] || {};
 
     // MERGE new data with existing (don't overwrite non-empty fields)
@@ -223,14 +224,14 @@ export async function extractLaunchpadData(
         [`${stage}_completeness`]: completeness,
         updated_at: new Date().toISOString()
       })
-      .eq('id', submissionId);
+      .eq('id', submissionId).eq('client_id', clientId);
 
     // Auto-advance when stage is 100% complete
     if (completeness >= 100) {
       const { data: currentSubmission } = await supabase
         .from('launchpad_submissions')
         .select('stage, completed_at')
-        .eq('id', submissionId)
+        .eq('id', submissionId).eq('client_id', clientId)
         .single();
 
       const completedAt = currentSubmission?.completed_at || {};
@@ -255,7 +256,7 @@ export async function extractLaunchpadData(
           completed_at: newCompletedAt,
           stage: nextStage
         })
-        .eq('id', submissionId);
+        .eq('id', submissionId).eq('client_id', clientId);
     }
 
     return {
