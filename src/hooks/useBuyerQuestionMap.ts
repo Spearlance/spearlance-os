@@ -66,7 +66,7 @@ export async function fetchBuyerQuestionMap(clientId: string): Promise<BuyerQues
     fetchAllRows<QuestionPageRow>((from, to) =>
       supabase
         .from("buyer_question_pages")
-        .select("question_id, page_id, relation_type, relation_state")
+        .select("*")
         .eq("client_id", clientId)
         .order("question_id")
         .order("page_id")
