@@ -60,7 +60,7 @@ const STAGES = ["problem_awareness", "solution_discovery", "provider_comparison"
 const QUESTION_INTENTS = ["informational", "commercial", "transactional", "navigational", "local"] as const;
 const PRIORITIES = ["low", "medium", "high"] as const;
 const QUESTION_STATUS = ["active", "archived"] as const;
-const EVIDENCE = ["heard", "searched", "inferred"] as const;
+const EVIDENCE = ["heard", "searched", "community", "inferred"] as const;
 const COVERAGE = ["unknown", "unanswered", "partial", "adequate", "needs_review"] as const;
 const ENTITY_STATUS = ["active", "former", "retired"] as const;
 const PROFILE_TYPES = ["social", "directory", "professional", "licensing", "knowledge_base", "review_site", "other", "author_bio", "official_bio", "podcast_profile", "expert_platform"] as const;
@@ -426,7 +426,7 @@ const tools: OpsTool[] = [
         status: { type: "string", enum: [...QUESTION_STATUS] },
         locale: { type: "string", maxLength: 20 },
         client_stage_text: { type: "string", maxLength: 200, description: "The client's own name for the stage. Empty string clears it." },
-        evidence_type: { type: "string", enum: [...EVIDENCE], description: "heard (from a real buyer), searched (search data) or inferred. Adds one evidence entry." },
+        evidence_type: { type: "string", enum: [...EVIDENCE], description: "heard (from a real buyer), searched (search data), community (link to a public buyer question) or inferred. Adds one evidence entry." },
         evidence_note: { type: "string", maxLength: 2000 },
         evidence_source_url: { type: "string", maxLength: 2000 },
         service_ids: idsProp(50, "Services the question is about."),
