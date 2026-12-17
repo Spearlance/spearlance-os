@@ -249,7 +249,7 @@ const search = z.string().trim().min(1).max(200).optional();
 
 const STAGES = ["problem_awareness", "solution_discovery", "provider_comparison", "purchase_decision", "post_purchase"] as const;
 const COVERAGE = ["unknown", "unanswered", "partial", "adequate", "needs_review"] as const;
-const EVIDENCE = ["heard", "searched", "inferred"] as const;
+const EVIDENCE = ["heard", "searched", "community", "inferred"] as const;
 
 const MODULES = ["website", "seo", "aeo", "authority", "ai_visibility", "local_seo", "google_ads"] as const;
 const WORK_STATES = ["open", "in_qa", "qa_failed", "awaiting_approval", "complete", "cancelled"] as const;

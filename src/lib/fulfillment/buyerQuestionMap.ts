@@ -26,12 +26,13 @@ export const COVERAGE_DESCRIPTIONS: Record<CoverageState, string> = {
   needs_review: "The latest evaluation is flagged for review.",
 };
 
-export const EVIDENCE_TYPES = ["heard", "searched", "inferred"] as const;
+export const EVIDENCE_TYPES = ["heard", "searched", "community", "inferred"] as const;
 export type EvidenceType = (typeof EVIDENCE_TYPES)[number];
 
 export const EVIDENCE_LABELS: Record<EvidenceType, string> = {
   heard: "Heard",
   searched: "Searched",
+  community: "Community",
   inferred: "Inferred",
 };
 
@@ -61,7 +62,7 @@ export type QuestionRow = Tables<"buyer_question_current">;
 export type QuestionPageRow = Pick<
   Tables<"buyer_question_pages">,
   "question_id" | "page_id" | "relation_type" | "relation_state"
->;
+> & { answer_format?: string | null; answer_locator?: string | null };
 export type QuestionServiceRow = Pick<Tables<"buyer_question_services">, "question_id" | "service_id" | "relation_state">;
 export type QuestionServiceAreaRow = Pick<
   Tables<"buyer_question_service_areas">,
@@ -96,6 +97,8 @@ export interface BuyerQuestionMapRaw {
 }
 
 export interface PageLink {
+  answerFormat?: string;
+  answerLocator?: string;
   pageId: string;
   relationType: PageRelationType;
   relationState: RelationState;
@@ -328,6 +331,8 @@ export function buildBuyerQuestionMap(raw: BuyerQuestionMapRaw): BuyerQuestionMa
     }
     if (question.pageLinks.some((l) => l.pageId === page.id)) continue;
     question.pageLinks.push({
+      ...(link.answer_format && { answerFormat: link.answer_format }),
+      ...(link.answer_locator && { answerLocator: link.answer_locator }),
       pageId: page.id,
       relationType: toPageRelationType(link.relation_type),
       relationState: toRelationState(link.relation_state),
@@ -494,7 +499,7 @@ const COVERAGE_ORDER: Record<CoverageState, number> = {
   adequate: 3,
   unknown: 4,
 };
-const EVIDENCE_ORDER: Record<string, number> = { heard: 0, searched: 1, inferred: 2 };
+const EVIDENCE_ORDER: Record<string, number> = { heard: 0, searched: 1, community: 2, inferred: 3 };
 const PRIORITY_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
 /** Returns a new sorted array. Ties fall back to question text so the order is stable. */
@@ -512,7 +517,7 @@ export function sortQuestions(
       case "coverage":
         return COVERAGE_ORDER[q.coverage];
       case "evidence":
-        return q.evidenceType ? EVIDENCE_ORDER[q.evidenceType] : 3;
+        return q.evidenceType ? EVIDENCE_ORDER[q.evidenceType] : 4;
       case "pages":
         return q.pageLinks.length;
       case "priority":

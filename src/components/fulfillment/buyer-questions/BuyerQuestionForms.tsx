@@ -112,7 +112,7 @@ export function BuyerQuestionForm({ onOpenChange, model, question }: QuestionFor
       options: options(EVIDENCE_TYPES, EVIDENCE_LABELS),
       emptyLabel: "No new evidence",
       wide: true,
-      description: "Heard: from a real buyer. Searched: from search data. Inferred: a reasoned guess.",
+      description: "Heard: from a real buyer. Searched: from search data. Community: link to a question someone asked in a public discussion. Inferred: a reasoned guess.",
     },
     { name: "evidence_note", label: "Evidence note", kind: "textarea", max: 2000, rows: 2 },
     { name: "evidence_source_url", label: "Evidence link", kind: "url", max: 2000, wide: true },
