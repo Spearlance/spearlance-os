@@ -19,7 +19,7 @@ const denied = () => fail(403, "FORBIDDEN", "Check your selected account and acc
 const unavailable = () => fail(503, "CHECK_UNAVAILABLE", "Account access could not be verified. Try again.");
 const invalid = () => fail(400, "INVALID_INPUT", "Select an account and send a valid message.");
 
-type Access = { allowed: boolean; modules?: string[]; client_name?: string };
+type Access = { allowed: boolean; modules?: string[]; client_name?: string; permissions?: Record<string, string> };
 async function check(db: SupabaseClient, user: string, scope: string, session: string | null, claim = false): Promise<Access> {
   const { data, error } = await db.rpc("eve_check_scope", {
     _user_id: user, _scope: scope, _session_key: session, _claim: claim,
@@ -74,7 +74,7 @@ async function agentCallback(req: Request, db: SupabaseClient, bearer: string, r
     const { data, error } = await db.from("fulfillment_task_refs").select("client_id, module_key").eq("id", id).maybeSingle();
     if (error || data?.client_id !== scope || !access.modules?.includes(data.module_key)) return denied();
   }
-  return json({ allowed: true, modules: access.modules, client_name: access.client_name });
+  return json({ allowed: true, modules: access.modules, client_name: access.client_name, permissions: access.permissions });
 }
 
 // Reconstruct the wire payload. No browser-provided auth, stubs, model
@@ -126,7 +126,8 @@ Deno.serve(async (req: Request) => {
     if (role.data !== true) return denied();
     const scope = req.headers.get("x-eve-scope");
     if (!validScope(scope)) return invalid();
-    if (!(await check(db, user, scope, session)).allowed) return denied();
+    const access = await check(db, user, scope, session);
+    if (!access.allowed) return denied();
 
     const target = new URL(agent + "/eve/v1" + path);
     const headers: Record<string, string> = {
@@ -151,11 +152,18 @@ Deno.serve(async (req: Request) => {
         // Only reconstructed, structured answers can authorize a tool. Eve can
         // interpret ordinary text (including "1") as an answer on its own.
         // Do not forward any decision headers supplied by the browser.
-        const answer = JSON.parse(safe).answers?.[0];
+        const { message, answers } = JSON.parse(safe);
+        const answer = answers?.[0];
         if (answer && ["approve", "deny"].includes(answer.optionId)) {
           headers["x-eve-decision"] = encodeURIComponent(JSON.stringify([session, answer.interactionId, answer.optionId]));
         }
-        body = safe;
+        // Native specialist dispatch has no tool-level response callback.
+        // Quote ambiguous chat replies when delegation needs consent. Match
+        // Eve's option IDs, labels and Number() parsing, including "1.0".
+        const ambiguous = session && access.permissions?.content === "ask" && typeof message === "string" &&
+          (["approve", "deny", "approve once", "reject"].includes(message.trim().toLowerCase()) ||
+           [1, 2].includes(Number(message)));
+        body = ambiguous ? JSON.stringify({ message: JSON.stringify(message) }) : safe;
         headers["Content-Type"] = "application/json";
       }
     }

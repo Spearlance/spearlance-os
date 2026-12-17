@@ -38,10 +38,14 @@ async function stub(req, body) {
     if (bridge) return bridge.callback(req, body);
     const allowed = role === bearer && body.user === user && claims.get(body.session) === body.scope;
     if (recall) return { allowed, messages: [] };
-    return { allowed, modules, client_name: client?.name ?? null };
+    return { allowed, modules, client_name: client?.name ?? null, permissions: {content: "automatic"} };
   }
   if (operation) {
     calls.push({ role, operation, input });
+    if (operation === "create_client_task" && input.client_id === a && role === "root") {
+      const duplicate = calls.filter(c=>c.operation===operation && c.input.dedupe_key===input.dedupe_key).length > 1;
+      return {ok:true, data:{task:{...input,id:"12345678-aaaa-4aaa-8aaa-aaaaaaaaaaaa",sync_state:"pending"}, duplicate}};
+    }
     if (operation === "list_monitored_sites" && input.client_id === a && role === "maker") {
       return { ok:true, data:{sites:[{platform:"duda", monitoring_state:"active", platform_site_id:"cedar-test",site_url:"https://cedar.example"}]} };
     }
@@ -113,6 +117,13 @@ const api = createServer(async (req, res) => {
   let text = "";
   for await (const chunk of req) text += chunk;
   const body = JSON.parse(text);
+  if (req.url === "/research") {
+    calls.push({operation:"public_search",input:body});
+    return res.writeHead(200, {"content-type":"application/json"}).end(JSON.stringify({
+      content: [{type:"web_search_tool_result", content:[{type:"web_search_result",title:"Public result",
+        url:"https://example.com/cedar",encrypted_content:"do not include"}]}],
+    }));
+  }
   const result = Array.isArray(body) ? (await Promise.all(body.map(item => stub(req, item)))).filter(Boolean) : await stub(req, body);
   res.writeHead(result ? 200 : 202, { "content-type": "application/json" }).end(result ? JSON.stringify(result) : "");
 });
@@ -129,7 +140,7 @@ probe.close();
 const base = "http://" + host + ":" + port + "/eve/v1";
 const env = {
   HOME: dir, PATH: dirname(process.execPath) + delimiter + process.env.PATH, PORT: String(port), WORKFLOW_LOCAL_BASE_URL: base.split("/eve/")[0],
-  DUDA_API_KEY:"fake", DUDA_WRITE_SITES:"cedar-test", DUDA_EDITING:"on",
+  TASK_TOOLS:"on", ANTHROPIC_API_KEY:"fake", DUDA_API_KEY:"fake", DUDA_WRITE_SITES:"cedar-test", DUDA_EDITING:"on",
   POC_MODEL: "mock", POC_BEARER: bearer, SLOS_ORCHESTRATOR_KEY: "root", SLOS_MAKER_KEY: "maker", SLOS_VERIFIER_KEY: "qa",
   DO_NOT_TRACK: "1", EVE_TELEMETRY_DISABLED: "1", NODE_OPTIONS: '--require="' + join(dir, "local.cjs") + '"',
 };
@@ -203,6 +214,9 @@ try {
   const source = readFileSync(target, "utf8");
   assert.ok(source.includes(url));
   writeFileSync(target, source.replace(url, "http://" + host + ":" + apiPort + "/functions/v1/"));
+  const searchFile = join(dir, "agent/lib/public-research.ts");
+  writeFileSync(searchFile, readFileSync(searchFile,"utf8").replace("https://api.anthropic.com/v1/messages",
+    "http://" + host + ":" + apiPort + "/research"));
   const dudaFile = join(dir, "agent/lib/duda.ts");
   writeFileSync(dudaFile, readFileSync(dudaFile, "utf8").replace("https://api.duda.co/api/sites/multiscreen",
     "http://" + host + ":" + apiPort + "/duda"));
@@ -324,10 +338,10 @@ async function approvalTrial(session) {
     }
     throw new Error("Timed out on " + label);
   };
-  const open = async () => {
+  const open = async (command = "edittrial") => {
     const start = (await facts()).length;
-    await bridge.send(session, "edittrial " + a, a);
-    const batch = await waitFor("open", all => {
+    await bridge.send(session, command + " " + a, a);
+    const batch = await waitFor("open " + command, all => {
       const part = all.slice(start);
       return part.some(f => f.type === "turn.paused") && part;
     });
@@ -344,6 +358,64 @@ async function approvalTrial(session) {
     });
     return batch;
   };
+  const count = op => calls.filter(c=>c.operation === op).length;
+  await bridge.configure(a,{reporting:"blocked"});
+  const before = count("get_reporting_summary");
+  const blockedReport = await send(session,"reporttrial " + a);
+  check("blocking reporting affects the next call in an existing chat", before === count("get_reporting_summary") && blockedReport.reply.includes("denied"));
+  await bridge.configure(a,{reporting:"ask"});
+  const report = await open("reporttrial");
+  check("a report approval describes the requested read", /reporting/i.test(report.request.prompt));
+  await finish(report,"approve");
+  check("one approved read reaches the reporting service", count("get_reporting_summary") === before + 1);
+  const secondReport = await open("reporttrial");
+  await bridge.configure("agency",{reporting:"blocked"});
+  await finish(secondReport,"approve");
+  check("an agency block cancels an outstanding client approval", count("get_reporting_summary") === before + 1);
+  await bridge.configure("agency",{reporting:null});
+  await bridge.configure(a,{reporting:null,research:"ask"});
+  await finish(await open("searchtrial"),"deny");
+  check("denial prevents sending the web query", count("public_search") === 0);
+  const results = await finish(await open("searchtrial"),"approve");
+  const search = calls.find(c=>c.operation==="public_search")?.input;
+  check("the approved search receives only the public query", count("public_search") === 1 &&
+    JSON.stringify(search.messages) === JSON.stringify([{role:"user",content:"cedar care"}]) &&
+    !JSON.stringify(search).includes("Cedar North") && JSON.stringify(results).includes("Public result") &&
+    !JSON.stringify(results).includes("do not include"));
+  await bridge.configure(a,{research:"blocked"});
+  check("blocking public research prevents provider access", (await send(session,"searchtrial " + a)).reply.includes("denied") && count("public_search") === 1);
+  const task = await open("tasktrial");
+  check("ClickUp shows the exact task before queuing", ["Cedar North","Review cedar service page","List three changes for review."].every(t=>task.request.prompt.includes(t)));
+  await finish(task, "deny");
+  check("reject never queues work", count("create_client_task") === 0);
+  const revokedTask = await open("tasktrial");
+  await bridge.configure(a,{clickup:"blocked"});
+  await finish(revokedTask, "approve");
+  check("revoked ClickUp permission stops pending work", count("create_client_task") === 0);
+  await bridge.configure(a,{clickup:null});
+  const created = await finish(await open("tasktrial"), "approve");
+  check("approved task is queued, never reported as synced", count("create_client_task") === 1 &&
+    created.some(f=>f.type==="call.settled" && f.data.output?.status === "queued"));
+  const duplicate = await finish(await open("tasktrial"), "approve");
+  check("identical work uses the same key and reports duplicate",duplicate.some(f=>f.type==="call.settled" && f.data.output?.status === "duplicate"));
+  const revoked = await open();
+  await bridge.configure(a,{duda_draft:"blocked"});
+  await finish(revoked,"approve");
+  check("pending Duda request respects a new client block",edits.length===0);
+  await bridge.configure(a,{duda_draft:null});
+  await bridge.configure(a,{content:"ask"});
+  const delegation = await open("delegate");
+  const refusedDelegation = await finish(delegation,"deny");
+  check("rejecting content delegation closes the pending request", refusedDelegation.some(f=>
+    f.type==="interaction.settled" && f.data.interactionId===delegation.interactionId && f.data.outcome==="declined"));
+  const pendingDelegation = await open("delegate");
+  const followup = await send(session, "1");
+  check("a typed option cannot dispatch a specialist", !followup.reply.includes("[content script]") &&
+    !(await facts()).some(f=>f.type==="interaction.settled" &&
+      f.data.interactionId===pendingDelegation.interactionId && f.data.outcome==="accepted"));
+  await bridge.configure(a,{content:"blocked"});
+  check("a content block prevents delegation", (await send(session,"delegate " + a)).reply.includes("denied"));
+  await bridge.configure(a,{content:null});
   const refused = await open();
   check("decision shows verified client, site, element and complete change",
     ["Cedar North","cedar.example","services","hero","Old headline","New headline"].every(x=>refused.request.prompt.includes(x)));

@@ -28,6 +28,7 @@ import {
 import { listMyConversations } from "@/lib/agentChat/memory";
 import { PreviousChats } from "@/components/agent/PreviousChats";
 import { ResumeEve } from "@/components/agent/ResumeEve";
+import { EvePermissions } from "@/components/agent/EvePermissions";
 import { AgentMemoryDialog } from "@/components/agent/AgentMemoryDialog";
 import { cn } from "@/lib/utils";
 
@@ -505,6 +506,7 @@ function Workspace({ view, label, compact, onPending, tabs }: ChatLayout & { vie
               <Brain className="h-4 w-4" />
               Memory
             </Button>
+            <EvePermissions view={view} label={label} />
           </div>
         </aside>
       )}
@@ -525,6 +527,7 @@ function Workspace({ view, label, compact, onPending, tabs }: ChatLayout & { vie
           <Button variant="ghost" size="icon" className={cn("h-8 w-8", sidebar && "md:hidden")} onClick={newChat} aria-label="New chat">
             <MessageSquarePlus className="h-4 w-4" />
           </Button>
+          {!mobileOpen && !sidebar && <EvePermissions view={view} label={label} shortcut />}
         </div>
         <AgentMemoryDialog view={view} label={label} open={memoryOpen} onOpenChange={setMemoryOpen} />
         <div className="min-h-0 flex-1">

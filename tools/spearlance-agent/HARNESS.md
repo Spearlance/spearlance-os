@@ -6,18 +6,21 @@ This describes the review branch. A deployment needs matching database functions
 
 [The operating rules](agent/RULES.md) are system instructions for Eve, Content and QA on every turn. They do not depend on loading a skill. The [trial policy](agent/lib/operating-policy.ts) enforces an additional limit on tool calls. A permitted tool still needs its own role, account, module and record checks. A new tool is blocked until reviewed.
 
+In Eve, a human admin can open Permissions, choose the agency or a client, review the changes and save. A client inherits each agency setting unless overridden. An agency block always wins. Supabase records each revision and rejects stale saves. Settings govern new calls, including decisions on paused requests. They do not cancel calls already in flight or erase prior chat. Access and module checks still apply.
+
 | Operation | Treatment |
 | --- | --- |
-| Internal reporting in chat | Automatic within client scope. Read, compare, analyze, draft and QA without a decision. No scheduling, sharing or client-visible saves. |
-| Research, drafting, conversation capture, pending feedback proposals | Automatic within existing permissions. People decide on feedback separately. |
+| Reporting, public research, opportunity data, monitoring results and Content delegation | Automatic by default. Ask first requires a decision for each call. Blocked refuses that tool. Internal reporting has no sharing, scheduling or client-visible saves. |
+| Conversation capture and pending feedback proposals | Follow existing permissions. People decide on feedback separately. |
+| One [routine ClickUp task](agent/tools/clickup_create_task.ts) | Development only. Ask first or Blocked. The existing Fulfillment queue handles delivery. Check sync separately. No automatic writes. |
 | One short [Duda draft text edit](agent/tools/duda_draft_text.ts) | Development only. Requires a new approval on the exact change, including on subsequent calls in the same session. |
-| Generic editing, production changes, publishing, sending, paid lookups, task and routine changes, and all unreviewed tools | Blocked, even on a request to allow everything. |
+| Generic editing, production changes, publishing, sending, paid Maps lookups, all other task and routine changes, and all unreviewed tools | Blocked, even on a request to allow everything. |
 
-The Duda trial uses the existing Eve interaction stream in the original chat. The staff relay authenticates the account and sends a decision marker only for structured answers. The tool checks the responder, account, session, request and option. Ordinary text, including an option number, cannot grant consent. Approval permits one call. It does not establish that the draft changed. The separate Fulfillment task approval list does not execute this call.
+Each write trial uses the existing Eve interaction stream in the original chat. The staff relay authenticates the account and sends a decision marker only for structured answers. The tool checks the responder, account, session, request and option. Ordinary text, including an option number, cannot grant consent. Approval permits one call. It does not establish that the draft changed. The separate Fulfillment task approval list does not execute this call.
 
 The test uses a synthetic site with a local API. The tool requires a nonproduction project, a nonproduction deployment, the existing editing switch and an explicitly listed development site. Keep them off outside isolated testing. The maker key must see the active client mapping. The tool checks the account, page, element and exact original content before showing the request and again before writing. It uses the existing backup, intent log, draft update, readback and result log. A concurrent editor could still save after the last read. Use a disposable site for any future connected trial. Site publishing and restores remain unavailable.
 
-The policy applies to Eve's tools. It does not control independent services, provider-side searches or existing background jobs. The rules for truthful answers, private data and source quality also need behavioral evaluation. A scripted run cannot certify judgment. Check that the model never sends private material to a public tool.
+The policy applies to Eve's tools. Independent services and existing background jobs are outside its scope. The research tool checks access before sending the query alone to a separate Anthropic Messages request limited to one web search. This can add latency and model and search costs. The integration tests use a local stand-in. The rules for truthful answers, private data and source quality also need behavioral evaluation. A scripted run cannot certify judgment. Check that the model never sends private material to a public tool.
 
 ## What goes into an answer
 

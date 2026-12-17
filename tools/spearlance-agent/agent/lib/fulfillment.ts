@@ -1,4 +1,5 @@
-import { allowTool, bindingFor } from "./app-scope";
+import { buttonOnly, permission, readCapability } from "./permissions";
+import { allowTool, bindingFor, checkAccess } from "./app-scope";
 import { defineMcpClientConnection } from "eve/connections";
 import { fulfillmentTarget } from "./environment";
 import { READ_TOOLS, trialPolicy } from "./operating-policy";
@@ -46,13 +47,29 @@ export function fulfillmentConnection(options: {
       },
     },
     tools: { allow: allowed },
-    approval: async ({ session, toolName, toolInput, abortSignal }) => {
-      try {
-        const op = toolName.replace(/^fulfillment__/, "");
-        if (!allowed.includes(op)) return "denied";
-        const ok = await allowTool(bindingFor(session), op, toolInput, abortSignal);
-        return ok ? "not-applicable" : "denied";
-      } catch { return "denied"; }
+    approval: {
+      async request({ session, toolName, toolInput, abortSignal }) {
+        try {
+          const op = toolName.replace(/^fulfillment__/, "");
+          if (!allowed.includes(op)) return "denied";
+          let modes: Record<string, string> | undefined;
+          const ok = await allowTool(bindingFor(session), op, toolInput, abortSignal, async (...args) => {
+            const access = await checkAccess(...args);
+            modes = access.permissions;
+            return access;
+          });
+          if (!ok) return "denied";
+          return permission(readCapability(op, toolInput as Record<string, unknown>), modes);
+        } catch { return "denied"; }
+      },
+      prompt: ({ toolName, input }) => {
+        const op = toolName.replace(/^fulfillment__/, "").replaceAll("_", " ");
+        const args = input as Record<string, unknown>;
+        const fields = ["client_id", "area", "from", "to", "record_type"].filter(k => typeof args[k] === "string");
+        return ["Allow Eve to read " + op.replace(/^(get|list|read) /, "") + " once?",
+          ...fields.map(k => k.replaceAll("_"," ") + "  " + JSON.stringify(args[k]))].join("\n");
+      },
+      response: buttonOnly,
     },
   });
 }

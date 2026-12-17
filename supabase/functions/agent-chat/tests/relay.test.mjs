@@ -34,7 +34,7 @@ globalThis.mockDb = (url,key) => ({
     const allowed = state.active && args._user_id === user && [a,"agency"].includes(args._scope)
       && (!args._session_key || (args._session_key === sid && args._scope === a))
       && (!args._claim || !state.claimFails);
-    return {data:{allowed,modules:["website"],client_name:"Example"}};
+    return {data:{allowed,modules:["website"],client_name:"Example",permissions:state.permissions}};
   },
   from() {
     return {select(){return this},eq(){return this},async maybeSingle(){return {data:state.record}}};
@@ -149,4 +149,20 @@ test("only a validated button response supplies a decision, never text or browse
     assert.deepEqual(JSON.parse(decodeURIComponent(state.sent.at(-1).headers["x-eve-decision"])),[sid,"i",optionId]);
   }
   assert.equal((await request("/session/"+sid,a,{answers:[{interactionId:"i",optionId:"approve",input:{}}]})).status,400);
+});
+
+test("specialist consent accepts structured answers and keeps numbers and option names as chat text", async () => {
+  state.permissions = {content:"ask"};
+  for (const message of ["Approve", " DENY ", "1", "1e0", "0x2", "Approve once"]) {
+    assert.equal((await request("/session/"+sid, a, {message})).status, 202);
+    assert.equal(JSON.parse(state.sent.at(-1).body).message, JSON.stringify(message));
+    assert.equal(state.sent.at(-1).headers["x-eve-decision"], undefined);
+  }
+  for (const message of ["Approve this?", "3", "Step 1"]) {
+    await request("/session/"+sid, a, {message});
+    assert.equal(JSON.parse(state.sent.at(-1).body).message, message);
+  }
+  const answers = [{interactionId:"id", optionId:"approve"}];
+  await request("/session/"+sid, a, {answers});
+  assert.deepEqual(JSON.parse(state.sent.at(-1).body), {answers});
 });

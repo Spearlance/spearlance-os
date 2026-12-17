@@ -3,7 +3,7 @@ import { CLIENT_ID } from "./client-match.ts";
 import { fulfillmentTarget } from "./environment.ts";
 
 export type Binding = { user: string; scope: string; session: string };
-type Check = { allowed: true; modules: string[]; client_name: string | null };
+type Check = { allowed: true; modules: string[]; client_name: string | null; permissions?: Record<string, string> };
 type Target = { task?: string; qa?: string; receipt?: string; client?: string };
 
 export function principal(user: string, scope: string) {
@@ -125,7 +125,7 @@ export async function allowTool(binding: Binding, op: string, value: unknown, si
 
   if (input.client_id !== undefined && input.client_id !== (target.client ?? binding.scope)) return false;
   const areaOp = ["read_app_records", "write_app_record", "request_app_approval"].includes(op);
-  const required = areas.get(String(input.area));
+  const required = typeof input.area === "string" ? areas.get(input.area) : undefined;
   if (areaOp && !required) return false;
   if (op === "collect_local_rank_run" && input.repeat !== "none") return false;
   const access = await verify(binding, target, signal);

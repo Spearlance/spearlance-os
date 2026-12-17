@@ -21,6 +21,7 @@ export async function createBridge(bearer, base) {
   const db = new PGlite();
   await setup(db);
   await db.exec(await migration("migrations"));
+  await db.exec(readFileSync("../../supabase/migrations/20261227120000_eve_permissions.sql", "utf8"));
   const config = {
     EVE_AGENT_BEARER: bearer, EVE_AGENT_URL: origin, SUPABASE_URL: project,
     SUPABASE_SERVICE_ROLE_KEY: "test-service", SUPABASE_ANON_KEY: "test-anon",
@@ -78,6 +79,15 @@ export async function createBridge(bearer, base) {
   const refused = request => request.then(() => false, error => error.status === 403);
   return {
     read,
+    async configure(scope, changes) {
+      return db.transaction(async tx => {
+        await setActor(tx,U);
+        await tx.exec("set local role authenticated");
+        const res = await tx.query("select public.eve_save_permissions($1, public.eve_permission_settings($1)->>'revision', $2::jsonb) as data",
+          [scope,JSON.stringify(changes)]);
+        return res.rows[0].data;
+      });
+    },
     answer: (id, interaction, decision, scope) => transport.sendAnswer(view(scope), id, interaction, decision),
     send: (id, message, scope) => id ? transport.sendMessage(view(scope), id, message) : transport.startSession(view(scope), message),
     async callback(req, input) {

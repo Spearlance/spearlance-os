@@ -1,3 +1,6 @@
+import type { ApprovalPolicy } from "eve/tools/approval";
+import { scopedRead } from "./permissions.ts";
+
 // First trial. A tool name must be explicitly reviewed before it can run.
 // This policy can deny or require a decision. The connection and the scoped tool still have
 // to authorize the user, session, client, task and enabled service.
@@ -54,6 +57,11 @@ const permitted = new Set([
 
 export function trialPolicy({ toolName }: { toolName: string }) {
   // Every call waits for a fresh decision. The tool can still refuse it.
-  if (toolName === "duda_draft_text") return "user-approval" as const;
+  if (toolName === "duda_draft_text" || toolName === "clickup_create_task") return "user-approval" as const;
   return permitted.has(toolName) ? undefined : "denied" as const;
 }
+
+// The content specialist is a framework-managed subagent. Gate dispatch
+// itself, before passing a brief, independently of the child's tool checks.
+export const trialPolicyWithSettings: ApprovalPolicy = ctx =>
+  ctx.toolName === "content" ? scopedRead(ctx) : trialPolicy(ctx);

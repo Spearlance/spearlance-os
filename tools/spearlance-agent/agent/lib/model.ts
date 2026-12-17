@@ -40,10 +40,20 @@ export function modelFor(role: "orchestrator" | "content" | "qa", realModelId: s
           approved: latest("[approved feedback]").includes("Lead with consultations"),
         });
       }
-      const command = /^(ctx|delegate|resolve|prior|skill|remember|guard|edittrial|reporttrial)\b/;
+      const command = /^(ctx|delegate|resolve|prior|skill|remember|guard|edittrial|reporttrial|tasktrial|searchtrial)\b/;
       const commands = userMessages.filter((m) => command.test(String(m))).length;
       const isCommand = command.test(text);
       if (isCommand && toolResults.length < commands) {
+        if (text.startsWith("tasktrial ")) {
+          return { toolCalls: [{ name: "clickup_create_task", input: {
+            client_id: text.match(UUID)?.[0], client_name: "Cedar North", module_key: "seo",
+            title: "Review cedar service page", acceptance_criteria: "List three changes for review.",
+            description: "Prepare a draft only.",
+          } }] };
+        }
+        if (text.startsWith("searchtrial ")) {
+          return { toolCalls: [{ name: "web_search", input: { query: "cedar care" } }] };
+        }
         if (text.startsWith("edittrial ")) {
           return { toolCalls: [{ name: "duda_draft_text", input: {
             client_id: text.match(UUID)?.[0], client_name: "Cedar North", site_id: "cedar-test",

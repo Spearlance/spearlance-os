@@ -47,6 +47,7 @@ test("matching client is necessary for both reading and writing, and still needs
     assert.equal(await check("read_app_records", {area}, ["website"]), false, area);
   }
   assert.ok(await check("read_app_records", {area:"seo_reports"}));
+  assert.equal(await check("read_app_records", {area:["reports"]}), false);
   for (const repeat of ["weekly","monthly",undefined]) assert.ok(!(await check("collect_local_rank_run",{repeat},["local_seo"])));
   assert.ok(await check("collect_local_rank_run", {repeat:"none"}, ["local_seo"]));
 });

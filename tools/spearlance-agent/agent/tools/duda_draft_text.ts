@@ -36,7 +36,7 @@ export default defineTool({
         const binding = bindingFor(session);
         if (binding.scope !== input.client_id) return "denied";
         const access = await checkAccess(binding, {}, abortSignal);
-        if (access.client_name !== input.client_name || !access.modules.includes("website")) return "denied";
+        if (access.permissions?.duda_draft !== "ask" || access.client_name !== input.client_name || !access.modules.includes("website")) return "denied";
         const sites = await dudaSitesFor("SLOS_MAKER_KEY", input.client_id, abortSignal);
         if (!sites.some(site => site.site_id === input.site_id && site.site_url === input.site_url)) return "denied";
         const page = await dudaGet("/" + input.site_id + "/pages/" + input.area, abortSignal) as

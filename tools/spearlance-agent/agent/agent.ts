@@ -1,5 +1,5 @@
 import { defineAgent } from "eve";
-import { trialPolicy } from "./lib/operating-policy";
+import { trialPolicyWithSettings } from "./lib/operating-policy";
 import { modelFor } from "./lib/model";
 
 // Orchestrator. A direct provider model, not AI Gateway: in local development
@@ -7,7 +7,7 @@ import { modelFor } from "./lib/model";
 export default defineAgent({
   // No shell or file tools: this agent works through its connections and the tools in tools/.
   defaultTools: false,
-  approval: trialPolicy,
+  approval: trialPolicyWithSettings,
   // The screenshot tool's headless browser loads files from its own package folder, so it cannot be bundled.
   build: { externalDependencies: ["@sparticuz/chromium", "playwright-core"] },
   model: modelFor("orchestrator", "claude-sonnet-5-5"),
