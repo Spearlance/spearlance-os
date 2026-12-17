@@ -11,6 +11,8 @@ const one = async (expr,params=[]) => (await db.query("select "+expr+" as result
 const staff = async uid => { await db.exec("reset role"); await setActor(db,uid); await db.exec("set role authenticated"); };
 const root = async sql => { await db.exec("reset role"); if (sql) await db.exec(sql); };
 const list = scope => one("eve_list_my_sessions($1)",[scope]);
+const saved = (scope,id,before=null) => one("eve_saved_messages($1,$2,$3)",[scope,id,before]);
+const hidden = {allowed:false,has_more:false,messages:[]};
 const read = key => one("fulfillment_get_agent_conversation($1)",[key]);
 const record = (key,scope) => one("fulfillment_record_agent_conversation($1,'app',null,$2)",[key,scope]);
 const append = key => one("fulfillment_append_agent_messages($1,$2::jsonb)",[key,JSON.stringify([
@@ -46,6 +48,7 @@ test("client-bound Eve memory using PostgreSQL in memory",async t => {
     await assert.rejects(db.query("select * from agent_conversations"),/permission denied/);
     await db.exec("reset role; set role anon");
     await assert.rejects(list(A),/permission denied/);
+    await assert.rejects(saved(A,key),/permission denied/);
     await root();
   });
   await t.test("invalid or missing scope, unknown or unowned session, stale client and wrong role",async () => {
@@ -104,12 +107,21 @@ test("client-bound Eve memory using PostgreSQL in memory",async t => {
     assert.equal(reopened.conversation.owner_user_id,U);
     assert.equal(reopened.conversation.agent_user_id,E);
     assert.deepEqual(reopened.messages.map(m=>m.content),["Which page?","Synthetic drilldown"]);
+    assert.equal((await list(A)).conversations[0].title,"Which page?");
+    assert.deepEqual(await saved(A,key),{allowed:true,has_more:false,messages:[
+      {seq:1,role:"user",content:"Which page?"},{seq:2,role:"assistant",content:"Synthetic drilldown"},
+    ]});
+    for (const [scope,id] of [[A,legacy],["agency",legacy],[B,key],["agency",key],[A,agency],[A,other],[A,"unknown1"],[null,key]]) {
+      assert.deepEqual(await saved(scope,id),hidden);
+    }
+    assert.deepEqual(await saved("agency",agency),{...hidden,allowed:true});
     assert.deepEqual((await read(other)).messages,[]);
     assert.equal((await search(A)).matches[0].session_key,key);
     for (const scope of [B,null]) assert.deepEqual((await search(scope)).matches,[]);
     for (const actor of [V,F]) {
       await staff(actor);
       await assert.rejects(read(key),/FORBIDDEN/);
+      assert.deepEqual(await saved(A,key),hidden);
       assert.equal(await one("fulfillment_agent_session_access($1)",[key]),"other");
       assert.deepEqual((await one("fulfillment_list_agent_conversations('mine')")).conversations,[]);
     }
@@ -117,6 +129,32 @@ test("client-bound Eve memory using PostgreSQL in memory",async t => {
     assert.deepEqual((await one("fulfillment_list_agent_conversations('all')")).conversations,[]);
     assert.deepEqual((await search(A)).matches,[]);
     await root();
+  });
+  await t.test("older sessions remain reachable and saved messages page without tool or approval events",async () => {
+    await root(`begin;
+      insert into agent_conversations(session_key,channel,app_scope,owner_user_id,client_id,agent_user_id,created_at)
+        select 'past_session_'||n,'app','client','${U}','${A}','${E}',now()-n*interval '1 day' from generate_series(1,120) n;`);
+    const oldest = "past_session_120";
+    await staff(E);
+    const messages = [
+      ["system","Hidden"],["user","[client scope] internal"],["assistant","[used: list_tasks]"],
+      ["user","[approved example] internal"],["tool","Hidden too"],["user","[sensitive content omitted]"],
+      ...Array.from({length:52},(_,i)=>[i % 2 ? "assistant" : "user","Saved "+i]),
+    ].map(([role,content],i)=>({role,content,key:"k"+i}));
+    await one("fulfillment_append_agent_messages($1,$2::jsonb)",[oldest,JSON.stringify(messages)]);
+    await root("update agent_conversations set last_message_at=created_at where session_key='past_session_120'");
+    await staff(U);
+    const index = (await list(A)).conversations;
+    assert.equal(index.length,121);
+    assert.equal(index.at(-1).session_key,oldest);
+    assert.equal(index.at(-1).title,"Saved 0");
+    const end = await saved(A,oldest);
+    const middle = await saved(A,oldest,end.messages[0].seq);
+    const start = await saved(A,oldest,middle.messages[0].seq);
+    assert.deepEqual([end.has_more,middle.has_more,start.has_more],[true,true,false]);
+    assert.deepEqual([...start.messages,...middle.messages,...end.messages].map(m=>m.content),messages.slice(5).map(m=>m.content));
+    assert.deepEqual(await saved(B,oldest,end.messages[0].seq),hidden);
+    await root("rollback");
   });
   await t.test("feedback remains proposed and bound to the correct active account",async () => {
     await staff(E);
@@ -167,6 +205,7 @@ test("client-bound Eve memory using PostgreSQL in memory",async t => {
       assert.deepEqual(await relay(U,A,key),denied,revoke);
       await staff(U);
       assert.deepEqual(await list(A),{allowed:false,conversations:[]});
+      assert.deepEqual(await saved(A,key,5),hidden);
       await assert.rejects(read(key),/FORBIDDEN/);
       await staff(E);
       await assert.rejects(append(key),/FORBIDDEN/);
@@ -201,6 +240,7 @@ test("client-bound Eve memory using PostgreSQL in memory",async t => {
   await t.test("disposable rollback restores the old RPCs. Reapplying quarantines prior rows",async () => {
     await root(await migration("rollback"));
     assert.equal(await one("to_regprocedure('public.eve_check_scope(uuid,text,text,boolean)') is null"),true);
+    assert.equal(await one("to_regprocedure('public.eve_saved_messages(text,text,integer)') is null"),true);
     await staff(U);
     assert.equal((await read(key)).messages.length,2);
     await root("update fulfillment_agents set agent_key='spearlance-agent'");

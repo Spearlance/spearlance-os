@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { useClient } from '@/contexts/ClientContext';
 import { useChatbot } from './useChatbot';
 import { EveDock } from '@/components/agent/EveDock';
+import { forgetSessions } from '@/lib/agentChat/store';
 import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
 import { TypingIndicator } from './TypingIndicator';
@@ -17,13 +18,18 @@ import spearlanceLogoGreen from '@/assets/spearlance-logo.png';
 
 export function ChatbotWidget({ fullPage = false }: { fullPage?: boolean }) {
   const { selectedClient, userId, isAdmin, loading } = useClient();
+  const admin = !loading && isAdmin ? userId : null;
+  const previousAdmin = useRef(admin);
+  useEffect(() => {
+    if (previousAdmin.current && previousAdmin.current !== admin) forgetSessions(previousAdmin.current);
+    previousAdmin.current = admin;
+  }, [admin]);
   if (loading || !userId) return fullPage ? (
     loading ? <p role="status">Checking access…</p> : <p role="alert">Eve couldn’t verify your account. Reload to retry.</p>
   ) : null;
-  const key = JSON.stringify([userId, selectedClient?.id]);
   // Keep the customer assistant separate. Never fall back to it on an Eve error.
-  if (isAdmin || fullPage) return <EveDock key={key} fullPage={fullPage} />;
-  return <ClientChat key={key} />;
+  if (isAdmin || fullPage) return <EveDock key={JSON.stringify([userId, isAdmin])} fullPage={fullPage} />;
+  return <ClientChat key={JSON.stringify([userId, selectedClient?.id])} />;
 }
 
 function ClientChat() {

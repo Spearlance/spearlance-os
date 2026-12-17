@@ -9,6 +9,7 @@ DROP TRIGGER eve_fixed_widget_conversation ON public.chat_messages;
 DROP FUNCTION eve_private.reject_widget_move();
 DROP FUNCTION public.eve_check_scope(uuid,text,text,boolean);
 DROP FUNCTION public.eve_list_my_sessions(text);
+DROP FUNCTION public.eve_saved_messages(text,text,integer);
 DROP FUNCTION public.eve_decide_feedback(text,uuid,text);
 DROP FUNCTION public.fulfillment_record_agent_conversation(text,text,text,uuid,text,text);
 DROP FUNCTION public.fulfillment_propose_agent_feedback(text,text,text,uuid,text);

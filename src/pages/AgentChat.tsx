@@ -21,13 +21,18 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ArticleMarkdown } from "@/components/support-docs/ArticleMarkdown";
 import { useAgentChat } from "@/hooks/useAgentChat";
 import type { ChatItem } from "@/lib/agentChat/conversation";
-import { type AgentScope, type SavedConversation, rememberSession, restoreConversations, titleFrom } from "@/lib/agentChat/store";
+import {
+  type AgentScope, type ChatTabs, type ChatThread, type SavedConversation, type ScopeTab,
+  rememberSession, restoreConversations, titleFrom,
+} from "@/lib/agentChat/store";
 import { listMyConversations } from "@/lib/agentChat/memory";
 import { PreviousChats } from "@/components/agent/PreviousChats";
+import { ResumeEve } from "@/components/agent/ResumeEve";
 import { AgentMemoryDialog } from "@/components/agent/AgentMemoryDialog";
 import { cn } from "@/lib/utils";
 
 interface ChatLayout {
+  tabs?: ChatTabs;
   compact?: boolean;
   controls?: ReactNode;
   onPending?: (pending: boolean) => void;
@@ -86,7 +91,7 @@ function ThinkingDots() {
   );
 }
 
-function Item({ item, onAnswer }: { item: ChatItem; onAnswer: (interactionId: string, optionId: string) => void }) {
+function Item({ item, onAnswer, disabled }: { item: ChatItem; onAnswer: (interactionId: string, optionId: string) => void; disabled: boolean }) {
   switch (item.kind) {
     case "user":
       return (
@@ -144,7 +149,7 @@ function Item({ item, onAnswer }: { item: ChatItem; onAnswer: (interactionId: st
                     key={option.id}
                     size="sm"
                     variant={option.style === "primary" || option.id === "approve" ? "default" : "outline"}
-                    disabled={item.answering}
+                    disabled={disabled || item.answering}
                     title={option.description}
                     onClick={() => onAnswer(item.id, option.id)}
                   >
@@ -179,6 +184,8 @@ function Item({ item, onAnswer }: { item: ChatItem; onAnswer: (interactionId: st
 // --- Composer ----------------------------------------------------------------
 
 interface ComposerProps {
+  thread: ChatThread;
+  hideDraft?: boolean;
   working: boolean;
   disabled: boolean;
   placeholder: string;
@@ -186,8 +193,12 @@ interface ComposerProps {
   onStop: () => void;
 }
 
-function Composer({ working, disabled, placeholder, onSend, onStop }: ComposerProps) {
-  const [value, setValue] = useState("");
+function Composer({ thread, hideDraft, working, disabled, placeholder, onSend, onStop }: ComposerProps) {
+  const [value, setValue] = useState(thread.draft);
+  const change = (text: string) => {
+    thread.draft = text;
+    setValue(text);
+  };
   const ref = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
@@ -195,7 +206,7 @@ function Composer({ working, disabled, placeholder, onSend, onStop }: ComposerPr
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
-  }, [value]);
+  }, [value, hideDraft]);
 
   useEffect(() => {
     ref.current?.focus();
@@ -206,7 +217,7 @@ function Composer({ working, disabled, placeholder, onSend, onStop }: ComposerPr
     e?.preventDefault();
     if (!canSend) return;
     onSend(value);
-    setValue("");
+    change("");
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -223,9 +234,9 @@ function Composer({ working, disabled, placeholder, onSend, onStop }: ComposerPr
       <textarea
         ref={ref}
         rows={1}
-        value={value}
+        value={hideDraft ? "" : value}
         disabled={disabled}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => change(e.target.value)}
         onKeyDown={onKeyDown}
         placeholder={placeholder}
         aria-label="Message the agent"
@@ -248,15 +259,17 @@ function Composer({ working, disabled, placeholder, onSend, onStop }: ComposerPr
 
 interface ChatViewProps extends ChatLayout {
   view: AgentScope;
+  thread: ChatThread;
+  onContinue: (draft: string) => void;
   initialSessionId: string | null;
-  onSessionCreated: (sessionId: string, firstMessage: string) => void;
+  onSessionCreated: (sessionId: string, firstMessage: string, detached: boolean) => void;
   onActivity: (sessionId: string) => void;
 }
 
-function ChatView({ view, initialSessionId, onSessionCreated, onActivity, compact, onPending }: ChatViewProps) {
-  const chat = useAgentChat({ view, initialSessionId, onSessionCreated, onActivity });
-  const pending = !chat.ended && (chat.sending || chat.working ||
-    chat.items.some(item => item.kind === "prompt" && item.answering && !item.outcome));
+function ChatView({ view, thread, initialSessionId, onSessionCreated, onActivity, onContinue, compact, onPending }: ChatViewProps) {
+  const chat = useAgentChat({ view, thread, initialSessionId, onSessionCreated, onActivity });
+  const answering = chat.items.some(item => item.kind === "prompt" && item.answering && !item.outcome);
+  const pending = !chat.ended && (chat.sending || chat.working || answering);
   useLayoutEffect(() => {
     onPending?.(pending);
     return () => onPending?.(false);
@@ -282,7 +295,7 @@ function ChatView({ view, initialSessionId, onSessionCreated, onActivity, compac
 
   const last = chat.items[chat.items.length - 1];
   const streamingText = last?.kind === "assistant" && !last.done;
-  const empty = chat.items.length === 0 && !chat.loadingHistory;
+  const empty = chat.items.length === 0 && !chat.loadingHistory && !chat.ended && !chat.working;
   // Production reads real client records; every other environment reads the synthetic Dev clients.
   const onProduction = (import.meta.env.VITE_SUPABASE_URL ?? "").includes("chikljxwgiskyjsnjelf") || (import.meta.env.VITE_SUPABASE_URL ?? "").includes("app.os.spearlance.com");
   const footnote = onProduction
@@ -294,7 +307,7 @@ function ChatView({ view, initialSessionId, onSessionCreated, onActivity, compac
       <div className="flex h-full flex-col items-center overflow-y-auto px-4 py-6">
         <div className="my-auto w-full max-w-2xl space-y-6">
           <h2 className={cn("text-center font-semibold tracking-tight", compact ? "text-xl" : "text-3xl")}>What can I help with?</h2>
-          <Composer working={false} disabled={false} placeholder="Ask Eve" onSend={send} onStop={chat.stop} />
+          <Composer thread={thread} working={false} disabled={false} placeholder="Ask Eve" onSend={send} onStop={chat.stop} />
           <div className={cn("grid gap-2", !compact && "sm:grid-cols-2")}>
             {(view.scope === "agency" ? AGENCY_SUGGESTIONS : CLIENT_SUGGESTIONS).map((suggestion) => (
               <button
@@ -323,8 +336,13 @@ function ChatView({ view, initialSessionId, onSessionCreated, onActivity, compac
             </div>
           )}
           {chat.items.map((item) => (
-            <Item key={`${item.kind}:${item.id}`} item={item} onAnswer={chat.answer} />
+            <Item key={`${item.kind}:${item.id}`} item={item} onAnswer={chat.answer}
+              disabled={chat.loadingHistory || pending || chat.ended} />
           ))}
+          {chat.expired && chat.sessionId && (
+            <ResumeEve key={chat.sessionId} view={view} sessionId={chat.sessionId} onContinue={onContinue}
+              hasTranscript={chat.items.some(i => i.kind === "user" || i.kind === "assistant")} />
+          )}
           {chat.working && !streamingText && <ThinkingDots />}
           {chat.backgroundWork && (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -336,9 +354,11 @@ function ChatView({ view, initialSessionId, onSessionCreated, onActivity, compac
       </div>
       <div className="mx-auto w-full max-w-3xl px-4 pb-4">
         <Composer
+          thread={thread}
+          hideDraft={chat.loadingHistory || (chat.ended && !chat.expired)}
           working={chat.working}
-          disabled={chat.sending || chat.ended || chat.loadingHistory}
-          placeholder={chat.ended ? "This conversation has ended. Start a new chat." : "Reply to Eve"}
+          disabled={chat.sending || answering || chat.ended || chat.loadingHistory}
+          placeholder={chat.expired ? "This conversation has ended." : chat.ended ? "Conversation unavailable" : "Reply to Eve"}
           onSend={send}
           onStop={chat.stop}
         />
@@ -350,73 +370,88 @@ function ChatView({ view, initialSessionId, onSessionCreated, onActivity, compac
 
 // --- Page ----------------------------------------------------------------------
 
-function Workspace({ view, label, compact, onPending }: ChatLayout & { view: AgentScope; label: string }) {
+function Workspace({ view, label, compact, onPending, tabs }: ChatLayout & { view: AgentScope; label: string; tabs: ChatTabs }) {
+  const [tab] = useState<ScopeTab>(() => tabs.get(view.scope) ?? { saved: new Map() });
   const [conversations, setConversations] = useState<SavedConversation[]>([]);
-  const [ready, setReady] = useState(false);
   const [listFailed, setListFailed] = useState(false);
-  // viewKey remounts the chat. Accepting the first send must not remount it.
-  const [active, setActive] = useState<{ viewKey: string; initialSessionId: string | null; sessionId: string | null }>({
-    viewKey: "new-0",
-    initialSessionId: null,
-    sessionId: null,
-  });
+  // Accepting the first send updates the thread without remounting it.
+  const [active, setActive] = useState<{ viewKey: number; initialSessionId: string | null; thread: ChatThread } | null>(null);
   const [listOpen, setListOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const counter = useRef(0);
   const sidebar = !compact && listOpen;
 
+  const select = useCallback((thread: ChatThread) => {
+    tab.current = thread;
+    if (thread.sessionId) tab.saved.set(thread.sessionId, thread);
+    rememberSession(view, thread.sessionId);
+    setMobileOpen(false);
+    setActive({ viewKey: ++counter.current, initialSessionId: thread.sessionId, thread });
+  }, [tab, view]);
+
   useEffect(() => {
     let cancelled = false;
-    listMyConversations(view.scope).then((rows) => {
+    const restore = async () => {
+      // If Eve is accepting a message, wait for its ID before checking which
+      // sessions are still authorized. Switching tabs never re-sends a POST.
+      if (tab.current?.pending) await tab.current.pending;
       if (cancelled) return;
-      const restored = restoreConversations(view, rows);
-      setConversations(restored.conversations);
-      const sessionId = restored.sessionId;
-      if (sessionId) setActive({ viewKey: `saved-${sessionId}`, initialSessionId: sessionId, sessionId });
-    }).catch(() => {
-      if (!cancelled) setListFailed(true);
-    }).finally(() => {
-      if (!cancelled) setReady(true);
+      const rows = await listMyConversations(view.scope);
+      if (cancelled) return;
+      const { conversations, sessionId } = restoreConversations(view, rows, tab.current?.sessionId);
+      const authorized = new Set(conversations.map(c => c.sessionId));
+      for (const id of tab.saved.keys()) if (!authorized.has(id)) tab.saved.delete(id);
+      tabs.set(view.scope, tab);
+      setConversations(conversations);
+      select(tab.current?.sessionId === sessionId ? tab.current : { sessionId, draft: "" });
+    };
+    void restore().catch(() => {
+      if (cancelled) return;
+      tabs.delete(view.scope);
+      rememberSession(view, null);
+      setListFailed(true);
     });
     return () => { cancelled = true; };
-  }, [view]);
+  }, [select, tab, tabs, view]);
 
   const newChat = () => {
-    setMobileOpen(false);
-    rememberSession(view, null);
-    counter.current += 1;
-    setActive({ viewKey: `new-${counter.current}`, initialSessionId: null, sessionId: null });
+    select({ sessionId: null, draft: tab.newDraft ?? "" });
+    tab.newDraft = undefined;
   };
-
+  const onContinue = (draft: string) => select({ sessionId: null, draft });
   const open = (sessionId: string) => {
-    setMobileOpen(false);
-    if (sessionId === active.sessionId) return;
-    rememberSession(view, sessionId);
-    setActive({ viewKey: `saved-${sessionId}`, initialSessionId: sessionId, sessionId });
+    if (sessionId === active?.thread.sessionId) return setMobileOpen(false);
+    if (active?.thread.sessionId === null) tab.newDraft = active.thread.draft;
+    select(tab.saved.get(sessionId) ?? { sessionId, draft: "" });
   };
 
   const remove = (sessionId: string) => {
+    tab.saved.delete(sessionId);
     setConversations((list) => list.filter((item) => item.sessionId !== sessionId));
     setMobileOpen(false);
-    if (sessionId === active.sessionId) newChat();
+    if (sessionId === active?.thread.sessionId) newChat();
   };
 
   const onSessionCreated = useCallback(
-    (sessionId: string, firstMessage: string) => {
+    (sessionId: string, firstMessage: string, detached: boolean) => {
+      // Another client may now be visible. Record the ID for refresh only if
+      // this admin still owns the dock and hasn't switched threads here.
+      if (tabs.get(view.scope) !== tab || tab.current !== active?.thread || tab.current?.sessionId !== sessionId) return;
+      tab.saved.set(sessionId, tab.current);
       rememberSession(view, sessionId);
-      setConversations((list) => [{ sessionId, title: titleFrom(firstMessage) }, ...list].slice(0, 50));
-      setActive((current) => ({ ...current, sessionId }));
+      if (detached) return;
+      setConversations((list) => [{ sessionId, title: titleFrom(firstMessage) }, ...list]);
     },
-    [view],
+    [active, tab, tabs, view],
   );
 
   const onActivity = useCallback((sessionId: string) => {
     setConversations((list) => [...list.filter((c) => c.sessionId === sessionId), ...list.filter((c) => c.sessionId !== sessionId)]);
   }, []);
 
-  if (!ready) return <p role="status" className="p-4">Checking conversations…</p>;
-  if (listFailed) return <p role="alert" className="p-4">Eve couldn’t verify access. Check the selected account, Eve’s assignment and active modules, then reload.</p>;
+  if (!active && !listFailed) return <p role="status" className="p-4">Checking conversations…</p>;
+  if (!active) return <p role="alert" className="p-4">Eve couldn’t verify access. Check the selected account, Eve’s assignment and active modules, then reload.</p>;
 
   return (
     <div className="flex min-h-0 flex-1 bg-background">
@@ -436,7 +471,7 @@ function Workspace({ view, label, compact, onPending }: ChatLayout & { view: Age
                 key={c.sessionId}
                 className={cn(
                   "group flex items-center rounded-lg text-sm hover:bg-muted",
-                  c.sessionId === active.sessionId && "bg-muted font-medium",
+                  c.sessionId === active.thread.sessionId && "bg-muted font-medium",
                 )}
               >
                 <button type="button" onClick={() => open(c.sessionId)} className="min-w-0 flex-1 truncate px-2.5 py-2 text-left" title={c.title}>
@@ -482,7 +517,8 @@ function Workspace({ view, label, compact, onPending }: ChatLayout & { view: Age
         </div>
         <AgentMemoryDialog view={view} label={label} open={memoryOpen} onOpenChange={setMemoryOpen} />
         <div className="min-h-0 flex-1">
-          <ChatView compact={compact} onPending={onPending} view={view} key={active.viewKey} initialSessionId={active.initialSessionId} onSessionCreated={onSessionCreated} onActivity={onActivity} />
+          <ChatView compact={compact} onPending={onPending} view={view} key={active.viewKey} thread={active.thread}
+            initialSessionId={active.initialSessionId} onSessionCreated={onSessionCreated} onActivity={onActivity} onContinue={onContinue} />
         </div>
       </section>
     </div>
@@ -490,7 +526,7 @@ function Workspace({ view, label, compact, onPending }: ChatLayout & { view: Age
 }
 
 /** Keyed by person and selection so switching accounts also exits agency mode. */
-function ScopePicker({ userId, compact, onPending, controls }: ChatLayout & { userId: string }) {
+function ScopePicker({ userId, compact, onPending, controls, tabs }: ChatLayout & { userId: string; tabs: ChatTabs }) {
   const { selectedClient, selectionConfirmed, setSelectedClient } = useClient();
   const [agency, setAgency] = useState(false);
   const scope = agency ? "agency" : selectionConfirmed ? selectedClient?.id : null;
@@ -512,7 +548,7 @@ function ScopePicker({ userId, compact, onPending, controls }: ChatLayout & { us
         {controls}
       </header>
       {view ? (
-        <Workspace key={view.scope} view={view} label={label} compact={compact} onPending={onPending} />
+        <Workspace key={view.scope} tabs={tabs} view={view} label={label} compact={compact} onPending={onPending} />
       ) : (
         <div className="m-auto space-y-3 p-6 text-center">
           <p>Choose an account in the sidebar or open an agency-wide chat.</p>
@@ -525,6 +561,11 @@ function ScopePicker({ userId, compact, onPending, controls }: ChatLayout & { us
 
 export default function AgentChat(layout: ChatLayout = {}) {
   const { userId, isAdmin, selectedClient, loading, selectionConfirmed } = useClient();
+  const tabs = useMemo<ChatTabs>(() => userId && isAdmin && !loading && layout.tabs ? layout.tabs : new Map(),
+    [layout.tabs, userId, isAdmin, loading]);
+  useLayoutEffect(() => {
+    if (!layout.tabs) return () => tabs.clear();
+  }, [layout.tabs, tabs]);
 
   if (loading) {
     return (
@@ -554,5 +595,5 @@ export default function AgentChat(layout: ChatLayout = {}) {
     );
   }
 
-  return <ScopePicker {...layout} key={`${userId}:${selectedClient?.id}:${selectionConfirmed}`} userId={userId} />;
+  return <ScopePicker {...layout} tabs={tabs} key={`${userId}:${selectedClient?.id}:${selectionConfirmed}`} userId={userId} />;
 }

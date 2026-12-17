@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Maximize2, Minimize2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { ChatTabs } from "@/lib/agentChat/store";
 import spearlanceLogo from "@/assets/spearlance-logo-white.png";
 
 const AgentChat = lazy(() => import("@/pages/AgentChat"));
@@ -13,6 +14,9 @@ export function EveDock({ fullPage }: { fullPage: boolean }) {
   const navigate = useNavigate();
   const { key: routeKey } = useLocation();
   const [panelOpen, setPanelOpen] = useState(false);
+  const [tabs] = useState<ChatTabs>(() => new Map());
+  // Invalidate late receipts synchronously when this admin's dock is removed.
+  useLayoutEffect(() => () => tabs.clear(), [tabs]);
   const [pending, setPending] = useState(false);
   const fromPanel = useRef<string | null>(null);
   const launcher = useRef<HTMLButtonElement>(null);
@@ -87,7 +91,7 @@ export function EveDock({ fullPage }: { fullPage: boolean }) {
           )}
         >
           <Suspense fallback={<p className="p-4" role="status">Opening Eve…</p>}>
-            <AgentChat compact={!fullPage} controls={controls} onPending={setPending} />
+            <AgentChat tabs={tabs} compact={!fullPage} controls={controls} onPending={setPending} />
           </Suspense>
         </section>
       )}

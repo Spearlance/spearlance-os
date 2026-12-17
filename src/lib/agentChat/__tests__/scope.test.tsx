@@ -51,13 +51,55 @@ it("sends the selected client with the first unnamed question, reply stream and 
   expect(String(request.mock.calls[2][0])).toMatch(/\/session\/session-1$/);
 });
 
-it("drops the prior client's draft when the account changes", async () => {
+it("restores each pre-send draft only after checking the selected client", async () => {
   const page = render(<AgentChat />);
   fireEvent.change(await screen.findByLabelText("Message the agent"), { target: { value: "First account draft" } });
   mock.selectedClient = second;
   page.rerender(<AgentChat />);
   expect((await screen.findByLabelText("Message the agent") as HTMLTextAreaElement).value).toBe("");
   expect(screen.getByText(second.name)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Message the agent"), { target: { value: "Other account draft" } });
+  mock.selectedClient = first;
+  page.rerender(<AgentChat />);
+  expect(screen.queryByDisplayValue("Other account draft")).toBeNull();
+  expect(await screen.findByLabelText("Message the agent")).toHaveValue("First account draft");
+  expect(mock.rpc).toHaveBeenCalledTimes(3);
+  expect(mock.rpc).toHaveBeenLastCalledWith("eve_list_my_sessions", { _scope: first.id });
+  expect(JSON.stringify([sessionStorage, localStorage])).not.toContain("draft");
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("discards an unlisted thread and its draft when rechecking a client", async () => {
+  request.mockResolvedValueOnce(accepted()).mockResolvedValueOnce(stream("Answer"));
+  const page = render(<AgentChat />);
+  await submit("Original question");
+  await screen.findByText("Answer");
+  fireEvent.change(screen.getByLabelText("Message the agent"), { target: { value: "Restricted reply" } });
+  mock.selectedClient = second;
+  page.rerender(<AgentChat />);
+  await screen.findByLabelText("Message the agent");
+  mock.selectedClient = first;
+  page.rerender(<AgentChat />);
+  expect(await screen.findByLabelText("Message the agent")).toHaveValue("");
+  expect(screen.queryByText("Answer")).toBeNull();
+  expect(sessionStorage.getItem(`agent-chat:v2:staff-A:${first.id}`)).toBeNull();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("forgets pre-send drafts after a failed access check", async () => {
+  const page = render(<AgentChat />);
+  fireEvent.change(await screen.findByLabelText("Message the agent"), { target: { value: "Private" } });
+  for (const allowed of [false, true]) {
+    mock.selectedClient = second;
+    page.rerender(<AgentChat />);
+    await screen.findByLabelText("Message the agent");
+    mock.rpc.mockResolvedValueOnce({ data: { allowed, conversations: [] } });
+    mock.selectedClient = first;
+    page.rerender(<AgentChat />);
+    if (allowed) expect(await screen.findByLabelText("Message the agent")).toHaveValue("");
+    else await screen.findByRole("alert");
+    expect(screen.queryByDisplayValue("Private")).toBeNull();
+  }
 });
 
 it("requires confirmation before using an automatic selection, and exits agency mode on client change", async () => {
@@ -229,4 +271,32 @@ it("submits the selected scope for the server to check again on feedback approva
   expect(mock.rpc).toHaveBeenCalledWith("eve_decide_feedback", {
     _scope: first.id, _feedback_id: "pending", _decision: "approve",
   });
+});
+
+it("hides a saved thread's draft until replay is authorized and clears it on denial", async () => {
+  let respond!: (response: Response) => void;
+  sessionStorage.setItem(`agent-chat:v2:staff-A:${first.id}`, sessionId);
+  mock.rpc.mockResolvedValue({ data: { allowed: true, conversations: [{ session_key: sessionId, title: "Listed" }] } });
+  request.mockResolvedValueOnce(stream("Initial answer"))
+    .mockImplementationOnce(() => new Promise(resolve => { respond = resolve; }))
+    .mockResolvedValueOnce(stream("Restored access"));
+  const page = render(<AgentChat />);
+  await screen.findByText("Initial answer");
+  fireEvent.change(screen.getByLabelText("Message the agent"), { target: { value: "Private draft" } });
+  const switchBack = async () => {
+    mock.selectedClient = second;
+    page.rerender(<AgentChat />);
+    await screen.findByLabelText("Message the agent");
+    mock.selectedClient = first;
+    page.rerender(<AgentChat />);
+  };
+  await switchBack();
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  expect(screen.queryByDisplayValue("Private draft")).toBeNull();
+  respond(Response.json({}, { status: 403 }));
+  await screen.findByRole("alert");
+  expect(screen.getByLabelText("Message the agent")).toHaveValue("");
+  await switchBack();
+  await screen.findByText("Restored access");
+  expect(screen.getByLabelText("Message the agent")).toHaveValue("");
 });

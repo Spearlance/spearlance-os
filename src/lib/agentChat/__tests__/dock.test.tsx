@@ -132,22 +132,87 @@ it("carries the same explicit comparison to full view, then forgets it on accoun
   expect(access.rpc).toHaveBeenLastCalledWith("eve_list_my_sessions", { _scope: second.id });
 });
 
-it("drops an old panel and ignores a delayed first send after switching clients", async () => {
+it.each(["before", "after"])("keeps the panel open when the first POST settles %s returning to its client", async when => {
   let accept!: (response: Response) => void;
-  request.mockImplementationOnce(() => new Promise(resolve => { accept = resolve; }));
+  request.mockImplementationOnce(() => new Promise(resolve => { accept = resolve; }))
+    .mockResolvedValueOnce(new Response(""))
+    .mockResolvedValueOnce(answer("First account result"));
   const frame = render(<App />);
   click("Open Eve");
   await send("First account question");
   await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
   access.selectedClient = second;
   frame.rerender(<App />);
-  click("Open Eve");
-  await input();
-  await act(async () => accept(accepted()));
+  await type("Second account draft");
+  if (when === "before") await act(async () => accept(accepted()));
   expect(request).toHaveBeenCalledTimes(1);
   expect(screen.queryByText("First account question")).toBeNull();
   expect(screen.getByText(second.name)).toBeInTheDocument();
   expect(sessionStorage.getItem("agent-chat:v2:admin-a:" + second.id)).toBeNull();
+
+  access.rpc.mockResolvedValueOnce(history);
+  access.selectedClient = first;
+  frame.rerender(<App />);
+  if (when === "after") {
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(access.rpc).toHaveBeenCalledTimes(2);
+    await act(async () => accept(accepted()));
+  }
+  await screen.findByText("First account result");
+  expect(access.rpc).toHaveBeenLastCalledWith("eve_list_my_sessions", { _scope: first.id });
+  expect(path(1)).toContain("thread-123/stream?startIndex=0&follow=false");
+  expect(path(2)).toContain("thread-123/stream?startIndex=0");
+  expect(path(2)).not.toContain("follow=false");
+  expect([0, 1, 2].map(scope)).toEqual([first.id, first.id, first.id]);
+  expect(sessionStorage.getItem("agent-chat:v2:admin-a:" + first.id)).toBe(chatId);
+  expect(request.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
+  expect(await input()).toHaveValue("");
+
+  access.selectedClient = second;
+  frame.rerender(<App />);
+  expect(await input()).toHaveValue("Second account draft");
+  expect(screen.queryByText("First account result")).toBeNull();
+  expect(screen.getAllByRole("textbox")).toHaveLength(1);
+});
+
+it("keeps each thread's draft separate and respects New chat across clients", async () => {
+  access.rpc.mockResolvedValue(history);
+  request.mockResolvedValueOnce(answer("One")).mockResolvedValueOnce(answer("Reopened"));
+  sessionStorage.setItem("agent-chat:v2:admin-a:" + first.id, chatId);
+  const frame = render(<App />);
+  click("Open Eve");
+  await screen.findByText("One");
+  await type("Unsent reply");
+  click("New chat");
+  await type("Separate question");
+  access.selectedClient = second;
+  frame.rerender(<App />);
+  expect(await input()).toHaveValue("");
+  access.selectedClient = first;
+  frame.rerender(<App />);
+  expect(await input()).toHaveValue("Separate question");
+  expect(request).toHaveBeenCalledTimes(1);
+  click("Open chat history");
+  click("Scoped history");
+  await screen.findByText("Reopened");
+  expect(await input()).toHaveValue("Unsent reply");
+  click("New chat");
+  expect(await input()).toHaveValue("Separate question");
+  expect(JSON.stringify(sessionStorage)).not.toMatch(/Unsent reply|Separate question/);
+});
+
+it.each(["signout", "role", "identity"])("clears the dock, drafts and tab pointers on %s change", async reason => {
+  const frame = render(<App path="/agent" />);
+  await type("Admin draft");
+  sessionStorage.setItem("agent-chat:v2:admin-a:" + second.id, chatId);
+  if (reason === "role") access.isAdmin = false;
+  else access.userId = reason === "signout" ? "" : "admin-b";
+  frame.rerender(<App path="/agent" />);
+  expect(screen.queryByDisplayValue("Admin draft")).toBeNull();
+  expect(sessionStorage.getItem("agent-chat:v2:admin-a:" + second.id)).toBeNull();
+  Object.assign(access, { userId: "admin-a", isAdmin: true });
+  frame.rerender(<App path="/agent" />);
+  expect(await input()).toHaveValue("");
 });
 
 it("keeps an approval attached to its session even after the panel expands", async () => {
@@ -204,4 +269,121 @@ it.each(["reply", "approval"])("can close and immediately reopen during a slow %
   expect(request).toHaveBeenCalledTimes(3);
   expect(path(2)).toContain("thread-123/stream?startIndex=1");
   expect(scope(2)).toBe(first.id);
+});
+
+it.each(["reply", "approval"])("replays a pending %s after switching clients without duplicating it", async kind => {
+  let accept!: (response: Response) => void;
+  sessionStorage.setItem("agent-chat:v2:admin-a:" + first.id, chatId);
+  access.rpc.mockResolvedValue(history);
+  const recorded = () => kind === "approval" ? line(
+    { type: "interaction.opened", data: { interactionId: "decision", request: { prompt: "Review", options: [{ id: "approve", label: "Approve" }] } } },
+    { type: "turn.paused", data: {} }, settled(),
+  ) : answer("Initial");
+  request.mockResolvedValueOnce(recorded())
+    .mockImplementationOnce(() => new Promise(resolve => { accept = resolve; }))
+    .mockResolvedValueOnce(recorded())
+    .mockResolvedValueOnce(line(
+      { type: "interaction.settled", data: { interactionId: "decision", outcome: "accepted" } },
+      { type: "content.completed", data: { kind: "text", value: "Finished once", partId: "two" } }, settled("two"),
+    ));
+  const frame = render(<App />);
+  click("Open Eve");
+  if (kind === "approval") fireEvent.click(await screen.findByText("Approve"));
+  else { await screen.findByText("Initial"); await send("Follow-up"); }
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  access.selectedClient = second;
+  frame.rerender(<App />);
+  expect(await input()).toHaveValue("");
+  expect(screen.queryByText("Approve")).toBeNull();
+  expect(screen.queryByText("Initial")).toBeNull();
+  access.selectedClient = first;
+  frame.rerender(<App />);
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await act(async () => accept(accepted("two")));
+  await screen.findByText("Finished once");
+  expect(path(2)).toContain("thread-123/stream?startIndex=0&follow=false");
+  expect(path(3)).toContain("thread-123/stream?startIndex=1");
+  expect([0, 1, 2, 3].map(scope)).toEqual(Array(4).fill(first.id));
+  expect(request.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
+  expect(screen.queryByText("Approve")).toBeNull();
+});
+
+it("restores an accepted first send after refreshing while another client is visible", async () => {
+  let accept!: (response: Response) => void;
+  request.mockImplementationOnce(() => new Promise(resolve => { accept = resolve; }))
+    .mockResolvedValueOnce(answer("Recorded in the first account"));
+  const frame = render(<App />);
+  click("Open Eve");
+  await send("Refresh after acceptance");
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+  access.selectedClient = second;
+  frame.rerender(<App />);
+  await input();
+  await act(async () => accept(accepted()));
+  expect(sessionStorage.getItem("agent-chat:v2:admin-a:" + first.id)).toBe(chatId);
+  expect(JSON.stringify(sessionStorage)).not.toContain("Refresh after acceptance");
+  frame.unmount();
+
+  const reload = render(<App />);
+  click("Open Eve");
+  expect(await input()).toHaveValue("");
+  access.rpc.mockResolvedValueOnce(history);
+  access.selectedClient = first;
+  reload.rerender(<App />);
+  await screen.findByText("Recorded in the first account");
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(path(1)).toContain("follow=false");
+  expect(scope(1)).toBe(first.id);
+});
+
+it.each(["New chat", "other thread", "signout"])("does not overwrite %s with a detached first receipt", async change => {
+  let accept!: (response: Response) => void;
+  request.mockImplementationOnce(() => new Promise(resolve => { accept = resolve; }))
+    .mockResolvedValueOnce(answer("Existing conversation"));
+  access.rpc.mockResolvedValueOnce({ data: { allowed: true, conversations: [{ session_key: "other-123", title: "Another" }] } });
+  const frame = render(<App />);
+  click("Open Eve");
+  await send("First message");
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+  if (change === "New chat") {
+    click("New chat");
+    await type("A fresh start");
+  } else if (change === "signout") {
+    access.userId = "";
+    frame.rerender(<App />);
+  } else {
+    click("Open chat history");
+    click("Another");
+    await screen.findByText("Existing conversation");
+  }
+  await act(async () => accept(accepted()));
+  expect(sessionStorage.getItem("agent-chat:v2:admin-a:" + first.id)).toBe(change === "other thread" ? "other-123" : null);
+  if (change === "New chat") expect(await input()).toHaveValue("A fresh start");
+  expect(request).toHaveBeenCalledTimes(change === "other thread" ? 2 : 1);
+});
+
+it("waits for a follow-up receipt when reopening the same thread from history", async () => {
+  let accept!: (response: Response) => void;
+  sessionStorage.setItem("agent-chat:v2:admin-a:" + first.id, chatId);
+  access.rpc.mockResolvedValueOnce({ data: { allowed: true, conversations: [
+    { session_key: chatId, title: "First" }, { session_key: "other-123", title: "Second" },
+  ] } });
+  request.mockResolvedValueOnce(answer("Original")).mockImplementationOnce(() => new Promise(resolve => { accept = resolve; }))
+    .mockResolvedValueOnce(answer("Second answer")).mockResolvedValueOnce(answer("First follow-up", "two"));
+  render(<App />);
+  click("Open Eve");
+  await screen.findByText("Original");
+  await send("Follow up here");
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  click("Open chat history");
+  click("Second");
+  await screen.findByText("Second answer");
+  click("Open chat history");
+  click("First");
+  expect(await input()).toBeDisabled();
+  expect(request).toHaveBeenCalledTimes(3);
+  await act(async () => accept(accepted("two")));
+  await screen.findByText("First follow-up");
+  expect(path(3)).toContain("thread-123/stream?startIndex=0&follow=false");
+  expect(request.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
 });

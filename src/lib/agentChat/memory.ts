@@ -56,3 +56,20 @@ export async function listMyConversations(scope: string): Promise<ServerConversa
   if (out?.allowed !== true || !Array.isArray(out.conversations)) throw new Error("Eve cannot access this account.");
   return out.conversations;
 }
+
+export interface SavedMessage {
+  seq: number;
+  role: "user" | "assistant";
+  content: string;
+}
+
+export async function savedMessages(scope: string, sessionId: string, before: number | null) {
+  const page = await call<{ allowed: boolean; messages: SavedMessage[]; has_more: boolean }>("eve_saved_messages", {
+    _scope: scope, _session_key: sessionId, _before_seq: before,
+  });
+  if (page?.allowed !== true || !Array.isArray(page.messages) || page.messages.some(m =>
+    !Number.isSafeInteger(m?.seq) || (before !== null && m.seq >= before) ||
+    (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string"
+  )) throw new Error("Eve could not verify this conversation.");
+  return { messages: page.messages, hasMore: page.has_more === true && page.messages.length > 0 };
+}

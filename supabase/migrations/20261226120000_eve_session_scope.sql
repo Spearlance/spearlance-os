@@ -92,15 +92,48 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     'conversations',coalesce(jsonb_agg(to_jsonb(s)
     ORDER BY coalesce(s.last_message_at,s.created_at) DESC, s.session_key), '[]'::jsonb))
   FROM (
-    SELECT c.session_key,c.title,c.last_message_at,c.created_at
+    -- Return the full index of this person's chats. Only read message bodies
+    -- for the selected session, apart from a short title for untitled chats.
+    SELECT c.session_key,coalesce(c.title,(
+      SELECT left(m.content,60) FROM public.agent_messages m
+      WHERE m.conversation_id = c.id AND m.role = 'user'
+        AND m.content <> '[sensitive content omitted]'
+        AND m.content NOT LIKE '[client scope]%' AND m.content NOT LIKE '[approved %'
+      ORDER BY m.seq LIMIT 1
+    )) AS title,c.last_message_at,c.created_at
     FROM public.agent_conversations c CROSS JOIN access a
     WHERE c.owner_user_id = auth.uid() AND c.agent_user_id = (a.ctx->>'actor')::uuid
       AND eve_private.scope_of(c) = _scope
-    ORDER BY coalesce(c.last_message_at,c.created_at) DESC,c.session_key LIMIT 100
   ) s;
 $$;
 REVOKE ALL ON FUNCTION public.eve_list_my_sessions(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.eve_list_my_sessions(text) TO authenticated;
+
+-- If the runtime no longer has a session, its owner can still open the saved
+-- discussion. Recheck the account for every page. Never replay tool events,
+-- approval controls or internal notes as conversation turns.
+CREATE FUNCTION public.eve_saved_messages(_scope text, _session_key text, _before_seq integer DEFAULT NULL)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  WITH owned AS MATERIALIZED (
+    SELECT c.id FROM public.agent_conversations c
+    WHERE c.session_key = _session_key AND c.owner_user_id = auth.uid()
+      AND eve_private.scope_of(c) = _scope
+      AND c.agent_user_id = (eve_private.context(auth.uid(),_scope)->>'actor')::uuid
+  ), recent AS MATERIALIZED (
+    SELECT m.seq,m.role,m.content FROM public.agent_messages m JOIN owned c ON m.conversation_id = c.id
+    WHERE (_before_seq IS NULL OR m.seq < _before_seq)
+      AND m.role IN ('user','assistant')
+      AND m.content NOT LIKE '[client scope]%' AND m.content NOT LIKE '[approved %'
+      AND NOT (m.role = 'assistant' AND m.content LIKE '[used: %]')
+    ORDER BY m.seq DESC LIMIT 26
+  )
+  SELECT jsonb_build_object('allowed',EXISTS(SELECT FROM owned),
+    'has_more',(SELECT count(*) > 25 FROM recent),
+    'messages',coalesce(jsonb_agg(to_jsonb(page) ORDER BY page.seq),'[]'::jsonb))
+  FROM (SELECT * FROM recent ORDER BY seq DESC LIMIT 25) page;
+$$;
+REVOKE ALL ON FUNCTION public.eve_saved_messages(text,text,integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.eve_saved_messages(text,text,integer) TO authenticated;
 
 -- Save the existing functions for rollback. Keep non-app channels intact.
 ALTER FUNCTION public.fulfillment_record_agent_conversation(text,text,text,uuid,text,text) SET SCHEMA eve_private;
