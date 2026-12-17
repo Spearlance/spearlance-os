@@ -30,14 +30,29 @@ async function check(db: SupabaseClient, user: string, scope: string, session: s
 
 // Called by the hosted agent immediately before access, including background
 // work. Resolve indirect task and QA targets without passing records to Eve.
-async function verifyTool(req: Request, db: SupabaseClient, bearer: string) {
+async function agentCallback(req: Request, db: SupabaseClient, bearer: string, recall: boolean) {
   const hash = async (value: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
   const expected = await hash("Bearer " + bearer);
   const actual = await hash(req.headers.get("authorization") ?? "");
   if (expected.reduce((n, byte, i) => n | (byte ^ actual[i]), 0)) return denied();
-  const { user, scope, session, task, qa, receipt, client } = await req.json();
+  const body = await req.json();
+  const { user, scope, session, task, qa, receipt, client } = body;
   if (typeof user !== "string" || !UUID.test(user) || !validScope(scope)
     || typeof session !== "string" || !SESSION.test(session)) return denied();
+  if (recall) {
+    // Only the orchestrator supplies its authenticated session binding.
+    // The RPC verifies it and selects excerpts in the same database call.
+    if (scope === "agency" || typeof body.query !== "string" || body.query.length > 120 ||
+        Object.keys(body).some(k => !["user", "scope", "session", "query"].includes(k))) return denied();
+    const { data, error } = await db.rpc("eve_recall_history", {
+      _user_id: user, _scope: scope, _session_key: session, _query: body.query.trim(),
+    });
+    if (error || typeof data?.allowed !== "boolean") return unavailable();
+    if (!data.allowed) return denied();
+    if (!Array.isArray(data.messages) || data.messages.length > 4) return unavailable();
+    return json({ allowed: true, messages: data.messages.map(({ role, content, at, seq, thread }: Record<string,unknown>) =>
+      ({ role, content, at, seq, thread })) });
+  }
   let access = await check(db, user, scope, session);
   if (!access.allowed) return json({ allowed: false });
   if (client !== undefined) {
@@ -91,7 +106,9 @@ Deno.serve(async (req: Request) => {
     const options = { auth: { persistSession: false, autoRefreshToken: false } };
     // Never attach a browser's access token to the service client.
     const db = createClient(project, key, options);
-    if (path === "/check" && req.method === "POST") return await verifyTool(req, db, bearer);
+    if ((path === "/check" || path === "/recall") && req.method === "POST") {
+      return await agentCallback(req, db, bearer, path === "/recall");
+    }
     const parts = /^\/session(?:\/([a-zA-Z0-9_-]{8,80})(?:\/(stream|cancel))?)?$/.exec(path);
     if (!parts || req.method !== (parts[2] === "stream" ? "GET" : "POST")) return fail(404, "NOT_FOUND", "Unknown agent route.");
     const session = parts[1] || null;

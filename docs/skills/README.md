@@ -2,7 +2,7 @@
 
 Copies of the skill documents in the shared "Spearlance Claude Skills" Google Drive folder, taken 2026-12-12. The Drive documents are the source of truth; each file names its Drive document id on its first lines. Re-copy a file when its Drive document changes.
 
-These are reference copies. A skill is only in use by the SpearlanceOS agent when it is also mounted under `tools/spearlance-agent/agent/**/skills/`. Today those are: `seo-doctrine` and `verified-answer-content-plan` (writer), `blog-writing` (writer), `seo-doctrine` and `blog-qa` (QA).
+See the [Eve procedure inventory](../../tools/spearlance-agent/HARNESS.md) for the skills bundled with each role on this branch. Files in this directory are references. Editing one does not change a running agent.
 
 Client names and worked examples appear in several skills. No credentials are in any of them (checked when copied).
 

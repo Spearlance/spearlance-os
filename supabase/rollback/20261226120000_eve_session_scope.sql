@@ -7,6 +7,7 @@ BEGIN;
 DROP TRIGGER eve_fixed_widget_owner ON public.chat_conversations;
 DROP TRIGGER eve_fixed_widget_conversation ON public.chat_messages;
 DROP FUNCTION eve_private.reject_widget_move();
+DROP FUNCTION public.eve_recall_history(uuid,text,text,text);
 DROP FUNCTION public.eve_check_scope(uuid,text,text,boolean);
 DROP FUNCTION public.eve_list_my_sessions(text);
 DROP FUNCTION public.eve_saved_messages(text,text,integer);

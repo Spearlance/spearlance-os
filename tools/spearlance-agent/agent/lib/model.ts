@@ -31,9 +31,24 @@ export function modelFor(role: "orchestrator" | "content" | "qa", realModelId: s
         const notes = userMessages.map(String).filter((m) => m.includes("[client scope]"));
         return `Turn ${userMessageCount} scope: ${notes.at(-1) ?? "no scope note reached the model"}`;
       }
-      const commands = userMessages.filter((m) => /^(ctx|delegate|resolve)\b/.test(String(m))).length;
-      const isCommand = /^(ctx|delegate|resolve)\b/.test(text);
+      if (/^snapshot\b/.test(text)) {
+        const latest = (marker: string) => userMessages.map(String).filter(m => m.includes(marker)).at(-1) ?? "";
+        const opening = latest("[earlier discussion]");
+        return JSON.stringify({
+          history: opening.includes("north canopy"), task: opening.includes("Repair cedar page"),
+          foreign: opening.includes("foreign task") || opening.includes("private body"),
+          approved: latest("[approved feedback]").includes("Lead with consultations"),
+        });
+      }
+      const command = /^(ctx|delegate|resolve|prior|skill|remember)\b/;
+      const commands = userMessages.filter((m) => command.test(String(m))).length;
+      const isCommand = command.test(text);
       if (isCommand && toolResults.length < commands) {
+        if (text.startsWith("prior ")) return { toolCalls: [{ name: "feedback__history", input: { query: text.slice(6) } }] };
+        if (text.startsWith("skill ")) return { toolCalls: [{ name: "eve__skill", input: { name: text.slice(6) } }] };
+        if (text.startsWith("remember ")) return { toolCalls: [{ name: "feedback__propose", input: {
+          client_id: text.match(UUID)?.[0], kind:"preference", text:"Lead with consultations", reason:"Staff preference",
+        } }] };
         if (text.startsWith("ctx")) {
           const id = text.match(UUID)?.[0] ?? "not-an-id";
           return { toolCalls: [{ name: "eve__tool", input: { name: "fulfillment__get_client_context", input: { client_id: id } } }] };

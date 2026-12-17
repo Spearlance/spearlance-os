@@ -13,6 +13,7 @@
     "eval": "eve eval",
     "start": "eve start",
     "test": "node --test \"tests/*.test.ts\"",
+    "test:harness": "npm run typecheck && npm test && node --test ../../supabase/functions/agent-chat/tests/relay.test.mjs ../../supabase/tests/eve-session-scope.mjs ../../supabase/tests/eve-prior-history.mjs && node poc/client-scope-smoke.mjs --integration",
     "typecheck": "tsc"
   },
   "dependencies": {

@@ -21,6 +21,12 @@ globalThis.mockDb = (url,key) => ({
   rpc: async (name, args) => {
     if (name === "has_role") return {data: state.admin};
     if (state.error) return {error:{code:"PGRST202"}};
+    if (name === "eve_recall_history") {
+      assert.equal(key,"service");
+      state.calls.push(args);
+      return {data: {allowed:state.active && args._user_id===user && args._scope===a && args._session_key===sid,
+        messages:[{role:"user",content:"Start with the north page",at:"2026-12-03",thread:"2026-12-01",seq:2,private:"discard"}]}};
+    }
     if (name === "fulfillment_agent_session_access") return {data:"unknown"};
     assert.equal(name, "eve_check_scope");
     assert.equal(key, "service");
@@ -106,4 +112,26 @@ test("internal guards require the relay credential, session and matching record"
   assert.ok(!(await check(payload)).allowed);
   state.record={client_id:a,module_key:"website"};
   assert.equal((await check(payload)).allowed,true);
+});
+
+test("history callback is server-only, strictly bound, minimal and never cached", async()=>{
+  const body = {user,scope:a,session:sid,query:"  north  "};
+  assert.equal((await request("/recall",a,body)).status,403);
+  const run = changes => request("/recall",a,{...body,...changes},"test-only");
+  for (const change of [{scope:"agency"},{session:null},{user:""},{client:b},{query:null},{query:"x".repeat(121)}]) {
+    assert.equal((await run(change)).status,403);
+  }
+  assert.deepEqual(state.calls,[]);
+  const ok = await run({});
+  assert.equal(ok.headers.get("cache-control"),"no-store");
+  assert.deepEqual((await ok.json()).messages,[{role:"user",content:"Start with the north page",at:"2026-12-03",thread:"2026-12-01",seq:2}]);
+  assert.deepEqual(state.calls[0],{_user_id:user,_scope:a,_session_key:sid,_query:"north"});
+  for(const change of [{scope:b},{user:b},{session:"different_session"}]) {
+    const res = await run(change);
+    assert.equal(res.status,403);
+    assert.ok(!(await res.text()).includes("north page"));
+  }
+  state.error = true;
+  assert.equal((await run({})).status,503);
+  assert.equal(state.sent.length,0);
 });

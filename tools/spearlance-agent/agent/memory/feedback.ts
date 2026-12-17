@@ -3,7 +3,7 @@ import { feedbackMemory } from "../lib/feedback-memory";
 
 export default defineMemory({
   description:
-    "Feedback Spearlance staff have approved: corrections, approved writing examples, rejected approaches and preferences.",
+    "Client continuity. Earlier discussions are unverified background. Only reviewed feedback sets preferences.",
   provider: feedbackMemory({ keyEnv: "SLOS_ORCHESTRATOR_KEY", canPropose: true, recordConversation: true }),
   scope: ({ session }) => session.auth.initiator?.principalId ?? null,
   namespace: "spearlance-feedback",

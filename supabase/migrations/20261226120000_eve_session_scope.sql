@@ -85,6 +85,52 @@ END $$;
 REVOKE ALL ON FUNCTION public.eve_check_scope(uuid,text,text,boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.eve_check_scope(uuid,text,text,boolean) TO service_role;
 
+-- Only Eve's authenticated relay can supply a current session. A new chat
+-- gets a small recent sample. Explicit topics search the whole scoped index.
+CREATE FUNCTION public.eve_recall_history(
+  _user_id uuid, _scope text, _session_key text, _query text DEFAULT ''
+) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  terms tsquery;
+BEGIN
+  -- A null key is a valid scope preflight but never authorizes history.
+  IF _session_key IS NULL OR _scope = 'agency' OR _query IS NULL OR length(_query) > 120
+     OR public.eve_check_scope(_user_id,_scope,_session_key,false)->>'allowed' IS DISTINCT FROM 'true' THEN
+    RETURN '{"allowed":false}'::jsonb;
+  END IF;
+  IF btrim(_query) <> '' THEN
+    terms := plainto_tsquery('english',_query);
+  END IF;
+  RETURN (
+    WITH prior AS (
+      SELECT c.id,c.created_at
+      FROM public.agent_conversations c JOIN public.agent_conversations live
+        ON live.session_key = _session_key AND live.agent_user_id = c.agent_user_id
+      WHERE c.owner_user_id = _user_id AND c.client_id = _scope::uuid
+        AND c.channel = 'app' AND c.app_scope = 'client' AND c.id <> live.id
+        AND c.last_message_at IS NOT NULL
+      ORDER BY c.last_message_at DESC,c.created_at DESC,c.id
+      LIMIT CASE WHEN terms IS NULL THEN 2 END
+    ), excerpts AS (
+      SELECT m.role,m.content,m.seq,m.created_at AS sent,c.created_at AS thread
+      FROM prior c JOIN public.agent_messages m ON m.conversation_id = c.id
+      WHERE m.role IN ('user','assistant') AND (terms IS NULL OR m.search @@ terms)
+        AND m.content !~* '^\s*(\[(earlier discussion\]|approved |client scope\]|sensitive content omitted\]|used:|tool result:|tasks\])|<(recalled_memory|task_result)\M|Tasks\s+- A call that returns|Your connections have more tools)'
+        -- Check the full text before excerpting, including older captures.
+        AND m.content !~* '(\mBearer\s+\S+|\m(slos_|sk-)[a-z0-9_-]{10,}|PRIVATE KEY|\m(password|secret|api[_ -]?key|token|patient|date of birth|dob|medical record|lead name)\s*[:=]|[^ ]@[^ ]+\.[a-z]+|\m[0-9]{3}\)?[-. ]?[0-9]{3}[-. ]?[0-9]{4}\M)'
+      ORDER BY m.created_at DESC,m.seq DESC,c.id LIMIT 4
+    )
+    SELECT jsonb_build_object('allowed',true,'messages',coalesce(jsonb_agg(jsonb_build_object(
+      'role',role,'at',sent,'thread',thread,'seq',seq,
+      'content',left(CASE WHEN terms IS NOT NULL AND length(content)>520 THEN
+        ts_headline('english',content,terms,'StartSel="", StopSel="", MaxFragments=1, MaxWords=60, MinWords=15')
+        ELSE content END,520)
+    ) ORDER BY sent,thread,seq),'[]'::jsonb)) FROM excerpts
+  );
+END $$;
+REVOKE ALL ON FUNCTION public.eve_recall_history(uuid,text,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.eve_recall_history(uuid,text,text,text) TO service_role;
+
 CREATE FUNCTION public.eve_list_my_sessions(_scope text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   WITH access AS MATERIALIZED (SELECT eve_private.context(auth.uid(),_scope) AS ctx)

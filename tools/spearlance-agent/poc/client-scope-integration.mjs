@@ -32,6 +32,15 @@ export async function createBridge(bearer, base) {
       async rpc(fn, args) {
         if (fn === "has_role") return { data: [U, V].includes(args._user_id) && args._role === "admin" };
         assert.equal(key, "test-service");
+        if (fn === "eve_recall_history") {
+          const data = await db.transaction(async tx => {
+            await tx.exec("set local role service_role");
+            const res = await tx.query("select public.eve_recall_history($1,$2,$3,$4) as json",
+              [args._user_id, args._scope, args._session_key, args._query]);
+            return res.rows[0].json;
+          });
+          return { data };
+        }
         assert.equal(fn, "eve_check_scope");
         return { data: await callRelay(db, args._user_id, args._scope, args._session_key, args._claim) };
       },
@@ -79,8 +88,33 @@ export async function createBridge(bearer, base) {
       const result = await db.query("select public.fulfillment_append_agent_messages($1,$2::jsonb) as json", [input.session_key, JSON.stringify(input.messages)]);
       return result.rows[0].json;
     },
-    async verify(check, id, second) {
-      check("A visible only under A", (await history(A)).join() === id);
+    async feedback(input) {
+      return db.transaction(async tx => {
+        await setActor(tx, E);
+        const res = await tx.query("select public.fulfillment_list_agent_feedback($1,$2,$3,$4,false) as json",
+          [input.client_id ?? null, input.state, input.limit, input.include_agency]);
+        return res.rows[0].json;
+      });
+    },
+    async propose(input) {
+      return db.transaction(async tx => {
+        await setActor(tx, E);
+        const res = await tx.query("select public.fulfillment_propose_agent_feedback($1,$2,$3,$4,$5) as json",
+          [input.kind, input.text, input.reason, input.client_id, input.session_key]);
+        return res.rows[0].json;
+      });
+    },
+    async decide(decision) {
+      await db.transaction(async tx => {
+        await setActor(tx, U);
+        const res = await tx.query("select public.eve_decide_feedback($1::text,id,$2) as json from public.agent_feedback where client_id=$1::text::uuid",
+          [A,decision]);
+        assert.equal(res.rows.length,1);
+        assert.equal(res.rows[0].json.feedback.state,decision === "approve" ? "approved" : "retired");
+      });
+    },
+    async verify(check, id, second, fresh) {
+      check("A visible only under A", (await history(A)).sort().join() === [id, fresh].sort().join());
       check("B visible only under B", (await history(B)).join() === second);
       check("other staff history excludes A", !(await history(A, V)).includes(id));
       check("relay denies client switch on stream", await refused(read(id, B)));
@@ -94,6 +128,10 @@ export async function createBridge(bearer, base) {
       const row = result.rows[0];
       check("stored history has owner, client, correct count and one copy of follow-up",
         row?.client_id === A && row.messages === row.message_count && row.page === 1);
+      const replay = await db.query(`select content from agent_messages m join agent_conversations c on c.id=m.conversation_id
+        where c.session_key=$1 and m.role='user' and (m.content like '%[earlier discussion]%' or m.content like '%[approved feedback]%'
+        or m.content like '%[client scope]%' or m.content like '%north canopy%')`, [fresh]);
+      check("recalled notes never become new human messages", replay.rows.length === 0);
       await db.query("delete from public.fulfillment_agent_clients where client_id=$1", [A]);
       check("revocation blocks stream", await refused(read(id, A)));
       check("revocation blocks turn", await refused(transport.sendMessage(view(A), id, "scope Hello")));

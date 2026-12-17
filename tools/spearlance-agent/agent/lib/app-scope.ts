@@ -2,7 +2,7 @@ import type { SessionContext } from "eve/context";
 import { CLIENT_ID } from "./client-match.ts";
 import { fulfillmentTarget } from "./environment.ts";
 
-type Binding = { user: string; scope: string; session: string };
+export type Binding = { user: string; scope: string; session: string };
 type Check = { allowed: true; modules: string[]; client_name: string | null };
 type Target = { task?: string; qa?: string; receipt?: string; client?: string };
 
@@ -25,17 +25,28 @@ export function bindingFor(session: Pick<SessionContext["session"], "id" | "pare
   return { user, scope, session: session.parent?.rootSessionId ?? session.id };
 }
 
-// Only the relay has privileged database access. It returns permission and
-// effective module names, never the contents of an indirect target.
-export async function checkAccess(binding: Binding, target: Target = {}, signal?: AbortSignal): Promise<Check> {
+// The model cannot choose a caller, session, account or callback URL.
+async function callback(path: "check" | "recall", binding: Binding, target: Target | { query: string }, signal?: AbortSignal): Promise<Response> {
   const token = process.env.POC_BEARER;
   if (!token) throw new Error("Account verification is unavailable");
-  const result = await fetch(fulfillmentTarget().apiUrl.replace(/fulfillment-api$/, "agent-chat/check"), {
+  return fetch(fulfillmentTarget().apiUrl.replace(/fulfillment-api$/, "agent-chat/" + path), {
     method: "POST", redirect: "error",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ ...binding, ...target }),
+    body: JSON.stringify({ ...target, ...binding }),
     signal: AbortSignal.any([AbortSignal.timeout(5000), ...(signal ? [signal] : [])]),
   });
+}
+
+export async function priorMessages(binding: Binding, query: string, signal?: AbortSignal): Promise<unknown> {
+  if (binding.scope === "agency") throw new Error("Select a client to recall earlier work.");
+  const res = await callback("recall", binding, { query }, signal);
+  if (!res.ok) throw new Error("Prior discussion unavailable.");
+  return res.json();
+}
+
+// Permission and module checks never return the contents of an indirect target.
+export async function checkAccess(binding: Binding, target: Target = {}, signal?: AbortSignal): Promise<Check> {
+  const result = await callback("check", binding, target, signal);
   const data = result.ok ? await result.json() as Partial<Check> : null;
   if (data?.allowed !== true || !Array.isArray(data.modules)) throw new Error("Account access could not be verified");
   return data as Check;

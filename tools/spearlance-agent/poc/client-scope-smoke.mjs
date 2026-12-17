@@ -32,17 +32,24 @@ async function stub(req, body) {
   const role = req.headers.authorization?.split(" ")[1];
   const { operation, input, id, method, params } = body;
   const context = { client, modules: modules.map(module_key => ({ module_key, active: true })) };
-  if (req.url.endsWith("/agent-chat/check")) {
-    calls.push({ role: "relay", operation: "check", input: body });
+  if (req.url.endsWith("/agent-chat/check") || req.url.endsWith("/agent-chat/recall")) {
+    const recall = req.url.endsWith("/recall");
+    calls.push({ role: "relay", operation: recall ? "recall" : "check", input: body });
     if (bridge) return bridge.callback(req, body);
     const allowed = role === bearer && body.user === user && claims.get(body.session) === body.scope;
+    if (recall) return { allowed, messages: [] };
     return { allowed, modules, client_name: client?.name ?? null };
   }
   if (operation) {
     calls.push({ role, operation, input });
     if (operation === "list_clients") return { ok: true, data: { clients } };
-    if (operation === "list_agent_feedback") return { ok: true, data: { feedback: client ? [{
-      id: "pref-" + client.id, client_id: client.id, kind: "preference", text: "Example for " + client.name, reason: "Test",
+    if (operation === "get_client_tasks") {
+      const task = {client_id:a, module_key:"seo", work_state:"open", sync_state:"confirmed", updated_at:"2026-12-10T12:00:00Z"};
+      return {ok:true, data:{tasks:[{...task,title:"Repair cedar page",description:"private body"},{...task,client_id:b,title:"foreign task"}]}};
+    }
+    if (bridge && operation === "propose_agent_feedback") return { ok:true, data:await bridge.propose(input) };
+    if (operation === "list_agent_feedback") return { ok: true, data: bridge ? await bridge.feedback(input) : { feedback: client ? [{
+      id: "pref-" + client.id, client_id: client.id, kind: "preference", state:"approved", text: "Example for " + client.name, reason: "Test",
     }] : [] } };
     if (operation === "append_agent_messages") {
       const data = bridge ? await bridge.append(input) : { appended: input.messages.length };
@@ -207,7 +214,37 @@ try {
   const saved = recorded.filter(r => r.session_key === id).flatMap(r => r.messages);
   check("capture records the right conversation", saved.some(m => m.content.includes("Which page would you change?")) && !saved.some(m => m.content.includes("Example for Cedar Snowfighters")));
   check("no system task messages saved as staff input", !saved.some(m => m.role === "user" && /^(?:\[Tasks\]|<task_result |Tasks\n- A call)/.test(m.content)));
-  if (bridge) await bridge.verify(check, id, second.sessionId);
+  if (bridge) {
+    check("root alone loads opening work once per session", calls.filter(c => c.operation === "get_client_tasks").length === 2 &&
+      !calls.some(c => c.operation === "get_client_tasks" && c.role !== "root"));
+    const proposed = await send(id, "remember " + a);
+    check("model proposes a preference for a person's review", proposed.reply.includes("proposed"));
+    await send(id, "We chose the north canopy page. Start there next time.");
+    await waitForCapture(id, "We chose the north canopy page. Start there next time.");
+    const fresh = await send(null, "snapshot Pick up where we left off");
+    const snapshot = JSON.parse(fresh.reply);
+    check("new session sees previous direction without another client ID", snapshot.history);
+    check("only selected linked work reaches the model", snapshot.task && !snapshot.foreign);
+    check("unapproved feedback excluded", !snapshot.approved);
+    await bridge.decide("approve");
+    check("approval reaches the next turn", JSON.parse((await send(fresh.sessionId,"snapshot next")).reply).approved);
+    check("other client does not inherit decision or feedback", !(await send(second.sessionId,"prior canopy",b)).reply.includes("north canopy") &&
+      !JSON.parse((await send(second.sessionId,"snapshot next",b)).reply).approved);
+    await bridge.decide("retire");
+    check("retirement replaces the active feedback snapshot", !JSON.parse((await send(fresh.sessionId,"snapshot next")).reply).approved);
+    const found = await send(fresh.sessionId,"prior page");
+    check("keyword search finds an older exchange outside the opening excerpts", found.reply.includes("Which page would you change?"));
+    check("only a new session or an explicit search reads history", calls.filter(c => c.operation === "recall").length === 5);
+    await waitForCapture(fresh.sessionId,"prior page");
+    for (const name of ["client-continuity","account-review","fulfillment-review","seo-aeo-strategy","reporting-review","authority-review"]) {
+      const source = readFileSync("agent/skills/" + name + "/SKILL.md", "utf8");
+      const heading = source.match(/^# (.+)$/m)?.[1];
+      const loaded = await send(fresh.sessionId, "skill " + name);
+      check("built orchestrator loads " + name, heading && loaded.reply.includes(heading));
+    }
+    await waitForCapture(fresh.sessionId,"skill authority-review");
+    await bridge.verify(check, id, second.sessionId, fresh.sessionId);
+  }
   console.log(total - failed + "/" + total + " checks passed");
   if (failed) process.exitCode = 1;
 } catch (error) {
