@@ -395,3 +395,12 @@ describe("performance", () => {
     expect(elapsed).toBeLessThan(1000);
   });
 });
+
+it("keeps community evidence and placement on its linked page", () => {
+  const raw = fixture();
+  raw.questions = [question("q1", { strongest_evidence_type: "community", evidence_count: 1 })];
+  raw.questionPages = [{ question_id: "q1", page_id: "p1", relation_type: "answers", relation_state: "verified", answer_format: "faq", answer_locator: "Pricing" }];
+  const q = buildBuyerQuestionMap(raw).questionById.get("q1")!;
+  expect(q.evidenceType).toBe("community");
+  expect(q.pageLinks[0]).toMatchObject({ answerFormat: "faq", answerLocator: "Pricing" });
+});
