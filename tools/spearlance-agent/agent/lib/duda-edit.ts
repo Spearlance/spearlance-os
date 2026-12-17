@@ -1,3 +1,4 @@
+import { allowTool, bindingFor } from "./app-scope";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { CLIENT_ID } from "./client-match";
@@ -105,14 +106,20 @@ export function dudaEditTool(keyEnv: string) {
       acknowledge_template: z.boolean().default(false).describe("Required to edit a dynamic page template: one edit changes every item page built from it."),
     }),
     async execute(input, ctx) {
+      if (!(await allowTool(bindingFor(ctx.session), "duda_edit", input, ctx.abortSignal))) {
+        return { ok: false as const, changed: false, reason: "Select the authorized website account in SpearlanceOS." };
+      }
       const signal = ctx.abortSignal;
       const refuse = (reason: string, extra: Record<string, unknown> = {}) => ({ ok: false, changed: false, reason, ...extra });
-      if (isProduction() && process.env.DUDA_EDITING !== "on") return refuse("Duda editing is not switched on in production yet. Return a proposed change instead.");
+      if (process.env.DUDA_EDITING !== "on") return refuse("Duda editing is not switched on in this environment. Return a proposed change instead.");
       const sites = await dudaSitesFor(keyEnv, input.client_id, signal);
       if (!sites.length) return refuse("No active Duda site is recorded for this client. A person has to add or activate the mapping.");
       const site = input.site_id ? sites.find((s) => s.site_id === input.site_id) : sites.length === 1 ? sites[0] : null;
       if (!site) return refuse(input.site_id ? "That site is not recorded for this client." : "This client has more than one Duda site. Pass site_id.", { sites });
       const s = site.site_id;
+      if (!isProduction() && !(process.env.DUDA_WRITE_SITES ?? "").split(",").map(id => id.trim()).includes(s)) {
+        return refuse("This site is not on the development site allowlist.");
+      }
       const draftNote = "Draft only. Nothing is live until a person publishes the site. Anyone with the editor open must reload before editing, or their save can overwrite this.";
 
       let pageInfo: Record<string, any> | null = null;

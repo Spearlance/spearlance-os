@@ -5,8 +5,7 @@ export default defineMemory({
   description:
     "Feedback Spearlance staff have approved: corrections, approved writing examples, rejected approaches and preferences.",
   provider: feedbackMemory({ keyEnv: "SLOS_ORCHESTRATOR_KEY", canPropose: true, recordConversation: true }),
-  // One shared agency partition. Client isolation is enforced by the Fulfillment API, per key.
-  scope: "spearlance-agency",
+  scope: ({ session }) => session.auth.initiator?.principalId ?? null,
   namespace: "spearlance-feedback",
   // Append, never hide. When the client scope or the approved feedback changes mid-conversation,
   // the default ("hide") removes the earlier note from the history. Claude ties its saved reasoning

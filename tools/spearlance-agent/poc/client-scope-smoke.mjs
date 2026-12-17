@@ -1,0 +1,204 @@
+// Run from tools/spearlance-agent: node poc/client-scope-smoke.mjs (Node 26, npm ci).
+// Add --integration for PGlite with real transport and Edge handler. Install @electric-sql/pglite@0.6.3 in the repo root.
+// Builds a disposable copy and exercises Eve's channel, model recall, MCP,
+// delegation, capture and restart. No .env files, provider keys or external services.
+// The fake Fulfillment service permits BOTH accounts so it cannot mask scope bugs.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const sql = process.argv.includes("--integration") ? await import("./client-scope-integration.mjs") : null;
+const [a, b, user] = sql ? [sql.A, sql.B, sql.U] : [randomUUID(), randomUUID(), randomUUID()];
+let bridge;
+const modules = ["seo", "aeo", "website"];
+const clients = [{ id: a, name: "Cedar North" }, { id: b, name: "Cedar Snowfighters" }];
+const calls = [];
+const claims = new Map();
+const tools = ["get_client_context", "write_app_record", "request_app_approval"].map(name => ({
+  name, description: "Synthetic " + name, inputSchema: { type: "object", properties: { client_id: { type: "string" } }, required: ["client_id"] },
+}));
+const bearer = randomUUID();
+const host = "127.0.0.1";
+
+async function stub(req, body) {
+  const client = clients.find(c => c.id === (body.scope ?? body.input?.client_id ?? body.params?.arguments?.client_id));
+  const role = req.headers.authorization?.split(" ")[1];
+  const { operation, input, id, method, params } = body;
+  const context = { client, modules: modules.map(module_key => ({ module_key, active: true })) };
+  if (req.url.endsWith("/agent-chat/check")) {
+    calls.push({ role: "relay", operation: "check", input: body });
+    if (bridge) return bridge.callback(req, body);
+    const allowed = role === bearer && body.user === user && claims.get(body.session) === body.scope;
+    return { allowed, modules, client_name: client?.name ?? null };
+  }
+  if (operation) {
+    calls.push({ role, operation, input });
+    if (operation === "list_clients") return { ok: true, data: { clients } };
+    if (operation === "list_agent_feedback") return { ok: true, data: { feedback: client ? [{
+      id: "pref-" + client.id, client_id: client.id, kind: "preference", text: "Example for " + client.name, reason: "Test",
+    }] : [] } };
+    if (operation === "append_agent_messages") return { ok: true, data: bridge ? await bridge.append(input) : { appended: input.messages.length } };
+    if (operation === "get_client_context" && client) return { ok: true, data: context };
+    return { ok: false, error: { code: "FORBIDDEN", message: "Unexpected operation" } };
+  }
+  if (id == null) return null;
+  const rpc = result => ({ jsonrpc: "2.0", id, result });
+  if (method === "initialize") return rpc({ protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "stub", version: "1.0.0" } });
+  if (method === "tools/list") return rpc({ tools });
+  if (method === "tools/call") {
+    calls.push({ role, operation: params.name, input: params.arguments, mcp: true });
+    return rpc({ content: [{ type: "text", text: JSON.stringify(context) }], structuredContent: context, isError: false });
+  }
+  return rpc({});
+}
+const api = createServer(async (req, res) => {
+  if (req.method !== "POST") return res.writeHead(405).end();
+  let text = "";
+  for await (const chunk of req) text += chunk;
+  const body = JSON.parse(text);
+  const result = Array.isArray(body) ? (await Promise.all(body.map(item => stub(req, item)))).filter(Boolean) : await stub(req, body);
+  res.writeHead(result ? 200 : 202, { "content-type": "application/json" }).end(result ? JSON.stringify(result) : "");
+});
+async function listen(server) {
+  server.listen(0, host);
+  await once(server, "listening");
+  return server.address().port;
+}
+const dir = mkdtempSync(join(tmpdir(), "eve-smoke-"));
+const apiPort = await listen(api);
+const probe = createServer();
+const port = await listen(probe);
+probe.close();
+const base = "http://" + host + ":" + port + "/eve/v1";
+const env = {
+  HOME: dir, PATH: dirname(process.execPath) + delimiter + process.env.PATH, PORT: String(port), WORKFLOW_LOCAL_BASE_URL: base.split("/eve/")[0],
+  POC_MODEL: "mock", POC_BEARER: bearer, SLOS_ORCHESTRATOR_KEY: "root", SLOS_MAKER_KEY: "maker", SLOS_VERIFIER_KEY: "qa",
+  DO_NOT_TRACK: "1", EVE_TELEMETRY_DISABLED: "1", NODE_OPTIONS: '--require="' + join(dir, "local.cjs") + '"',
+};
+const headers = (scope = a, owner = user) => ({
+  authorization: "Bearer " + bearer, "content-type": "application/json", "x-eve-project": "zlljsdaxsggkasvympku", "x-eve-user": owner, "x-eve-scope": scope,
+});
+let child, log = "";
+async function boot(...args) {
+  child = spawn(process.execPath, [resolve("node_modules/eve/bin/eve.js"), ...args], { cwd: dir, env });
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", chunk => { log = (log + chunk).slice(-3000); });
+  if (args[0] === "build") return assert.equal((await once(child, "exit"))[0], 0);
+  for (let n = 0; n < 100 && child.exitCode === null; n++) {
+    if ((await fetch(base + "/health").catch(() => null))?.ok) return;
+    await sleep(100);
+  }
+  throw new Error("Eve failed to start");
+}
+async function stop() {
+  if (!child || child.exitCode !== null || child.signalCode) return;
+  child.kill();
+  await once(child, "exit");
+}
+const stream = (id, h) => fetch(base + "/session/" + id + "/stream?follow=false", { headers: h, signal: AbortSignal.timeout(5000) });
+async function read(id, h) {
+  if (bridge) return bridge.read(id, h["x-eve-scope"]);
+  const res = await stream(id, h);
+  assert.equal(res.status, 200);
+  return (await res.text()).trim().split("\n").filter(Boolean).flatMap(line => JSON.parse(line).facts ?? []);
+}
+async function direct(id, message, h) {
+  const res = await fetch(base + "/session" + (id ? "/" + id : ""), { method: "POST", headers: h, body: JSON.stringify({ message }) });
+  assert.ok(res.ok, "send " + res.status);
+  return await res.json();
+}
+async function send(id, message, scope = a) {
+  const h = headers(scope);
+  const { sessionId, deliveryId } = bridge ? await bridge.send(id, message, scope) : await direct(id, message, h);
+  if (!id) claims.set(sessionId, scope);
+  for (let n = 0; n < 150; n++) {
+    await sleep(100);
+    const facts = await read(sessionId, h);
+    if (!facts.some(f => f.type === "delivery.settled" && f.data.deliveryId === deliveryId)) continue;
+    const turn = facts.find(f => f.type === "delivery.consumed" && f.data.deliveryId === deliveryId)?.data.turnId;
+    const reply = facts.filter(f => f.scope?.turnId === turn && f.type === "content.completed" && f.data.phase === "reply").map(f => f.data.value).join("\n");
+    return { sessionId, reply, facts };
+  }
+  throw new Error("Timed out waiting for " + message);
+}
+
+let failed = 0, total = 0;
+function check(name, pass) {
+  total++;
+  if (!pass) failed++;
+  console.log(pass ? "PASS" : "FAIL", name);
+}
+try {
+  for (const file of ["agent", "package.json", "tsconfig.json"]) cpSync(file, join(dir, file), { recursive: true });
+  symlinkSync(resolve("node_modules"), join(dir, "node_modules"), "junction");
+  const target = join(dir, "agent/lib/environment.ts");
+  const url = "https://${ref}.supabase.co/functions/v1/";
+  const source = readFileSync(target, "utf8");
+  assert.ok(source.includes(url));
+  writeFileSync(target, source.replace(url, "http://" + host + ":" + apiPort + "/functions/v1/"));
+  writeFileSync(join(dir, "local.cjs"), `
+    const net = require("node:net"), connect = net.Socket.prototype.connect;
+    net.Socket.prototype.connect = function(...args) {
+      const addr = Array.isArray(args[0]) ? args[0][0] : args[0];
+      const host = typeof addr === "object" ? addr.host : typeof args[1] === "string" ? args[1] : null;
+      if (host && !["127.0.0.1", "::1", "localhost"].includes(host)) throw new Error("Loopback only");
+      return connect.apply(this, args);
+    };
+  `);
+  if (sql) bridge = await sql.createBridge(bearer, base);
+  await boot("build");
+  await boot("start", "--host", host);
+  const denied = async h => {
+    const res = await fetch(base + "/session", { method: "POST", headers: h, body: JSON.stringify({ message: "scope denied" }) });
+    await res.body?.cancel();
+    return [401, 403].includes(res.status);
+  };
+  check("missing scope fails closed", await denied(headers("")));
+  check("wrong project fails closed", await denied({ ...headers(), "x-eve-project": "other" }));
+  const { sessionId: id, reply } = await send(null, "scope What should we work on next?");
+  check("unnamed start uses selected client", reply.includes(a));
+  check("unnamed follow-up", (await send(id, "scope Which page would you change?")).reply.includes(a));
+  check("selected client read reaches MCP", (await send(id, "ctx " + a)).reply.includes("Cedar North") &&
+    calls.some(c => c.mcp && c.operation === "get_client_context" && c.input.client_id === a));
+  const other = await send(id, "ctx " + b);
+  check("second assigned client blocked before MCP", other.reply.includes("denied") && !calls.some(c => c.mcp && c.input.client_id === b));
+  const conflict = await send(id, "resolve Cedar Snowfighters");
+  check("name conflict requests clarification", conflict.reply.includes('"resolved":false'));
+  check("name conflict cannot switch accounts", (await send(id, "scope Have we already done that?")).reply.includes(a));
+  await send(id, "delegate Write a note for this client.");
+  let childReturned = false;
+  for (let i = 0; i < 80 && !childReturned; i++) {
+    await sleep(100);
+    childReturned = JSON.stringify(await read(id, headers())).includes("[content script] received");
+  }
+  check("maker receives scoped feedback and returns", childReturned && calls.some(c => c.role === "maker" && c.operation === "list_agent_feedback" && c.input.client_id === a));
+  check("no foreign feedback fetched", !calls.some(c => c.operation === "list_agent_feedback" && c.input.client_id === b));
+  check("another user cannot reopen", [401, 403, 404].includes((await stream(id, headers(a, randomUUID()))).status));
+  check("another account cannot reopen", [401, 403, 404].includes((await stream(id, headers(b))).status));
+  check("agency cannot reopen client session", [401, 403, 404].includes((await stream(id, headers("agency"))).status));
+  const second = await send(null, "scope What should we work on next?", b);
+  check("separate B thread", second.sessionId !== id && second.reply.includes(b) && !second.reply.includes(a));
+  await stop();
+  await boot("start", "--host", host);
+  const resumed = await send(id, "scope Has this already been done?");
+  check("scope and history survive server restart", resumed.reply.includes(a) && JSON.stringify(resumed.facts).includes("Which page would you change?"));
+  const saved = calls.filter(c => c.operation === "append_agent_messages" && c.input.session_key === id).flatMap(c => c.input.messages);
+  check("capture records the right conversation", saved.some(m => m.content.includes("Which page would you change?")) && !saved.some(m => m.content.includes("Example for Cedar Snowfighters")));
+  check("no system task messages saved as staff input", !saved.some(m => m.role === "user" && /^(?:\[Tasks\]|<task_result |Tasks\n- A call)/.test(m.content)));
+  if (bridge) await bridge.verify(check, id, second.sessionId);
+  console.log(total - failed + "/" + total + " checks passed");
+  if (failed) process.exitCode = 1;
+} catch (error) {
+  console.error(log);
+  throw error;
+} finally {
+  await stop();
+  api.close();
+  await bridge?.close();
+  rmSync(dir, { recursive: true, force: true });
+}

@@ -1,3 +1,4 @@
+import { allowTool, bindingFor } from "./app-scope";
 import { defineMcpClientConnection } from "eve/connections";
 import { fulfillmentTarget } from "./environment";
 
@@ -89,5 +90,13 @@ export function fulfillmentConnection(options: {
       },
     },
     tools: { allow: options.allow },
+    approval: async ({ session, toolName, toolInput, abortSignal }) => {
+      try {
+        const op = toolName.replace(/^fulfillment__/, "");
+        if (!options.allow.includes(op)) return "denied";
+        const ok = await allowTool(bindingFor(session), op, toolInput, abortSignal);
+        return ok ? "not-applicable" : "denied";
+      } catch { return "denied"; }
+    },
   });
 }

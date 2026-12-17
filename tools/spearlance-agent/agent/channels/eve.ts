@@ -1,20 +1,25 @@
 import { timingSafeEqual } from "node:crypto";
-import { type AuthFn, extractBearerToken, localDev } from "eve/channels/auth";
+import { type AuthFn, extractBearerToken } from "eve/channels/auth";
 import { eveChannel } from "eve/channels/eve";
+import { principal } from "../lib/app-scope";
+import { fulfillmentTarget } from "../lib/environment";
 
-// Proof of concept access: one shared bearer secret for the built server, and
-// open localhost for `eve dev`. A real deployment replaces this with staff
-// sign-in (SpearlanceOS / Supabase Auth JWT) so every turn has a named caller.
-function pocBearer(): AuthFn<Request> {
-  return async (request) => {
-    const expected = process.env.POC_BEARER;
-    const given = extractBearerToken(request.headers.get("authorization"));
-    if (!expected || !given) return null;
-    const a = Buffer.from(given);
-    const b = Buffer.from(expected);
-    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-    return { attributes: {}, authenticator: "poc-bearer", principalId: "poc-operator", principalType: "user" };
-  };
-}
+// Only the relay may assert a user and scope. The stable principal also
+// separates Eve's native session membership across users and accounts.
+const relay: AuthFn<Request> = async (request) => {
+  const expected = process.env.POC_BEARER;
+  const given = extractBearerToken(request.headers.get("authorization"));
+  if (!expected || !given) return null;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  const user = request.headers.get("x-eve-user");
+  const scope = request.headers.get("x-eve-scope");
+  if (!user || !scope || request.headers.get("x-eve-project") !== fulfillmentTarget().ref) return null;
+  try {
+    return { attributes: { user, scope }, authenticator: "spearlance-relay",
+      principalId: principal(user, scope), principalType: "user" };
+  } catch { return null; }
+};
 
-export default eveChannel({ auth: [pocBearer(), localDev()] });
+export default eveChannel({ auth: [relay] });
