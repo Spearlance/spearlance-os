@@ -74,7 +74,8 @@ begin
           sum(clicks) filter(where metric_date<=cutoff-28) prior_clicks
         from grouped group by property,question_id,case when question_id is null then query end
       ), eligible as (
-        select *, case when avg_position<=10 then 'click_review'
+        select *, encode(sha256(convert_to(jsonb_build_array(_client_id,property,question_id,single_term)::text,'UTF8')),'hex') signal_id,
+          case when avg_position<=10 then 'click_review'
           when avg_position<=20 then 'ranking_review' else 'longer_term' end reason
         from stats where avg_position>=1 and observed_days>=3 and clicks=0
           and impressions>=case when avg_position<=20 then 15 else 100 end
@@ -114,6 +115,7 @@ begin
       select q.id question_id,q.question_text,q.coverage_state,q.last_evaluated_at,
          q.evaluation_verification_status,q.answer_page_id,s.recent_forms,s.forms_28d,
          case when q.last_evaluated_at is null or q.last_evaluated_at<now()-interval '30 days'
+           or q.coverage_state is null or q.evaluation_verification_status in ('needs_review','rejected')
            or q.coverage_state in ('unknown','needs_review') then 'verify_coverage'
            else 'buyer_gap' end reason
       from public.buyer_question_current q join signals s on s.question_id=q.id
