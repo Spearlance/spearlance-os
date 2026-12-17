@@ -98,6 +98,20 @@ describe("Maps provider discovery", () => {
     expect(await findPlaces(search, providers([]))).toEqual([]);
   });
 
+  it("preserves office streets and only matching first-party directory paths without tracking", async () => {
+    const host = "locations.clinic.example";
+    const url = "https://" + host + "/nh/concord/5-main-street";
+    const record = { ...item, domain: host, url: url + "?utm_source=maps", address_info: { ...item.address_info, address: "5 Main St" } };
+    const [office] = await findPlaces({ ...search, provider: "dataforseo" }, providers(null, response(record)));
+    expect(office).toMatchObject({ street: "5 Main St", website: host, officeUrl: url });
+    for (const bad of [url.replace("5-", "54-"), url.replace("concord", "nashua"), url.replace("/nh/", "/ny/"),
+      url.replace("https:", "http:"), url.replace("-main", "-willow")]) {
+      const [result] = await findPlaces(search, providers([{ ...listing, street: "5 Main St", website: bad }]));
+      expect(result.street).toBe("5 Main St");
+      expect(result.officeUrl).toBeUndefined();
+    }
+  });
+
   it("checks geography and cost controls before calling any provider", async () => {
     const calls = providers([]);
     for (const patch of [{ lat: NaN }, { lng: 181 }, { lat: 0, lng: 0 }, { market: "Concord" }, { market: "Concord, XX" },

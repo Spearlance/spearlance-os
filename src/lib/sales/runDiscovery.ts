@@ -1,7 +1,8 @@
+import { resolveContact, selectOwner, type ContactResearch } from "./decisionMaker";
 import { investigate, personalize, type Brain } from "./salesBrain";
 import { z } from "zod";
 import { findPlaces } from "./findPlaces";
-import { findExpertEvidence, listsCity, researchLinks, type SitePage } from "./expertEvidence";
+import { findExpertEvidence, listsCity, rankedLinks, siteUrl, type SitePage } from "./expertEvidence";
 import { compareDiscovery } from "./discovery";
 import { exclusionsFor, family, planOutreach, type Campaign, type Decision, type Exclusions, type Research, type Snapshot } from "./outreach";
 import { scanVisibility } from "./scanVisibility";
@@ -19,6 +20,7 @@ export type DiscoveryPorts = Parameters<typeof findPlaces>[1] & {
   readPage: (url: string, domain: string) => Promise<SitePage>;
   verify: (email: string) => Promise<unknown>;
   brain?: Brain;
+  contacts?: ContactResearch;
   hasCapacity?: () => boolean;
 };
 
@@ -32,20 +34,28 @@ const mailbox = z.object({ data: z.object({
   verification: z.object({ status: z.literal("valid"), date: z.string().date() }),
 }) });
 
-async function readPractice(domain: string, readPage: DiscoveryPorts["readPage"], maxPages: number) {
+async function readPractice(domain: string, readPage: DiscoveryPorts["readPage"], maxPages: number, officeUrl?: string) {
   const pages: SitePage[] = [];
-  const pending = new Set(["https://" + domain + "/"]);
+  const pending = ["https://" + domain + "/"];
+  if (officeUrl && siteUrl(officeUrl, domain)) pending.push(officeUrl);
   const visited = new Set<string>();
-  for (const url of pending) {
-    if (visited.size >= maxPages) break;
+  while (pending.length && visited.size < maxPages) {
+    const url = pending.shift()!;
     if (visited.has(url)) continue;
     visited.add(url);
     try {
       const page = await readPage(url, domain);
+      if (!siteUrl(page.url, domain) || typeof page.html !== "string" || !page.html.trim())
+        throw new Error("Invalid practice page");
       if (pages.some(p => p.url === page.url)) continue;
       visited.add(page.url);
       pages.push(page);
-      if (pending.size < 24) for (const link of researchLinks(page)) pending.add(link);
+      // Promote role-labelled staff cards as soon as the directory is
+      // read so a long navigation menu cannot consume the whole page budget.
+      const choices = rankedLinks(page).filter(([link]) => !visited.has(link) && !pending.includes(link));
+      pending.unshift(...choices.filter(([, rank]) => rank < 0).map(([link]) => link));
+      pending.push(...choices.filter(([, rank]) => rank >= 0).map(([link]) => link));
+      if (pending.length > 24) pending.length = 24;
     } catch (error) {
       if (!pages.length || error instanceof StopResearch) throw error;
       // A missing secondary page never supplies evidence.
@@ -102,31 +112,45 @@ export async function collectResearch(config: DiscoveryConfig, ports: DiscoveryP
     let step = "Practice website";
     try {
       counts.sites++;
-      const { pages, visited } = await readPractice(domain, ports.readPage, ports.brain ? 6 : 9);
+      const { pages, visited } = await readPractice(domain, ports.readPage, ports.brain ? 6 : 9,
+        ports.contacts ? office.officeUrl : undefined);
       const input = { domain, industry, minClinicians, pages, city: office.city, state: office.state };
       if (!ports.brain && !listsCity(pages, office.city, office.state)) { hold("Practice location unconfirmed"); continue; }
       step = "Owner research";
-      const profile = ports.brain
-        ? await investigate({ ...input, market, company: listing.company }, ports.brain, ports.readPage, visited)
-        : findExpertEvidence(input);
+      const official = ports.contacts && office.street ? await ports.contacts.npi(office) : null;
+      const profile = await (async () => {
+        if (ports.brain) return investigate({ ...input, market, company: listing.company },
+          ports.brain, ports.readPage, visited, ports.contacts, official);
+        if (!ports.contacts) return findExpertEvidence(input);
+        const candidate = selectOwner(input, official);
+        return candidate.ok ? resolveContact(candidate, ports.contacts) : candidate;
+      })();
       if (profile.ok === false) { (profile.hold ? hold : skip)(profile.reason); continue; }
       counts.owners++;
       const { email, expert, first_name, credentials, expert_url, scale, growth, serviceUrl } = profile;
       const conflict = exclude(root, email);
       if (conflict) { skip(conflict); continue; }
       step = "Mailbox verification";
-      const result = mailbox.safeParse(await ports.verify(email));
-      if (!result.success || result.data.data.email.toLowerCase() !== email ||
-          result.data.data.verification.date > date ||
-          Date.parse(date) - Date.parse(result.data.data.verification.date) > 30 * 86400000) {
-        skip("No verified company email"); continue;
+      let verification: string;
+      if (ports.contacts) {
+        const result = await ports.contacts.verify(email);
+        if (!result.ok) { hold(result.reason); continue; }
+        verification = result.source;
+      } else {
+        const result = mailbox.safeParse(await ports.verify(email));
+        if (!result.success || result.data.data.email.toLowerCase() !== email ||
+            result.data.data.verification.date > date ||
+            Date.parse(date) - Date.parse(result.data.data.verification.date) > 30 * 86400000) {
+          skip("No verified company email"); continue;
+        }
+        verification = "Hunter | valid | " + result.data.data.verification.date;
       }
       counts.verified++;
       step = "Search measurements";
       const scan = await scanVisibility({ domain, company: listing.company, lat: office.lat, lng: office.lng,
         placeId: office.placeId, keyword, market, spacingM, serviceUrl, prompts }, ports.dataforseo);
       const evidence = [config.provider + " | " + office.placeId, profile.evidence,
-        "Hunter | valid | " + result.data.data.verification.date, scan.evidence].join("\n");
+        verification, scan.evidence].join("\n");
       const prospect = { ...listing, expert, first_name, credentials, expert_url, scale, growth,
         email, keyword, checked_on: date, ...scan, evidence };
       const facts: Research = { prospect, ownerConfirmed: true, emailVerified: true,

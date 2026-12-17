@@ -44,6 +44,64 @@ function database() {
 }
 
 describe("server-only research calls", () => {
+  it("requires explicit capped Apify contacts, independently of Maps, without Hunter fallback", async () => {
+    const opts = { ...settings, SALES_APIFY_CONTACTS: "on", SALES_HUNTER_MODE: "off", SALES_MAP_SOURCE: "dataforseo" };
+    expect(serverSettings.safeParse({ ...opts, APIFY_TOKEN: undefined }).success).toBe(false);
+    expect(serverSettings.safeParse({ ...opts, SALES_APIFY_CONTACTS: "true" }).success).toBe(false);
+    expect(serverSettings.safeParse({ ...opts, SALES_HUNTER_MODE: "free" }).success).toBe(false);
+    const cfg = serverSettings.parse(opts);
+    expect(cfg).not.toHaveProperty("HUNTER_API_KEY");
+    const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json([{ status: "no_match" }]));
+    const config = { ...exampleConfig, provider: "dataforseo" as const };
+    const setup = (limit: number) => providers(cfg, config, checkpoints(database(), date, {}, limit), request);
+    expect(() => setup(100000)).toThrow("Insufficient");
+    const api = setup(500000);
+    expect(api.contacts).toBeDefined();
+    expect(await api.contacts!.find(owner)).toBeNull();
+    await expect(api.brain.find(owner)).rejects.toThrow("disabled");
+    await expect(api.verify("ada@example.test")).rejects.toThrow("disabled");
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(String(request.mock.calls[0][0])).toContain("api.apify.com/v2/actors/getprospect~decision-maker-finder");
+    expect(JSON.stringify(request.mock.calls)).not.toContain(settings.HUNTER_API_KEY);
+  });
+
+  it("checks a labelled public source only after a clean miss, with no snippet retention or Hunter fallback", async () => {
+    const opts = { ...settings, SALES_APIFY_CONTACTS: "on", SALES_HUNTER_MODE: "off",
+      SALES_PUBLIC_CONTACT_SEARCH: "on", SALES_MAP_SOURCE: "dataforseo" };
+    expect(serverSettings.safeParse({ ...opts, SALES_APIFY_CONTACTS: "off" }).success).toBe(false);
+    const source = { type: "organic", title: "Interview with Ada Brooks, PT", url: "https://radio.example/interviews/123",
+      description: "Transcript and private extra text. Email: ada@example.test" };
+    const miss = { input_company: owner.domain, status: "no_match", message: "No results" };
+    const run = async (items: unknown[], first: unknown = [miss]) => {
+      const store = database();
+      const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(first))
+        .mockResolvedValueOnce(Response.json({ cost: 0.002, status_code: 20000, tasks_error: 0,
+          tasks: [{ status_code: 20000, result: [{ keyword: '"Ada Brooks" "@example.test"', location_code: 2840,
+            language_code: "en", type: "organic", items }] }] }));
+      const ledger = checkpoints(store, date, {}, 500000);
+      const api = providers(serverSettings.parse(opts), exampleConfig, ledger, request);
+      const found = await api.contacts!.find(owner);
+      expect(await api.contacts!.find(owner)).toEqual(found);
+      expect(JSON.stringify(store.mock.calls)).not.toMatch(/private extra text|Ada Brooks|interviews|No results/);
+      return { found, request, ledger };
+    };
+    const hit = await run([source]);
+    expect(hit.found).toEqual({ email: "ada@example.test", origin: "radio.example" });
+    expect(hit.request).toHaveBeenCalledTimes(2);
+    expect(hit.request.mock.calls[1][0]).toBe("https://api.dataforseo.com/v3/serp/google/organic/live/advanced");
+    expect(hit.ledger.stats().reservedUsd).toBe(0.035);
+    for (const patch of [{ title: "Jane Brooks" }, { description: "Email: admin@example.test" },
+      { description: "Email: ada@example.test and other@company.test" }, { description: "Former owner. Email: ada@example.test" },
+      { description: "Email: ada@example.test.xyz" }, { is_paid: true }, { url: "javascript:example" }])
+      expect((await run([{ ...source, ...patch }])).found).toBeNull();
+    expect((await run([source, { ...source, description: "Email: abrooks@example.test" }])).found).toBeNull();
+    for (const invalid of [[], [{ ...miss, input_company: "other.test" }], [{ ...miss, email: "ada@example.test" }]]) {
+      const blocked = await run([source], invalid);
+      expect(blocked.found).toBeNull();
+      expect(blocked.request).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it("requires a valid campaign date, credentials and bounded allowance", async () => {
     expect(serverSettings.safeParse({ ...settings, SALES_MAX_USD: "5.01" }).success).toBe(false);
     expect(serverSettings.safeParse({ ...settings, APIFY_TOKEN: undefined }).success).toBe(false);

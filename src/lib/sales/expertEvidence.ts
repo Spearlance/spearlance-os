@@ -6,13 +6,16 @@ type Evidence = {
   ok: true; expert: string; first_name: string; credentials: string; expert_url: string;
   scale: string; growth: string; email: string; serviceUrl: string; evidence: string;
 } | { ok: false; reason: string; hold?: boolean };
-type PracticeInput = {
+export type PracticeInput = {
   domain: string; industry: string; pages: SitePage[]; minClinicians: number; city?: string; state?: string;
 };
 
 // Restricted to public practice pages. The worker independently checks network destinations.
 const team = /(?:^|[/-])(?:about|team|staff|therapists|providers|leadership|owner|founder|bio|dpt)(?:[/-]|$)/i;
-const careers = /(?:^|[/-])(?:careers?|jobs?|openings|join-our-team|hiring)(?:[/-]|$)/i;
+// Only public directory links with a narrow name or credential pattern.
+const shortBio = /^\/(?:[a-z]{2,32}-[a-z]|users\/[a-z]{2,32}-[a-z]{2,40}-(?:pt|dpt|mpt|dc)(?:-[a-z]{2,8}){0,3})\/?$/i;
+const officePage = /^\/(?:locations?\/[a-z-]{2,65}|the-[a-z-]{2,52}-center|[a-z]{2}\/[a-z-]{2,65}\/\d{1,6}[a-z]?(?:-[a-z0-9]{1,28}){1,7})\/?$/i;
+const careers = /(?:^|[/-])(?:careers?|jobs?|openings|join-(?:the|our)-team|hiring)(?:[/-]|$)/i;
 const therapy = /(?:^|[/-])(?:physical-therapy|physiotherapy)(?:[/-]|$)/i;
 const services = /(?:^|[/-])(?:services|specialties|treatments)(?:[/-]|$)/i;
 const privatePath = /(?:^|[/_-])(?:patients?|clients?|portal|intake|records?|reviews?|testimonials?|forms?|book|pay|login|logout|account|private|admin|register|contact|apply|referral|appointments?|schedule|blog|news)(?:[/_-]|$)/i;
@@ -23,13 +26,18 @@ export function siteUrl(raw: string, domain: string, base?: URL) {
     const url = new URL(raw, base);
     if (url.protocol !== "https:" || url.port || !domain || normalizeDomain(url.hostname) !== domain ||
         !/^\/[a-z0-9_/-]*$/i.test(url.pathname) || url.pathname.includes("//") || privatePath.test(url.pathname)) return;
-    if (url.pathname === "/" || [team, careers, therapy, services].some(pattern => pattern.test(url.pathname))) return url;
+    if (url.pathname === "/" || [team, careers, therapy, services, shortBio, officePage].some(pattern => pattern.test(url.pathname))) return url;
   } catch { /* Ignore malformed links. */ }
 }
 
 // Read static markup only. Never execute a script, follow a form or retain general page text.
-function read(page: SitePage, mode: "facts" | "city" | "links" = "facts") {
+export function read(page: SitePage, mode: "facts" | "city" | "links" = "facts") {
+  const teamLinks = mode === "links" && team.test(new URL(page.url).pathname);
   const links: string[] = [], lines: string[] = [], headings: number[] = [], directory: number[] = [];
+  const captions: number[] = [];
+  const mailLinks: { href: string; text: string }[] = [];
+  const profileLinks: { href: string; lines: string[] }[] = [];
+  const priorityLinks = new Map<string, number>();
   let baseTag = false;
   function visit(node: Html.ChildNode, block: number, depth: number) {
     if (depth > 100) return;
@@ -48,19 +56,45 @@ function read(page: SitePage, mode: "facts" | "city" | "links" = "facts") {
     if (mode === "facts" && /^(header|footer)$/.test(tag)) return;
     const href = attr("href");
     if (tag === "base" && href) baseTag = true;
-    if (tag === "a" && href && attr("download") === undefined) links.push(href);
-    if (mode !== "links" && /^(body|main|header|footer|address|h[1-6]|p|li|div|section|article)$/.test(tag)) {
+    if (tag === "a" && href && attr("download") === undefined) {
+      links.push(href);
+      if (/^mailto:/i.test(href)) mailLinks.push({ href,
+        text: node.childNodes.map(child => "value" in child ? child.value : "").join("").trim() });
+    }
+    const from = links.length;
+    const start = lines.length;
+    if (/^(body|main|header|footer|address|h[1-6]|p|li|div|section|article|figure|figcaption)$/.test(tag)) {
       block = lines.push("") - 1;
       if (tag === "h1") headings.push(block);
+      if (tag === "figcaption") captions.push(block);
       if (/^h[2-6]$/.test(tag)) directory.push(block);
     }
     if (tag === "br" && block >= 0) lines[block] += mode === "city" ? ", " : " ";
     for (const child of node.childNodes) visit(child, block, depth + 1);
+    if (mode === "facts" && tag === "a" && href && attr("download") === undefined &&
+        lines.length - start <= 5 && lines.length > start) {
+      profileLinks.push({ href, lines: lines.slice(start).map(s => s.replace(/\s+/g, " ").trim()).filter(Boolean) });
+    }
+    // Use the role beside a staff card to prioritize a visit, never as evidence
+    // of ownership. Larger multi-person containers cannot promote every link.
+    if (teamLinks && /^(figure|li|article|div)$/.test(tag) && links.length > from && links.length - from <= 3 &&
+        links.slice(from).every(href => href === links[from]) &&
+        lines.length - start < 10) {
+      const card = lines.slice(start).join(" ").replace(/\s+/g, " ");
+      const target = links[from];
+      if (card.length < 360 && /\b(?:marketing|owner|founder)\b/i.test(card)) {
+        const rank = /\bmarketing\b/i.test(card) ? -2 : -1;
+        priorityLinks.set(target, Math.min(priorityLinks.get(target) ?? 0, rank));
+      }
+    }
   }
   for (const node of parse(page.html).childNodes) visit(node, -1, 0);
-  if (baseTag && mode === "links") links.length = 0;
+  if (baseTag) {
+    if (mode === "links") links.length = 0;
+    profileLinks.length = 0;
+  }
   const text = lines.map(s => s.replace(/\s+/g, " ").trim());
-  return { links, lines: text.filter(Boolean), headings: headings.map(i => text[i]), directory: directory.map(i => text[i]) };
+  return { links, mailLinks, profileLinks, priorityLinks, captions: captions.map(i => text[i]), lines: text.filter(Boolean), headings: headings.map(i => text[i]), directory: directory.map(i => text[i]) };
 }
 
 // Corroborate the listing with an address or a local service heading.
@@ -81,23 +115,29 @@ export function listsCity(pages: SitePage[], city: string, state?: string): bool
 }
 
 /** Prioritize profiles, growth evidence and service pages ahead of broad indexes. */
-export function researchLinks(home: SitePage): string[] {
+export function rankedLinks(home: SitePage) {
   const domain = normalizeDomain(home.url);
   const base = siteUrl(home.url, domain);
   if (!base) return [];
   const ranked = new Map<string, number>();
   const seen = new Set<number>();
-  for (const href of read(home, "links").links) {
+  const { links, priorityLinks } = read(home, "links");
+  for (const href of links) {
     const url = siteUrl(href, domain, base);
     if (!url || url.pathname === "/" || url.pathname === base.pathname || ranked.has(url.href)) continue;
     const path = url.pathname;
-    const priority = careers.test(path) ? 1 : therapy.test(path) ? 2 :
-      team.test(path) && /\/(?:[^/]+\/)+[^/]+-[^/]+\/?$|owner|founder|dpt/i.test(path) ? 0 : team.test(path) ? 3 : 4;
+    if (shortBio.test(path) && !team.test(base.pathname)) continue;
+    const priority = priorityLinks.get(href) ?? (shortBio.test(path) ? 0 : careers.test(path) ? 1 : therapy.test(path) ? 2 :
+      team.test(path) && /\/(?:[^/]+\/)+[^/]+-[^/]+\/?$|owner|founder|dpt/i.test(path) ? 0 : team.test(path) ? 3 : 4);
     // A long team directory must not crowd out the careers and service pages.
     ranked.set(url.href, seen.has(priority) ? priority + 5 : priority);
     seen.add(priority);
   }
-  return [...ranked].sort((a, b) => a[1] - b[1]).slice(0, 8).map(([url]) => url);
+  return [...ranked].sort((a, b) => a[1] - b[1]).slice(0, 8);
+}
+
+export function researchLinks(home: SitePage): string[] {
+  return rankedLinks(home).map(([url]) => url);
 }
 
 type SiteFacts = ReturnType<typeof read> & { url: URL };
@@ -183,8 +223,17 @@ function scaleEvidence(pages: SiteFacts[], min: number) {
       const clinician = title.exec(line);
       if (clinician) names.add((clinician[1] + " " + clinician[3]).toLowerCase());
     }
-    if (names.size >= min) directory = {
-      scale: "The team page lists " + names.size + " distinct physical therapists.", source: page.url.href,
+    // Many staff pages use a figure and a credentialed caption for each
+    // therapist. Do not add these to the headings or count assistants.
+    const cards = new Set<string>();
+    for (const caption of page.captions) {
+      const person = /^(?:Dr\.? )?([A-Z][a-z'-]{1,34}) (?:[A-Z]\. )?([A-Z](?:\.|[a-z'-]{1,44})),? (?:PT|DPT|MPT)(?=,|$| \|)/.exec(caption);
+      if (person && !/\b(?:assistant|student|former|retired)\b/i.test(caption))
+        cards.add((person[1] + " " + person[2]).toLowerCase());
+    }
+    const count = Math.max(names.size, cards.size);
+    if (count >= min) directory = {
+      scale: "The team page lists " + count + " distinct physical therapists.", source: page.url.href,
     };
   }
   return directory;
@@ -248,6 +297,23 @@ export function practiceCandidate(input: PracticeInput, recovery: boolean) {
     });
     if (conflict) return fail("Conflicting owner evidence", true);
   }
+  return qualifyPractice(input, { ...owner, last_name, email }, pages);
+}
+
+// A different source of ownership evidence must still clear the identical
+// scale, hiring and location-specific service checks before a paid lookup.
+export function qualifyPractice(input: PracticeInput, selected: {
+  first_name: string; last_name: string; expert: string; expert_url: string;
+  credentials: string; email?: string;
+}, existing?: SiteFacts[]) {
+  const fail = (reason: string, hold?: boolean): Extract<Evidence, { ok: false }> =>
+    hold ? { ok: false, reason, hold } : { ok: false, reason };
+  const { last_name, email, ...owner } = selected;
+  const domain = normalizeDomain(input.domain);
+  const pages = existing ?? input.pages.flatMap(page => {
+    const url = siteUrl(page.url, domain);
+    return url ? [{ url, ...read(page) }] : [];
+  });
   const size = scaleEvidence(pages, input.minClinicians);
   if (!size) return fail("Practice team size unconfirmed or below minimum");
   const jobs = pages.find(p => careers.test(p.url.pathname) && p.lines.some(s => opening.test(s))
@@ -267,5 +333,6 @@ export function practiceCandidate(input: PracticeInput, recovery: boolean) {
 export function findExpertEvidence(input: PracticeInput): Evidence {
   const result = practiceCandidate(input, false);
   if (result.ok === false) return result;
+  if (!result.email) return { ok: false, reason: noProfile };
   return { ok: true, ...result.facts, email: result.email };
 }

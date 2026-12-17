@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { listsCity, practiceCandidate, researchLinks, siteUrl, type SitePage } from "./expertEvidence";
+import { resolveContact, selectOwner, type ContactResearch, type Official } from "./decisionMaker";
 import { recoverOwner, type OwnerRequest } from "./ownerRecovery";
 import { applyEditorial, editorialOptions } from "./editorial";
 import type { Decision } from "./outreach";
@@ -18,19 +19,22 @@ const incomplete = (reason: string) => ({ ok: false as const, hold: true, reason
 // site and a found-only search for an independently established owner.
 export async function investigate(input: Parameters<typeof recoverOwner>[0] & {
   company: string; market: string; city: string; state: string;
-}, brain: Brain, readPage: (url: string, domain: string) => Promise<SitePage>, visited: Set<string>) {
+}, brain: Brain, readPage: (url: string, domain: string) => Promise<SitePage>, visited: Set<string>,
+  contacts?: ContactResearch, official: Official | null = null) {
   const { pages, domain, company, market, city, state } = input;
   let reads = 0;
   for (let turn = 0; turn <= 3; turn++) {
     const location = listsCity(pages, city, state);
-    const candidate = location ? practiceCandidate(input, true) : incomplete("Practice location unconfirmed");
-    if (candidate.ok && candidate.email) return recoverOwner(input, brain.find);
+    const candidate = !location ? incomplete("Practice location unconfirmed")
+      : contacts ? selectOwner(input, official) : practiceCandidate(input, true);
+    if (candidate.ok && candidate.email)
+      return contacts ? resolveContact(candidate, contacts) : recoverOwner(input, brain.find);
     const reason = candidate.ok ? "Confirmed owner lacks a direct published email" : candidate.reason;
     const links = [...new Set(pages.flatMap(researchLinks))].filter(link =>
       !visited.has(link) && siteUrl(link, domain)).slice(0,24);
     const remaining = 6 - reads;
     const options = remaining > 0 && turn < 3 ? links : [];
-    const canFindEmail = candidate.ok && brain.finderEnabled !== false;
+    const canFindEmail = candidate.ok && (!!contacts || brain.finderEnabled !== false);
     if (!canFindEmail && !options.length)
       return candidate.ok ? incomplete("No direct address on site and email lookup disabled") : candidate;
     const response = route.safeParse(await brain.decide({
@@ -42,7 +46,10 @@ export async function investigate(input: Parameters<typeof recoverOwner>[0] & {
     const { action, indices } = response.data;
     if (action !== "inspect" && indices.length) return invalid;
     if (action === "hold") return incomplete(reason);
-    if (action === "find") return canFindEmail ? recoverOwner(input, brain.find) : invalid;
+    if (action === "find") {
+      if (!canFindEmail || !candidate.ok) return invalid;
+      return contacts ? resolveContact(candidate, contacts) : recoverOwner(input, brain.find);
+    }
     if (!indices.length || indices.length > remaining || new Set(indices).size !== indices.length ||
         indices.some(i => !options[i])) return invalid;
     for (const index of indices) {

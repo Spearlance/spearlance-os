@@ -4,7 +4,7 @@ import { AutomationPreview } from "./AutomationPreview";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("compares both owner lookup outcomes offline and preserves the campaign on return", async () => {
+it("only drafts after both simulated mailbox checks pass and preserves the campaign on return", async () => {
   const network = vi.fn();
   vi.stubGlobal("fetch", network);
   render(<AutomationPreview />);
@@ -16,14 +16,30 @@ it("compares both owner lookup outcomes offline and preserves the campaign on re
   expect(draft.textContent).toContain("Hey Leah,");
   expect(draft.textContent).toContain("Less than a mile south");
   expect(draft.textContent).toContain("Reply “yes”");
-  expect(draft.textContent).not.toMatch(/Hunter|https?:|@|\.example/);
-  expect(replay.getByText(/Hunter matched/)).toBeTruthy();
-  fireEvent.click(replay.getByRole("button", { name: "No public source" }));
-  expect(await replay.findByText("No corroborated direct owner email")).toBeTruthy();
+  expect(draft.textContent).not.toMatch(/Hunter|Apify|GetProspect|PNDA|PomLabs|https?:|@|\.example/);
+  expect(replay.getByText(/GetProspect matched/)).toBeTruthy();
+  expect(replay.getByText(/PomLabs and PNDA both accepted/)).toBeTruthy();
+  expect(replay.queryByText(/Hunter/)).toBeNull();
+
+  for (const [label, reason, detail] of [
+    ["Checks disagree", "Mailbox checks disagree", /PNDA rejected/],
+    ["Catch-all domain", "Catch-all domain", /domain accepts any address/],
+  ] as const) {
+    fireEvent.click(replay.getByRole("button", { name: label }));
+    expect(await replay.findByText(reason, { selector: "p" })).toBeTruthy();
+    expect(replay.getByRole("button", { name: label, pressed: true })).toBeTruthy();
+    expect(replay.getByText(detail)).toBeTruthy();
+    expect(replay.getByText(/stopped before running a search report/)).toBeTruthy();
+    expect(replay.queryByLabelText("Replay email")).toBeNull();
+  }
+
+  fireEvent.click(replay.getByRole("button", { name: "No email found" }));
+  expect(await replay.findByText("No matching direct business email")).toBeTruthy();
+  expect(replay.getByText(/GetProspect found no address/)).toBeTruthy();
   expect(replay.getByText(/stopped before mailbox verification/)).toBeTruthy();
   expect(replay.queryByLabelText("Replay email")).toBeNull();
-  expect(replay.queryByText(/Hunter matched/)).toBeNull();
-  fireEvent.click(replay.getByText("Public source found"));
+  expect(replay.queryByText(/PomLabs|PNDA/)).toBeNull();
+  fireEvent.click(replay.getByText("Both checks pass"));
   expect(await replay.findByLabelText("Replay email")).toBeTruthy();
   fireEvent.click(replay.getByText("Back to simulation"));
   expect(screen.getByText("Resume simulation")).toBeTruthy();

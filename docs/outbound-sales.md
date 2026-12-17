@@ -12,19 +12,38 @@ The Concord physical therapy example in `src/lib/sales/therapyCampaign.ts` reque
 
 ### How Eve participates
 
-Use **Eve replay** for a scripted comparison of a published match and a missing source. The example runs entirely in the browser. In the Dev worker, the server contacts the separate [Sales Eve app](../tools/sales-agent/README.md). The fulfillment agent, its tools, client accounts and conversations stay separate.
+Use **Eve replay** to compare four simulated Apify outcomes. Matching mailbox checks can produce a draft. An absent address, a disagreement or a catch-all stops the replay before visibility measurements. The example runs entirely in the browser. In the Dev worker, the server contacts the separate [Sales Eve app](../tools/sales-agent/README.md). The fulfillment agent, its tools, client accounts and conversations stay separate.
 
 The worker checks up to six static pages first. If evidence is missing, Eve can select up to three new links per round, within a total of six additional reads. The worker enumerates allowed practice links and checks every destination. Each question contains the practice, market, reason and eligible path names. Public bio slugs can contain names. Raw pages, mailbox details, client data and provider credentials stay out of Eve. Treat company names and paths as untrusted inputs.
 
-A practice must have an office match, one credentialed current owner, at least five clinicians, an active physical therapist opening and a relevant service page. Hiring and team size are proxies for growth and scale. Revenue is unknown. The worker looks for a direct address on the owner's profile first. Only in the optional free mode can Eve request a [Hunter published match](https://hunter.io/api-documentation/v2#email-finder-found) after all other checks pass. Require the same name, same domain, score of at least 90, a public source still listing the address and valid status. Inferred addresses, shared inboxes, ambiguous owners and catch-all domains stay out. A separate, time-limited mailbox check is mandatory before measuring search visibility.
+A practice must have an office match, a credentialed owner, at least five clinicians, an active physical therapist opening and a relevant service page. Hiring and team size are signals of growth and scale. Revenue remains unknown. These checks precede paid contact lookups. A contact whose mailbox worked in a separate test can still fail the campaign screen.
+
+In Apify contact mode the worker prioritizes links on staff cards that mention marketing or ownership. It can follow a matching office page from Maps after removing tracking parameters. Each destination must pass the same-host, public HTTPS, robots and size checks. An owner who also directs marketing can resolve competing owner roles. A last initial requires a dedicated bio with a matching first-name address. Never expand an initial. A founder story or a marketing title alone cannot establish current clinical ownership.
+
+When the listing includes a street, the server can also check the [CMS NPI Registry](https://npiregistry.cms.hhs.gov/api-page). Require one active organization matching the practice name or registered business name and exact office, including suite. The official must explicitly be an owner. Match the name and clinical credentials against a dedicated bio or linked staff card. The registry supports an ownership claim and cannot establish current licensure. The free lookup uses the existing zero-cost decision checkpoint.
 
 A report uses nine Maps searches spaced 1.4 km apart, one organic page check and three ChatGPT questions. Eve selects an opening, measured finding and matching recommendation from the options for that practice. The worker rejects unsupported choices and rebuilds text from verified measurements. It stores choices in private evidence and checks them again when a draft is opened or exported. A changed finding or recommendation invalidates the selection and restores the normal draft. A failed editorial decision holds the practice. No model-generated HTML, link or arbitrary claim is accepted.
 
 ### Contact costs
 
-Hunter is off by default, even if a key is present. In this mode the Dev worker can discover businesses and research public practice websites. The current worker has no other mailbox verifier. Addresses remain on hold and no visibility report, draft or sender import is produced for them. Discovery and Eve decisions still use their own allowances. The browser and CLI examples use simulated contacts.
+Contact lookups are disabled by default. Merely setting a Maps token or Hunter key never enables contact research. Choose either Apify contacts or Hunter free mode for a Dev run. The worker rejects combining them. With both off, discovery and Eve can still consume their allowances, but unverified addresses stop before the visibility report and draft.
 
-In optional free mode, the server checks [Hunter account information](https://hunter.io/api-documentation/v2#account-information) inside each new contact step before sending the owner's details. It requires the Free plan and a shared credit pool of at most 50. Require 1.5 credits left for Finder including the separate verification allowance. Require 0.5 before each verification. No balance, inconsistent data, a paid plan, a larger pool, split quotas or a failed check holds the contact. Finder's included status lacks the detailed mailbox checks the worker requires. A completed lookup replays without another account check or credit use.
+With Apify enabled, use the direct practice address from the public profile first. Otherwise Eve can request [GetProspect](https://apify.com/getprospect/decision-maker-finder). The server sends one practice domain with a bounded list of job titles. It requires an exact match to a known full name and domain, a relevant current title and a direct business email. Ambiguous results, personal addresses, unrelated parent companies and shared mailboxes stay on hold. No actor can confer ownership.
+
+An optional [DataForSEO organic search](https://docs.dataforseo.com/v3/serp/google/organic/live/advanced/) can follow a single explicit GetProspect no-match for that domain. It sends the public owner name and practice domain in a quoted search. The result title must name the person and the description must label one direct address. The worker keeps the candidate and source host, discards snippets and never visits result links. Multiple distinct candidates, conflicting rows and errors stop the lookup.
+
+Check exclusions before verifying the address with both [PomLabs](https://apify.com/pomlabs/email-verifier) and [PNDA](https://apify.com/pnda/email-verifier). Only matching positive responses for the same address advance. Check the result date when available and bind both receipts to one UTC day. Missing checks, catch-all domains, inconclusive responses and disagreements produce holds. SMTP checks cannot guarantee delivery or establish who reads an inbox. No emails are sent.
+
+| Step | Reservation per practice |
+| --- | ---: |
+| GetProspect, only if needed | $0.030 |
+| Optional public search, only after no match | $0.005 |
+| PomLabs | $0.005 |
+| PNDA | $0.010 |
+
+Each Apify call sets its own maximum charge. The first verifier consumes one daily verification slot. The second reserves spend separately. Both steps can replay from the Dev ledger independently. The full contact path reserves up to $0.05 per practice before discovery, Eve, visibility and hosting costs. These figures describe the worker’s spending controls.
+
+In optional Hunter free mode the server can request a [published match](https://hunter.io/api-documentation/v2#email-finder-found) with current public attribution, a score of at least 90 and a separate verifier. The server checks [Hunter account information](https://hunter.io/api-documentation/v2#account-information) inside each new contact step before sending the owner's details. It requires the Free plan and a shared credit pool of at most 50. Require 1.5 credits left for Finder including the separate verification allowance. Require 0.5 before each verification. No balance, inconsistent data, a paid plan, a larger pool, split quotas or a failed check holds the contact. Finder's included status lacks the detailed mailbox checks the worker requires. A completed lookup replays without another account check or credit use.
 
 The balance check is a snapshot. No plan changes, purchase of credits or automatic top-ups are part of this integration. A blocked check records a hold for the day. The internal reservation remains in the conservative budget even if Hunter consumed zero credits. Do not change providers in the middle of a UTC run.
 
@@ -51,6 +70,8 @@ Use the Dev migrations in Rollout below. Keep this mode disabled until the serve
 | `SALES_DEV_SECRET` | Server key for the Dev project pinned in `scripts/sales/devResearch.ts`. The outbound feature must also be enabled. |
 | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Visibility checks and optional Maps discovery. |
 | `SALES_MAP_SOURCE` | Use `dataforseo` or `apify`. Apify also requires `APIFY_TOKEN`. |
+| `SALES_APIFY_CONTACTS` | Set to `on` to enable registry checks, GetProspect and both verifiers. Requires a server-only `APIFY_TOKEN` even with DataForSEO Maps. Defaults to `off`. |
+| `SALES_PUBLIC_CONTACT_SEARCH` | Optional `on` only with Apify contacts. Permits one quoted name and domain search after an explicit no-match. Defaults to `off`. |
 | `SALES_HUNTER_MODE` | Defaults to `off`. Only `free` opts in. In free mode supply `HUNTER_API_KEY` on the worker only. |
 | `SALES_EVE_URL`, `SALES_EVE_BEARER` | Private HTTPS origin without a trailing slash, or loopback during local development, and a dedicated bearer shared with the Sales app. Configure the model key only on the Sales app. |
 | `SALES_EVE_MICROS` | Positive integer allowance for each decision in millionths of one US dollar. |
@@ -163,4 +184,5 @@ Before adding a discovery or reporting component, check GitHub for existing impl
 | [Eve](https://github.com/vercel/eve) | Use a separate authenticated app for bounded research and writing decisions. Mock sessions exercise the HTTP contract without a model key. |
 | [parse5](https://github.com/inikulin/parse5) | Parse static pages without running scripts. A bounded reader limits links, response size and host access. |
 | [Apify JavaScript client](https://github.com/apify/apify-client-js) and [DataForSEO TypeScript client](https://github.com/dataforseo/TypeScriptClient) | Use fixed REST endpoints for the limited pilot operations so each paid request maps to a reservation with no automatic retries. Cap the Apify run separately. |
-| [Crawlee](https://github.com/apify/crawlee), [Cheerio](https://github.com/cheeriojs/cheerio) and [Google Maps Scraper](https://github.com/gosom/google-maps-scraper) | Revisit if coverage requires a browser or a larger crawl. The current pilot uses static pages and provider APIs. |
+| [Crawlee](https://github.com/apify/crawlee), [Cheerio](https://github.com/cheeriojs/cheerio) and [Google Maps Scraper](https://github.com/gosom/google-maps-scraper) | Crawlee and Cheerio helped test contact extraction. The worker reuses its existing static parser and bounded reader. No second crawler or separate paid contact scraper is required. |
+| [NPI Lookup](https://github.com/aarondutton-grc/nppes-npi-lookup) and [Extruct](https://github.com/scrapinghub/extruct) | Tested registry and structured data coverage. The worker uses the CMS API directly and checks visible staff evidence. Metadata alone cannot authorize a contact. |

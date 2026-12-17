@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { ContactHold, StopResearch, type DiscoveryConfig, type DiscoveryPorts } from "../../src/lib/sales/runDiscovery";
 
+import { apifyContacts, apifyContactMicros } from "./apifyContacts";
+import { publicContact, publicSearchMicros } from "./publicContact";
+import { npiProvider } from "./npi";
 import { eveClient } from "./eve";
 import type { Checkpoints } from "./checkpoints";
 import type { Brain } from "../../src/lib/sales/salesBrain";
@@ -57,19 +60,32 @@ const creditHold = { creditHold: true } as const;
 
 export const serverSettings = z.object({
   SALES_DEV_SECRET: apiKey, DATAFORSEO_LOGIN: apiKey, DATAFORSEO_PASSWORD: apiKey,
+  SALES_PUBLIC_CONTACT_SEARCH: z.enum(["off", "on"]).optional(),
+  SALES_APIFY_CONTACTS: z.enum(["off", "on"]).optional(),
   SALES_MAP_SOURCE: z.enum(["apify", "dataforseo"]), APIFY_TOKEN: apiKey.optional(),
   SALES_EVE_URL: apiKey, SALES_EVE_BEARER: z.string().trim().min(32),
   SALES_EVE_MICROS: z.coerce.number().int().positive().max(1e6),
   SALES_RESEARCH_DATE: z.string().date(),
   SALES_MAX_USD: z.coerce.number().positive().max(5), SALES_STATE_DIR: apiKey,
-}).refine(s => s.SALES_MAP_SOURCE !== "apify" || !!s.APIFY_TOKEN).and(hunterMode);
+}).and(hunterMode).refine(s => {
+  if (s.SALES_PUBLIC_CONTACT_SEARCH === "on" && s.SALES_APIFY_CONTACTS !== "on") return false;
+  if (s.SALES_APIFY_CONTACTS === "on") return !!s.APIFY_TOKEN && s.SALES_HUNTER_MODE === "off";
+  return s.SALES_MAP_SOURCE !== "apify" || !!s.APIFY_TOKEN;
+});
 
 export function providers(settings: z.infer<typeof serverSettings>, config: DiscoveryConfig,
-  ledger: Checkpoints, fetcher = fetch): Pick<DiscoveryPorts, "dataforseo" | "apify" | "verify" | "hasCapacity"> & { brain: Brain } {
+  ledger: Checkpoints, fetcher = fetch): Pick<DiscoveryPorts, "dataforseo" | "apify" | "verify" | "hasCapacity" | "contacts"> & { brain: Brain } {
   const basic = Buffer.from(settings.DATAFORSEO_LOGIN + ":" + settings.DATAFORSEO_PASSWORD).toString("base64");
   const decide = eveClient(settings.SALES_EVE_URL, settings.SALES_EVE_BEARER, fetcher);
   const hunter = settings.SALES_HUNTER_MODE === "free" ? settings : null;
-  const allowance = hunter ? hunter.SALES_VERIFICATION_MICROS + settings.SALES_EVE_MICROS +
+  const enabled = settings.SALES_APIFY_CONTACTS === "on";
+  if (enabled && (!settings.APIFY_TOKEN || hunter)) throw new StopResearch("Invalid contact provider settings.");
+  const published = settings.SALES_PUBLIC_CONTACT_SEARCH === "on"
+    ? publicContact(ledger, task => json("https://api.dataforseo.com" + organicPath, { Authorization: "Basic " + basic }, [task]))
+    : undefined;
+  const apify = enabled ? apifyContacts(settings.APIFY_TOKEN!, ledger, fetcher, () => settings.SALES_RESEARCH_DATE, published) : null;
+  const contactReserve = apify ? apifyContactMicros : hunter?.SALES_VERIFICATION_MICROS ?? 0;
+  const allowance = contactReserve ? contactReserve + (published ? publicSearchMicros : 0) + settings.SALES_EVE_MICROS +
     9 * rates.get(mapPath)! + rates.get(organicPath)! + config.prompts.length * rates.get(chatPath)! : 0;
   let verified = 0;
   const discoveryReserve = config.provider === "apify" ? Math.ceil(config.maxApifyUsd * 1e6) : rates.get(mapPath)!;
@@ -116,6 +132,15 @@ export function providers(settings: z.infer<typeof serverSettings>, config: Disc
   }
   return {
     hasCapacity: () => verified < config.campaign.dailyLimit,
+    contacts: apify ? {
+      npi: npiProvider(ledger, fetcher),
+      find: apify.find,
+      async verify(email) {
+        if (verified >= config.campaign.dailyLimit) throw new ContactHold("Research limit reached");
+        verified++;
+        return apify.verify(email);
+      },
+    } : undefined,
     brain: {
       decide: task => ledger.step("eve", task, settings.SALES_EVE_MICROS, () => decide(task)),
       finderEnabled: !!hunter,

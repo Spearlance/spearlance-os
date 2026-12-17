@@ -46,7 +46,8 @@ async function main(args: string[]) {
   const db = devResearch(settings.SALES_DEV_SECRET);
   const date = () => new Date().toISOString().slice(0, 10);
   const ledger = checkpoints(db.checkpoint, settings.SALES_RESEARCH_DATE, {
-    config, version: 2, hunter: settings.SALES_HUNTER_MODE, eve: settings.SALES_EVE_MICROS,
+    config, ...(settings.SALES_APIFY_CONTACTS === "on" ? { version: 3, contact: "apify", publicSearch: settings.SALES_PUBLIC_CONTACT_SEARCH === "on" } : { version: 2 }),
+    hunter: settings.SALES_HUNTER_MODE, eve: settings.SALES_EVE_MICROS,
     ...(settings.SALES_HUNTER_MODE === "free"
       ? { verify: settings.SALES_VERIFICATION_MICROS, find: settings.SALES_FINDER_MICROS } : {}),
   }, Math.floor(settings.SALES_MAX_USD * 1e6));

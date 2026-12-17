@@ -33,7 +33,8 @@ export function exampleProviders(): DiscoveryPorts {
     date: () => date, apify,
     exclusions: async () => ({ clients: ["harbormovement.example"], optedOut: ["southridge.example"], alreadyContacted: [] }),
     async readPage(url, domain) {
-      const first = names[practices.findIndex(p => p[1] === domain)];
+      current = practices.findIndex(p => p[1] === domain);
+      const first = names[current];
       const path = "/team/" + first.toLowerCase() + "-brooks";
       const pages: Record<string, string> = {
         "/": `<main><p>Our team includes 14 licensed physical therapists.</p>

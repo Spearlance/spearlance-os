@@ -5,7 +5,7 @@ import { compareDiscovery, normalizeDomain } from "./discovery";
 export type Place = {
   title: string; website: string; placeId: string; categoryName: string;
   city: string; state: string; totalScore: number; reviewsCount: number;
-  lat: number; lng: number;
+  lat: number; lng: number; street?: string; officeUrl?: string;
 };
 
 type Search = {
@@ -33,7 +33,7 @@ const states: Record<string, string> = {
 };
 
 const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
-function stateCode(s: string) {
+export function stateCode(s: string) {
   return Object.keys(states).find(code => key(s) === key(code) || key(s) === key(states[code]));
 }
 
@@ -49,7 +49,7 @@ const name = z.string().trim().min(1).max(250).regex(/^[^\p{Cc}\p{Cf}<>@{}]+$/u)
 const coordinates = z.object({ lat: z.number().min(-85).max(85), lng: z.number().min(-180).max(180) })
   .refine(point => point.lat !== 0 || point.lng !== 0);
 const listing = z.object({
-  title: name, website: z.string(), placeId: z.string().regex(/^[\w-]+$/),
+  title: name, street: name.optional().catch(undefined), website: z.string(), placeId: z.string().regex(/^[\w-]+$/),
   categoryName: name, city: name, state: name, countryCode: z.literal("US"),
   totalScore: z.number().min(1).max(5), reviewsCount: z.number().int().positive().safe(),
   location: coordinates,
@@ -98,11 +98,27 @@ async function dataForSeoRows(search: Search, call: Providers["dataforseo"]) {
     if (row.domain && row.url && typeof row.domain === "string" && typeof row.url === "string" &&
         normalizeDomain(row.domain) !== normalizeDomain(row.url)) return [];
     return [{
-      title: row.title, website: row.domain || row.url, placeId: row.place_id, categoryName: row.category,
-      city: address.city, state: address.region, countryCode: address.country_code,
+      title: row.title, website: row.url || row.domain, placeId: row.place_id, categoryName: row.category,
+      street: address.address, city: address.city, state: address.region, countryCode: address.country_code,
       totalScore: rating.value, reviewsCount: rating.votes_count, location: { lat: row.latitude, lng: row.longitude },
     }];
   });
+}
+
+// Keep only a public, first-party location path that agrees with the
+// listing. Never reuse arbitrary Maps URLs, queries or tracking parameters.
+function locationLink(row: z.infer<typeof listing>, domain: string, code: string) {
+  if (!domain.startsWith("locations.") || !row.street || !/^https:\/\//i.test(row.website)) return;
+  try {
+    const url = new URL(row.website);
+    const slug = (s: string) => key(s).replace(/ /g, "-");
+    const parts = url.pathname.replace(/\/$/, "").split("/");
+    const street = /^(\d{1,6}[a-z]?) ([a-z0-9]+)/i.exec(row.street);
+    if (!street || parts.length !== 4 || parts[1] !== code.toLowerCase() || parts[2] !== slug(row.city) ||
+        !parts[3].startsWith(slug(street[0]) + "-") || !/^[a-z0-9-]{4,100}$/.test(parts[3]) ||
+        url.username || url.password || url.port || url.hostname !== domain) return;
+    return url.origin + url.pathname;
+  } catch { return; }
 }
 
 export async function findPlaces(input: Search, providers: Providers): Promise<Place[]> {
@@ -126,7 +142,9 @@ export async function findPlaces(input: Search, providers: Providers): Promise<P
     const website = normalizeDomain(row.website);
     if (!website || !getDomain(website, { allowPrivateDomains: true })) continue;
     const { title, placeId, totalScore, reviewsCount } = row;
-    const place = { title, website, placeId, categoryName: input.industry, city, state, totalScore, reviewsCount, lat, lng };
+    const officeUrl = locationLink(row, website, code);
+    const place = { title, website, ...(row.street ? { street: row.street } : {}), ...(officeUrl ? { officeUrl } : {}),
+      placeId, categoryName: input.industry, city, state, totalScore, reviewsCount, lat, lng };
     const previous = places.get(placeId);
     // Keep distinct offices on the same domain. Never guess between conflicting copies of a single place.
     if (previous === undefined) places.set(placeId, place);
