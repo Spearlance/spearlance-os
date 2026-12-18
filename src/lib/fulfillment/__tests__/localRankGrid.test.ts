@@ -7,6 +7,7 @@ import {
   gridKey,
   gridSpots,
   listingHours,
+  townAt,
   locateBusiness,
   matchBusiness,
   measureGrid,
@@ -165,6 +166,20 @@ describe("measuring", () => {
     expect(f.mock.calls.length).toBeLessThanOrEqual(12);
     expect(result.points).toEqual([]);
     expect(result.error?.message).toMatch(/balance/);
+  });
+});
+
+describe("townAt", () => {
+  const at = { lat: 30.3322, lng: -81.6556 };
+  const place = (city: string | null, lat: number, address: string | null) =>
+    item("x", 1, { latitude: lat, longitude: -81.6556, address, address_info: { city, region: "Florida" } });
+  it("is the town of the nearest listing that has one", () => {
+    const far = place("Orange Park", 30.4, "1 A St, Orange Park, FL 32073");
+    expect(townAt(at, [far, place(null, 30.3322, null), place("Jacksonville", 30.34, "2 B St, Jacksonville, FL 32207")])).toBe("Jacksonville, FL");
+    expect(townAt(at, [place("Jacksonville", 30.34, null)])).toBe("Jacksonville, Florida");
+  });
+  it("is left open when nothing is near", () => {
+    expect(townAt(at, [place("Ocala", 29.18, "Ocala, FL 34470")])).toBeNull();
   });
 });
 
