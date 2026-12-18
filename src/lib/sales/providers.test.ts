@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { checkpoints, fingerprint } from "../../../scripts/sales/checkpoints";
-import { devCampaign, providers, serverSettings } from "../../../scripts/sales/providers";
+import { devCampaign, providers, screenProviders, screenSettings, serverSettings } from "../../../scripts/sales/providers";
+import { screenPractices } from "../../../scripts/sales/screen";
 import { agentExample } from "./agentExample";
 import { findPlaces } from "./findPlaces";
 import { collectResearch, researchDecisions, StopResearch, validateCampaign } from "./runDiscovery";
@@ -333,5 +334,120 @@ describe("server-only research calls", () => {
     now = "2001-09-01";
     await expect(worker.step("eve", 1, 5000, perform)).rejects.toThrow("date changed");
     expect(perform).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Public screening without contact providers", () => {
+  const env = {
+    SALES_RESEARCH_DATE: date, SALES_MAX_USD: "0.05", SALES_RESEARCH_ENABLED: "true",
+    SALES_DEV_SECRET: "dev-placeholder", SALES_MAP_SOURCE: "dataforseo",
+    DATAFORSEO_LOGIN: "example", DATAFORSEO_PASSWORD: "private-example",
+  };
+  const domain = "juniper-therapy.example";
+  const office = {
+    type: "maps_search", title: "Juniper Therapy Group", domain, category: "Physical therapist",
+    rating: { rating_type: "Max5", value: 4.9, votes_count: 184 }, latitude: 43.2, longitude: -71.54,
+    address_info: { country_code: "US", city: "Concord", region: "NH", address: "123 Main Street" },
+    place_id: "example-0",
+  };
+  const listing = { status_code: 20000, cost: 0.002,
+    tasks: [{ status_code: 20000, result: [{ type: "maps", items: [office] }] }] };
+  function harness() {
+    const base = exampleProviders();
+    const read = vi.fn(base.readPage);
+    const request = vi.fn<typeof fetch>().mockImplementation(async url => {
+      if (url === "https://api.dataforseo.com" + path) return Response.json(listing);
+      if (String(url).startsWith("https://npiregistry.cms.hhs.gov/api/?"))
+        return Response.json({ results: [], result_count: 0 });
+      throw new Error("Unexpected provider");
+    });
+    const checkpoint = database();
+    const exclusions = vi.fn(base.exclusions);
+    const connect = vi.fn(() => ({ checkpoint, exclusions }));
+    const run = (override = {}) => screenPractices({ ...env, ...override }, read, connect, request);
+    const receipts = () => checkpoint.mock.calls.flatMap(([action, input]) =>
+      action === "finish" ? [input.p_result] : []);
+    return { run, read, request, connect, exclusions, receipts, checkpoint };
+  }
+
+  it("screens a published owner, replays both sources and keeps only the evidence links in the private decision", async () => {
+    const { run, request, receipts, checkpoint } = harness();
+    const stats = await run();
+    expect(stats).toMatchObject({ listings: 1, owners: 1, published: 1, verified: 0, measured: 0,
+      reasons: { "Published owner address needs verification": 1 }, reservedUsd: 0.005 });
+    expect(JSON.stringify(stats)).not.toMatch(/juniper|leah|@/i);
+    expect(receipts()).toContainEqual(expect.objectContaining({
+      domain, outcome: "deferred", evidence: expect.objectContaining({
+        ownerProfile: "https://" + domain + "/team/leah-brooks", publishedAddress: true,
+        pages: expect.arrayContaining(["https://" + domain + "/careers"]),
+      }),
+    }));
+    expect(JSON.stringify(receipts())).not.toMatch(/@|<main>|private-example|dev-placeholder/);
+    expect(checkpoint.mock.calls.filter(([a]) => a === "claim").map(([, p]) => p.p_kind))
+      .toEqual(["dataforseo", ...Array(6).fill("decision")]);
+    expect(await run()).toMatchObject({ replayed: 7, completed: 0 });
+    expect(request.mock.calls.map(([url]) => new URL(String(url)).hostname))
+      .toEqual(["api.dataforseo.com", "npiregistry.cms.hhs.gov"]);
+  });
+
+  it("retains a practice without guessing an address or starting a finder", async () => {
+    const { run, read, request } = harness();
+    const base = exampleProviders();
+    read.mockImplementation(async (url, host) => {
+      const page = await base.readPage(url, host);
+      return { url, html: page.html.replace(/<a href="mailto:.*?<\/a>/, "") };
+    });
+    expect(await run()).toMatchObject({ owners: 1, published: 0, verified: 0, measured: 0,
+      reasons: { "Direct owner address needed": 1 } });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops contact evidence if a suppression is added during the run", async () => {
+    const { run, exclusions, receipts } = harness();
+    exclusions.mockResolvedValueOnce({ clients: [], optedOut: [], alreadyContacted: [] })
+      .mockResolvedValueOnce({ clients: [], optedOut: ["leah@" + domain], alreadyContacted: [] });
+    expect(await run()).toMatchObject({ owners: 0, published: 0, reasons: { "Opted out": 1 } });
+    expect(JSON.stringify(receipts())).not.toMatch(/leah|ownerProfile/);
+  });
+
+  it("refuses mixed or production configurations and stops before paid calls on inaccessible exclusions or pause", async () => {
+    const h = harness();
+    for (const override of [{ SALES_RESEARCH_ENABLED: "false" }, { SALES_EVE_MOCK: "true" }, { VERCEL_TARGET_ENV: "production" },
+      { VERCEL_ENV: "production" }, { SALES_MAP_SOURCE: "apify" }, { SALES_APIFY_CONTACTS: "on" },
+      { SALES_HUNTER_MODE: "free" }, { SALES_PUBLIC_CONTACT_SEARCH: "on" }])
+      await expect(h.run(override)).rejects.toThrow("Dev settings");
+    expect(h.connect).not.toHaveBeenCalled();
+    h.exclusions.mockResolvedValueOnce(null);
+    await expect(h.run()).rejects.toThrow("Exclusion");
+    h.checkpoint.mockRejectedValueOnce(new Error("paused"));
+    await expect(h.run()).rejects.toThrow("Checkpoint");
+    expect(h.request).not.toHaveBeenCalled();
+    expect(h.read).not.toHaveBeenCalled();
+  });
+
+  it("honors a pause between public page reads", async () => {
+    const h = harness();
+    const base = exampleProviders();
+    h.read.mockImplementationOnce(async (url, host) => {
+      h.checkpoint.mockRejectedValueOnce(new Error("paused"));
+      return base.readPage(url, host);
+    });
+    await expect(h.run()).rejects.toThrow("Checkpoint");
+    expect(h.read).toHaveBeenCalledTimes(1);
+    expect(h.request).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes agent, verifier, organic and grid tools unavailable even with leftover credentials", async () => {
+    const { request, checkpoint } = harness();
+    const parsed = screenSettings.parse({ ...env, APIFY_TOKEN: "old", HUNTER_API_KEY: "old", SALES_EVE_BEARER: "old" });
+    for (const field of ["APIFY_TOKEN", "HUNTER_API_KEY", "SALES_EVE_BEARER"]) expect(parsed).not.toHaveProperty(field);
+    const api = screenProviders(parsed, checkpoints(checkpoint, date, {}, 50000), request);
+    expect(api).not.toHaveProperty("brain");
+    expect(api).not.toHaveProperty("contacts");
+    await expect(api.apify()).rejects.toThrow("Unavailable");
+    await expect(api.verify()).rejects.toThrow("Unavailable");
+    await expect(api.dataforseo(path, [{ keyword: "physical therapy near me", depth: 100 }])).rejects.toThrow("Unavailable");
+    await expect(api.dataforseo("/v3/serp/google/organic/live/advanced", [{}])).rejects.toThrow("Unavailable");
+    expect(request).not.toHaveBeenCalled();
   });
 });

@@ -21,6 +21,8 @@ export type DiscoveryPorts = Parameters<typeof findPlaces>[1] & {
   verify: (email: string) => Promise<unknown>;
   brain?: Brain;
   contacts?: ContactResearch;
+  // Public screening stops after evaluating the practice. No finder or verifier.
+  screenOnly?: { npi: ContactResearch["npi"] };
   hasCapacity?: () => boolean;
 };
 
@@ -82,6 +84,9 @@ export function validateCampaign(config: DiscoveryConfig) {
 // No network, persistence or credential access exists outside the injected ports.
 export async function collectResearch(config: DiscoveryConfig, ports: DiscoveryPorts) {
   validateCampaign(config);
+  const screen = ports.screenOnly;
+  if (screen && (ports.contacts || ports.brain || config.provider !== "dataforseo"))
+    throw new StopResearch("Public screening requires DataForSEO discovery without contact or agent tools.");
   const { campaign, industry, market, minClinicians, keyword, spacingM, prompts } = config;
   const date = z.string().date().parse(ports.date());
   const exclusions = await ports.exclusions();
@@ -90,6 +95,8 @@ export async function collectResearch(config: DiscoveryConfig, ports: DiscoveryP
   const places = await findPlaces(config, ports);
   if (!places.length) throw new StopResearch("No usable listings returned. Check the market, category and provider response before expanding the search.");
   const research = new Map<string, Research>();
+  const screens = new Map<string, { pages: string[]; ownerProfile: string; publishedAddress: boolean; registryOfficeMatch: boolean }>();
+  const addresses = new Map<string, string>();
   const issues = new Map<string, Pick<Decision, "outcome" | "reason">>();
   const counts = { listings: places.length, sites: 0, owners: 0, verified: 0, measured: 0 };
   const seen = new Set<string>();
@@ -113,11 +120,26 @@ export async function collectResearch(config: DiscoveryConfig, ports: DiscoveryP
     try {
       counts.sites++;
       const { pages, visited } = await readPractice(domain, ports.readPage, ports.brain ? 6 : 9,
-        ports.contacts ? office.officeUrl : undefined);
+        ports.contacts || screen ? office.officeUrl : undefined);
       const input = { domain, industry, minClinicians, pages, city: office.city, state: office.state };
       if (!ports.brain && !listsCity(pages, office.city, office.state)) { hold("Practice location unconfirmed"); continue; }
       step = "Owner research";
-      const official = ports.contacts && office.street ? await ports.contacts.npi(office) : null;
+      const registry = screen ?? ports.contacts;
+      const official = registry && office.street ? await registry.npi(office) : null;
+      if (screen) {
+        const owner = selectOwner(input, official);
+        if (!owner.ok) { (owner.hold ? hold : skip)(owner.reason); continue; }
+        const email = owner.email?.toLowerCase() ?? "";
+        const conflict = exclude(root, email);
+        if (conflict) { skip(conflict); continue; }
+        addresses.set(domain, email);
+        screens.set(domain, {
+          pages: pages.map(page => page.url), ownerProfile: owner.facts.expert_url,
+          publishedAddress: !!email, registryOfficeMatch: !!official,
+        });
+        hold(email ? "Published owner address needs verification" : "Direct owner address needed");
+        continue;
+      }
       const profile = await (async () => {
         if (ports.brain) return investigate({ ...input, market, company: listing.company },
           ports.brain, ports.readPage, visited, ports.contacts, official);
@@ -183,9 +205,19 @@ export async function collectResearch(config: DiscoveryConfig, ports: DiscoveryP
   // A fresh snapshot also catches suppressions added while research was running.
   const current = await ports.exclusions();
   if (!current || ports.date() !== date) throw new StopResearch("Refresh the research and exclusion checks");
+  if (screen) {
+    const recheck = exclusionsFor(current);
+    for (const [domain, email] of addresses) {
+      const blocked = recheck(family(domain)!, email);
+      if (!blocked) continue;
+      screens.delete(domain);
+      issues.set(domain, { outcome: "skipped", reason: blocked });
+    }
+    counts.owners = screens.size;
+  }
   const snapshot: Snapshot = { date, research, discovery: [places], exclusions: current,
     contactedToday: 0, availableSlots: campaign.dailyLimit, budgetAvailable: true };
-  return { snapshot, issues, counts, source: config.provider === "apify" ? "Apify Maps" : "DataForSEO Maps" };
+  return { snapshot, issues, counts, screens, source: config.provider === "apify" ? "Apify Maps" : "DataForSEO Maps" };
 }
 
 export type Batch = Awaited<ReturnType<typeof collectResearch>>;

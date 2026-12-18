@@ -8,6 +8,12 @@ import { eveClient } from "./eve";
 import { checkpoints } from "./checkpoints";
 import { agentExample } from "../../src/lib/sales/agentExample";
 import { reportWriter } from "./reports";
+import { screenPractices } from "./screen";
+
+async function readPage(url: string, domain: string) {
+  await sleep(1000);
+  return readSitePage(url, domain);
+}
 
 async function main(args: string[]) {
   if (args.length === 0) {
@@ -32,6 +38,10 @@ async function main(args: string[]) {
     console.log(JSON.stringify({ mode: "local-mock", ...batch.counts, events, draft: row.draft.variables }, null, 2));
     return;
   }
+  if (args.length === 1 && args[0] === "--dev-screen") {
+    console.log(JSON.stringify(await screenPractices(process.env, readPage)));
+    return;
+  }
   if (args.length !== 1 || args[0] !== "--dev-research" || process.env.SALES_RESEARCH_ENABLED !== "true" ||
       process.env.SALES_EVE_MOCK !== "false" || process.env.VERCEL_ENV === "production" ||
       process.env.VERCEL_TARGET_ENV === "production")
@@ -53,11 +63,7 @@ async function main(args: string[]) {
   const reports = await reportWriter(settings.SALES_STATE_DIR);
   try {
     const batch = await collectResearch(config, {
-      ...api, exclusions: db.exclusions, date,
-      async readPage(url, domain) {
-        await sleep(1000);
-        return readSitePage(url, domain);
-      },
+      ...api, exclusions: db.exclusions, date, readPage,
     });
     const decisions = researchDecisions(batch, config.campaign);
     let saved = 0;

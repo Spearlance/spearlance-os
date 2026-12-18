@@ -75,17 +75,31 @@ const centers = {
 } as const;
 type Market = keyof typeof centers;
 
-export const serverSettings = z.object({
+const discoverySettings = z.object({
   SALES_DEV_SECRET: apiKey, DATAFORSEO_LOGIN: apiKey, DATAFORSEO_PASSWORD: apiKey,
+  SALES_RESEARCH_MARKET: z.enum(Object.keys(centers) as [Market, ...Market[]]).optional(),
+  SALES_DISCOVERY_DEPTH: z.enum(["20", "100"]).optional(),
+  SALES_RESEARCH_DATE: z.string().date(),
+  SALES_MAX_USD: z.coerce.number().positive().max(5),
+});
+
+// Keep credentials for other providers out of this process's parsed settings.
+// Reject a conflicting opt-in, even if its corresponding key is absent.
+export const screenSettings = discoverySettings.extend({
+  SALES_MAP_SOURCE: z.literal("dataforseo"),
+  SALES_EVE_MOCK: z.literal("false").optional(),
+  SALES_HUNTER_MODE: z.literal("off").optional(),
+  SALES_APIFY_CONTACTS: z.literal("off").optional(),
+  SALES_PUBLIC_CONTACT_SEARCH: z.literal("off").optional(),
+});
+
+export const serverSettings = discoverySettings.extend({
   SALES_PUBLIC_CONTACT_SEARCH: z.enum(["off", "on"]).optional(),
   SALES_APIFY_CONTACTS: z.enum(["off", "on"]).optional(),
   SALES_MAP_SOURCE: z.enum(["apify", "dataforseo"]), APIFY_TOKEN: apiKey.optional(),
-  SALES_RESEARCH_MARKET: z.enum(Object.keys(centers) as [Market, ...Market[]]).optional(),
-  SALES_DISCOVERY_DEPTH: z.enum(["20", "100"]).optional(),
   SALES_EVE_URL: apiKey, SALES_EVE_BEARER: z.string().trim().min(32),
   SALES_EVE_MICROS: z.coerce.number().int().positive().max(1e6),
-  SALES_RESEARCH_DATE: z.string().date(),
-  SALES_MAX_USD: z.coerce.number().positive().max(5), SALES_STATE_DIR: apiKey,
+  SALES_STATE_DIR: apiKey,
 }).and(hunterMode).refine(s => {
   if (s.SALES_MAP_SOURCE === "apify" && s.SALES_DISCOVERY_DEPTH === "100") return false;
   if (s.SALES_PUBLIC_CONTACT_SEARCH === "on" && s.SALES_APIFY_CONTACTS !== "on") return false;
@@ -93,7 +107,7 @@ export const serverSettings = z.object({
   return s.SALES_MAP_SOURCE !== "apify" || !!s.APIFY_TOKEN;
 });
 
-export function devCampaign(settings: z.infer<typeof serverSettings>): DiscoveryConfig {
+export function devCampaign(settings: z.infer<typeof serverSettings> | z.infer<typeof screenSettings>): DiscoveryConfig {
   const market = settings.SALES_RESEARCH_MARKET ?? "Concord, NH";
   const [lat, lng] = centers[market];
   const config = therapyCampaign(market, lat, lng);
@@ -102,9 +116,61 @@ export function devCampaign(settings: z.infer<typeof serverSettings>): Discovery
   return config;
 }
 
+function providerJson(fetcher: typeof fetch) {
+  return async function json(url: string, headers: Record<string, string>, payload?: unknown) {
+    // Do not propagate HTTP errors that could include credentials or contact details.
+    try {
+      const response = await fetcher(url, {
+        headers: { ...headers, "Content-Type": "application/json" }, redirect: "error",
+        method: payload ? "POST" : "GET", body: payload ? JSON.stringify(payload) : undefined,
+        signal: AbortSignal.timeout(145_000), cache: "no-store", credentials: "omit",
+      });
+      // An unfinished verification is not proof of deliverability. Cache an
+      // unavailable result for the day and let the next practice proceed.
+      if (response.status === 202 && url.startsWith("https://api.hunter.io/v2/email-verifier?"))
+        return { data: null };
+      if (response.status === 200 || response.status === 201) return await response.json();
+    } catch { /* The call may already have been billed. */ }
+    throw new StopResearch("Provider unavailable. Check the reserved calls before another run.");
+  };
+}
+
+function searchProvider(basic: string, ledger: Checkpoints, json: ReturnType<typeof providerJson>): DiscoveryPorts["dataforseo"] {
+  return async (path, tasks) => {
+    const rate = rates.get(path);
+    if (!rate || tasks.length !== 1) throw new StopResearch("Unrecognized search task");
+    const result = await ledger.step("dataforseo", [path, tasks], rate, async () => {
+      const raw = await json("https://api.dataforseo.com" + path, { Authorization: "Basic " + basic }, tasks);
+      return searchReceipt.parse(raw);
+    });
+    const response = searchReceipt.parse(result);
+    if (response.status_code !== 20000 || response.tasks[0]?.status_code !== 20000)
+      throw new StopResearch("Search provider rejected a task");
+    return result;
+  };
+}
+
+export function screenProviders(settings: z.infer<typeof screenSettings>, ledger: Checkpoints, fetcher = fetch) {
+  const basic = Buffer.from(settings.DATAFORSEO_LOGIN + ":" + settings.DATAFORSEO_PASSWORD).toString("base64");
+  const search = searchProvider(basic, ledger, providerJson(fetcher));
+  let requested = false;
+  const disabled = async (): Promise<never> => { throw new StopResearch("Unavailable during public screening."); };
+  return {
+    apify: disabled, verify: disabled,
+    screenOnly: { npi: npiProvider(ledger, fetcher) },
+    dataforseo(path, tasks) {
+      if (requested || path !== mapPath || tasks[0]?.keyword !== "Physical therapy" ||
+          tasks[0]?.depth !== Number(settings.SALES_DISCOVERY_DEPTH ?? "20")) return disabled();
+      requested = true;
+      return search(path, tasks);
+    },
+  } satisfies Pick<DiscoveryPorts, "dataforseo" | "apify" | "verify" | "screenOnly">;
+}
+
 export function providers(settings: z.infer<typeof serverSettings>, config: DiscoveryConfig,
   ledger: Checkpoints, fetcher = fetch): Pick<DiscoveryPorts, "dataforseo" | "apify" | "verify" | "hasCapacity" | "contacts"> & { brain: Brain } {
   const basic = Buffer.from(settings.DATAFORSEO_LOGIN + ":" + settings.DATAFORSEO_PASSWORD).toString("base64");
+  const json = providerJson(fetcher);
   const decide = eveClient(settings.SALES_EVE_URL, settings.SALES_EVE_BEARER, fetcher);
   const hunter = settings.SALES_HUNTER_MODE === "free" ? settings : null;
   const enabled = settings.SALES_APIFY_CONTACTS === "on";
@@ -120,22 +186,6 @@ export function providers(settings: z.infer<typeof serverSettings>, config: Disc
   const discoveryReserve = config.provider === "apify" ? Math.ceil(config.maxApifyUsd * 1e6) : rates.get(mapPath)!;
   if (ledger.limit < discoveryReserve + allowance)
     throw new StopResearch("Insufficient allowance for discovery and one full profile.");
-  async function json(url: string, headers: Record<string, string>, payload?: unknown) {
-    // Do not propagate HTTP errors that could include credentials or contact details.
-    try {
-      const response = await fetcher(url, {
-        headers: { ...headers, "Content-Type": "application/json" }, redirect: "error",
-        method: payload ? "POST" : "GET", body: payload ? JSON.stringify(payload) : undefined,
-        signal: AbortSignal.timeout(145_000), cache: "no-store", credentials: "omit",
-      });
-      // An unfinished verification is not proof of deliverability. Cache an
-      // unavailable result for the day and let the next practice proceed.
-      if (response.status === 202 && url.startsWith("https://api.hunter.io/v2/email-verifier?"))
-        return { data: null };
-      if (response.status === 200 || response.status === 201) return await response.json();
-    } catch { /* The call may already have been billed. */ }
-    throw new StopResearch("Provider unavailable. Check the reserved calls before another run.");
-  }
   async function contact(kind: "find" | "verify", input: unknown, path: string) {
     if (!hunter) throw new ContactHold("Mailbox checks disabled");
     const headers = { "X-API-KEY": hunter.HUNTER_API_KEY };
@@ -176,18 +226,7 @@ export function providers(settings: z.infer<typeof serverSettings>, config: Disc
       find: input => contact("find", input, "email-finder/found?" +
         new URLSearchParams({ ...input, verification_status: "valid" })),
     },
-    async dataforseo(path, tasks) {
-      const rate = rates.get(path);
-      if (!rate || tasks.length !== 1) throw new StopResearch("Unrecognized search task");
-      const result = await ledger.step("dataforseo", [path, tasks], rate, async () => {
-        const raw = await json("https://api.dataforseo.com" + path, { Authorization: "Basic " + basic }, tasks);
-        return searchReceipt.parse(raw);
-      });
-      const response = searchReceipt.parse(result);
-      if (response.status_code !== 20000 || response.tasks[0]?.status_code !== 20000)
-        throw new StopResearch("Search provider rejected a task");
-      return result;
-    },
+    dataforseo: searchProvider(basic, ledger, json),
     async apify(payload, params) {
       if (!settings.APIFY_TOKEN || params.maxTotalChargeUsd !== String(config.maxApifyUsd))
         throw new StopResearch("Missing Apify cap or credentials");

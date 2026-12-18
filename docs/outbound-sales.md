@@ -24,6 +24,16 @@ When the listing includes a street, the server can also check the [CMS NPI Regis
 
 A report uses nine Maps searches spaced 1.4 km apart, one organic page check and three ChatGPT questions. Eve selects an opening, measured finding and matching recommendation from the options for that practice. The worker rejects unsupported choices and rebuilds text from verified measurements. It stores choices in private evidence and checks them again when a draft is opened or exported. A changed finding or recommendation invalidates the selection and restores the normal draft. A failed editorial decision holds the practice. No model-generated HTML, link or arbitrary claim is accepted.
 
+### Screen practices without a contact provider
+
+Run `npm run sales:research -- --dev-screen` on an authorized Dev day. This command needs only the following server settings and the existing Dev controls.
+
+- Set `SALES_RESEARCH_ENABLED=true`, `SALES_MAP_SOURCE=dataforseo`, `SALES_RESEARCH_DATE`, `SALES_MAX_USD`, `SALES_DEV_SECRET`, `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`. Use the market and depth settings below. Leave mock and contact modes unset or off. If present, `SALES_EVE_MOCK` must be `false`.
+- Use the same private pilot switch, exclusions and cumulative spending cap as the full worker. The two commands have separate campaign fingerprints and cannot share the same UTC day. The screening command reserves $0.005 for one Maps discovery request. Public page checks and CMS lookups use zero-cost checkpoints. A pause prevents new claims, including the next page check. An in-flight request can finish.
+- The worker reads up to nine pages per practice, checks the city and clinical owner, and looks for team size, hiring and service evidence. A street address lets it consult the CMS organization registry. A registry office match means an organization with a listed owner matched the office. It does not prove current licensure or mailbox ownership.
+- The private daily ledger holds the domain and decision. For a practice that passes the screen it also holds the page URLs, owner profile URL, and flags for an office match in CMS and a published address. No raw practice pages or email addresses go into the decision. Only totals and reasons print to the console. The daily retention rules below apply.
+- A published address still needs verification. A missing address remains a research task. The screen never requests an email lookup, mailbox check, Eve decision, visibility audit, report, sales record, export or send. The existing full worker independently rechecks the evidence and exclusions before proceeding.
+
 ### Contact costs
 
 Contact lookups are disabled by default. Merely setting a Maps token or Hunter key never enables contact research. Choose either Apify contacts or Hunter free mode for a Dev run. The worker rejects combining them. With both off, discovery and Eve can still consume their allowances, but unverified addresses stop before the visibility report and draft.
@@ -72,7 +82,7 @@ Use the Dev migrations in Rollout below. Keep this mode disabled until the serve
 | `SALES_MAP_SOURCE` | Use `dataforseo` or `apify`. Apify also requires `APIFY_TOKEN`. |
 | `SALES_RESEARCH_MARKET` | Optional. Choose one exact city name from the list below. Defaults to `Concord, NH`. |
 | `SALES_DISCOVERY_DEPTH` | Optional. Defaults to `20`. Only DataForSEO Maps supports `100` in this pilot. A larger sample can consume more of the same daily research budget. |
-| `SALES_APIFY_CONTACTS` | Set to `on` to enable registry checks, GetProspect and both verifiers. Requires a server-only `APIFY_TOKEN` even with DataForSEO Maps. Defaults to `off`. |
+| `SALES_APIFY_CONTACTS` | Set to `on` for registry checks, GetProspect and both verifiers in the full worker. Requires a server-only `APIFY_TOKEN` even with DataForSEO Maps. Defaults to `off`. Public screening uses the registry separately. |
 | `SALES_PUBLIC_CONTACT_SEARCH` | Optional `on` only with Apify contacts. Permits one quoted name and domain search after an explicit no-match. Defaults to `off`. |
 | `SALES_HUNTER_MODE` | Defaults to `off`. Only `free` opts in. In free mode supply `HUNTER_API_KEY` on the worker only. |
 | `SALES_EVE_URL`, `SALES_EVE_BEARER` | Private HTTPS origin without a trailing slash, or loopback during local development, and a dedicated bearer shared with the Sales app. Configure the model key only on the Sales app. |
