@@ -5,6 +5,7 @@ import {
   CREDENTIAL_STATUS_LABELS,
   ENTITY_STATUS_LABELS,
   ENTITY_TYPE_LABELS,
+  GRAPH_STATE_LABELS,
   LINK_QUALITY_LABELS,
   LINK_TYPE_LABELS,
   LISTING_STATUS_LABELS,
@@ -24,6 +25,7 @@ import {
   publicationPermissionLabel,
   ratingLabel,
   type AuthorityMapRaw,
+  type AuthorityReview,
   type BacklinkRow,
   type BaselineRow,
   type CitationRow,
@@ -37,6 +39,7 @@ import {
   type ProjectRow,
   type ReviewRow,
 } from "@/lib/fulfillment/authority";
+import { formatDateTime } from "@/lib/fulfillment/work";
 import { KIND_LABELS, PROVIDERS, PROVIDER_LABELS } from "@/lib/fulfillment/pitches";
 import {
   NOT_RECORDED,
@@ -68,11 +71,36 @@ const muted = (text: string) => <span className="text-muted-foreground">{text}</
 const orMuted = (value: string | null | undefined, missing = NOT_RECORDED) => (value ? value : muted(missing));
 const address = (value: string | null | undefined) => (value ? <span className="break-all">{value}</span> : muted(NOT_RECORDED));
 
-const VERIFICATION: Column<{ verification_status: string | null }> = {
+type AuthoritySource = ProvenanceLike & { aiReview?: AuthorityReview };
+
+function AuthorityVerification({ record }: { record: AuthoritySource }) {
+  return record.aiReview
+    ? <TonePill tone="sky">{GRAPH_STATE_LABELS.ai_verified}</TonePill>
+    : <VerificationBadge status={record.verification_status} />;
+}
+
+function AuthorityProvenance({ record }: { record: AuthoritySource }) {
+  const review = record.aiReview;
+  if (!review) return <Provenance record={record} />;
+  return (
+    <Section title="Where this came from">
+      <Fields>
+        <Field label="AI source check">{formatDateTime(review.reviewedAt)}</Field>
+        <Field label="Last human check">{record.last_verified_at ? formatDateTime(record.last_verified_at) : "None"}</Field>
+        <Field label="What was checked" wide>{review.reviewNote}</Field>
+        <Field label="Source">{verificationLabel(record.verification_status)}</Field>
+        <Field label="First recorded">{formatDate(record.first_discovered_on)}</Field>
+        <Field label="Evidence" wide><ExternalAddress url={review.evidenceUrl} /></Field>
+      </Fields>
+    </Section>
+  );
+}
+
+const VERIFICATION: Column<AuthoritySource> = {
   key: "verification",
   label: "Verification",
-  cell: (row) => <VerificationBadge status={row.verification_status} />,
-  sort: (row) => verificationLabel(row.verification_status),
+  cell: (row) => <AuthorityVerification record={row} />,
+  sort: (row) => row.aiReview ? GRAPH_STATE_LABELS.ai_verified : verificationLabel(row.verification_status),
 };
 
 const STAGE_TONES: Record<string, Tone> = {
@@ -118,7 +146,7 @@ interface RecordTab<T> {
   badges?: (row: T) => ReactNode;
   note?: (row: T) => ReactNode;
   after?: (row: T) => ReactNode;
-  provenance: (row: T) => ProvenanceLike;
+  provenance: (row: T) => AuthoritySource;
   emptyText: string;
   /** A sentence above the table. */
   intro?: string;
@@ -160,7 +188,7 @@ function RecordTabContent<T>({ tab }: { tab: RecordTab<T> }) {
             badges={
               <>
                 {tab.badges?.(row)}
-                <VerificationBadge status={tab.provenance(row).verification_status} />
+                <AuthorityVerification record={tab.provenance(row)} />
               </>
             }
           >
@@ -180,7 +208,7 @@ function RecordTabContent<T>({ tab }: { tab: RecordTab<T> }) {
               </Fields>
             </Section>
             {tab.after?.(row)}
-            <Provenance record={tab.provenance(row)} />
+            <AuthorityProvenance record={tab.provenance(row)} />
             {tab.recordType && (
               <RecordTools
                 recordType={tab.recordType}

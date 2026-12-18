@@ -6,23 +6,32 @@ import { humanize, labelFrom } from "@/lib/fulfillment/records";
  * Nothing here reads or writes data.
  */
 
-export type EntityRow = Tables<"authority_entities">;
-export type ProfileRow = Tables<"authority_entity_profiles">;
-export type MembershipRow = Tables<"authority_memberships">;
-export type CredentialRow = Tables<"authority_credentials">;
-export type CitationRow = Tables<"business_citations">;
-export type MapsListingRow = Tables<"maps_listings">;
-export type MediaFeatureRow = Tables<"media_features">;
+/** Read-only UI metadata. It never replaces a stored verification status. */
+type Reviewed = { aiReview?: AuthorityReview };
+
+export type EntityRow = Tables<"authority_entities"> & Reviewed;
+export type ProfileRow = Tables<"authority_entity_profiles"> & Reviewed;
+export type MembershipRow = Tables<"authority_memberships"> & Reviewed;
+export type CredentialRow = Tables<"authority_credentials"> & Reviewed;
+export type CitationRow = Tables<"business_citations"> & Reviewed;
+export type MapsListingRow = Tables<"maps_listings"> & Reviewed;
+export type MediaFeatureRow = Tables<"media_features"> & Reviewed;
 export type ProjectRow = Tables<"authority_projects">;
 export type ReviewRow = Tables<"authority_reviews">;
-export type BacklinkRow = Tables<"backlinks">;
+export type BacklinkRow = Tables<"backlinks"> & Reviewed;
 export type BaselineRow = Tables<"authority_baselines">;
 export type OpportunityRow = Tables<"authority_opportunities">;
 
-export const GRAPH_STATES = ["verified", "unverified", "proposed"] as const;
+export const GRAPH_STATES = ["verified", "ai_verified", "unverified", "proposed"] as const;
 export type GraphState = (typeof GRAPH_STATES)[number];
 
-export interface GraphNode {
+export interface AuthorityReview {
+  evidenceUrl: string;
+  reviewedAt: string;
+  reviewNote: string;
+}
+
+export interface GraphNode extends Partial<AuthorityReview> {
   id: string;
   kind: string;
   subtype: string | null;
@@ -55,6 +64,7 @@ export interface AuthorityGraph {
 }
 
 export interface AuthorityMapRaw {
+  reviewsUnavailable?: boolean;
   graph: AuthorityGraph;
   entities: EntityRow[];
   profiles: ProfileRow[];
@@ -124,14 +134,82 @@ export function parseAuthorityGraph(value: unknown): AuthorityGraph {
   };
 }
 
+/**
+ * Only the restricted reviews RPC can attest to a source check. Compare the
+ * independently fetched row too, so an edit between responses fails closed.
+ */
+export function applyAuthorityReviews(data: AuthorityMapRaw, receipts: unknown): AuthorityMapRaw {
+  const checked = new Map<string, AuthorityReview>();
+  const reviews = isRecord(receipts) ? receipts : {};
+  const attach = <T extends Pick<EntityRow, "id" | "source_url" | "updated_at" | "verified_by" | "verification_status">>(
+    kind: string,
+    rows: T[],
+  ) => rows.map((row) => {
+    const key = `${kind}:${row.id}`;
+    const receipt = reviews[key];
+    if (
+      !isRecord(receipt) || row.verified_by !== null ||
+      (row.verification_status !== "provider_reported" && row.verification_status !== "self_reported") ||
+      !row.source_url || !/^https?:\/\/[^\s]+$/i.test(row.source_url) || receipt.evidenceUrl !== row.source_url ||
+      !row.updated_at || receipt.reviewedAt !== row.updated_at || !Number.isFinite(Date.parse(row.updated_at)) ||
+      typeof receipt.reviewNote !== "string" || !receipt.reviewNote.trim()
+    ) return row;
+    const aiReview: AuthorityReview = {
+      evidenceUrl: row.source_url,
+      reviewedAt: row.updated_at,
+      reviewNote: receipt.reviewNote.replace(/^ChatGPT source review requested for [^.]+\.\s*/, "").trim(),
+    };
+    checked.set(key, aiReview);
+    return { ...row, aiReview };
+  });
+
+  const rows = {
+    entities: attach("entity", data.entities),
+    profiles: attach("profile", data.profiles),
+    memberships: attach("membership", data.memberships),
+    credentials: attach("credential", data.credentials),
+    citations: attach("citation", data.citations),
+    mapsListings: attach("maps_listing", data.mapsListings),
+    mediaFeatures: attach("media_feature", data.mediaFeatures),
+    backlinks: attach("backlink", data.backlinks),
+  };
+  const nodes = data.graph.nodes.map((node): GraphNode => {
+    const review = checked.get(`${node.kind}:${node.id}`);
+    return node.state === "unverified" && review ? { ...node, ...review, state: "ai_verified" } : node;
+  });
+  const byId = new Map(nodes.map((n) => [n.id, n.state]));
+  const edges = data.graph.edges.map((edge) => {
+    const target = byId.get(edge.target);
+    // The legacy graph marks every has_expert edge verified regardless of its target.
+    if (edge.state !== "proposed" && target && (target === "ai_verified" || edge.relation === "has_expert")) {
+      return { ...edge, state: target };
+    }
+    return edge;
+  });
+  // A shared document is a second path between records, not a new endorsement.
+  // Only match the exact evidence URL and connect to one representative per source.
+  const bySource = new Map<string, GraphNode>();
+  for (const node of nodes) {
+    if (node.kind === "entity" || node.state !== "ai_verified" || !node.evidenceUrl) continue;
+    const first = bySource.get(node.evidenceUrl);
+    if (!first) bySource.set(node.evidenceUrl, node);
+    else if (first.id !== node.id && first.kind !== node.kind) {
+      edges.push({ source: first.id, target: node.id, relation: "shared_source", state: "ai_verified" });
+    }
+  }
+  return { ...data, ...rows, graph: { ...data.graph, nodes, edges } };
+}
+
 export const GRAPH_STATE_LABELS: Record<GraphState, string> = {
   verified: "Verified",
-  unverified: "Not verified yet",
-  proposed: "Proposed, not real yet",
+  ai_verified: "AI verified",
+  unverified: "Needs review",
+  proposed: "Proposed",
 };
 export const GRAPH_STATE_DESCRIPTIONS: Record<GraphState, string> = {
   verified: "A person on the team has checked this.",
-  unverified: "Recorded, but nobody has checked it yet.",
+  ai_verified: "AI checked the linked source for this record.",
+  unverified: "Evidence is missing, outdated or conflicting.",
   proposed: "An idea to pursue. It does not exist yet.",
 };
 
@@ -169,6 +247,7 @@ export const NODE_KIND_GROUP_LABELS: Record<string, string> = {
   opportunity: "Opportunities (proposed)",
 };
 export const RELATION_LABELS: Record<string, string> = {
+  shared_source: "Shares a source with",
   has_expert: "Has expert",
   has_profile: "Has profile",
   member_of: "Member of",
@@ -218,7 +297,7 @@ export function nodeConnections(graph: Pick<AuthorityGraph, "nodes" | "edges">, 
 
 /** What a screen reader hears for one node on the map. */
 export function nodeAccessibleName(graph: Pick<AuthorityGraph, "nodes" | "edges">, node: GraphNode): string {
-  const parent = nodeConnections(graph, node.id).find((c) => c.direction === "in");
+  const parent = nodeConnections(graph, node.id).find((c) => c.direction === "in" && c.relation !== "shared_source");
   const parts = [node.label, nodeKindLabel(node), GRAPH_STATE_LABELS[node.state]];
   if (parent) parts.push(`Linked to ${parent.node.label}`);
   return `${parts.join(". ")}.`;

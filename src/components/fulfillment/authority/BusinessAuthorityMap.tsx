@@ -69,7 +69,13 @@ function BusinessAuthorityMapContent({ clientId }: { clientId: string | undefine
 
   const overview = (
     <div className="space-y-8">
-      <AuthorityMapSection graph={data.graph} />
+      {data.reviewsUnavailable && (
+        <p role="status" className="text-sm text-muted-foreground">
+          AI checks could not be loaded. Some confirmed records may appear open.{" "}
+          <button type="button" className="underline" disabled={isFetching} onClick={() => refetch()}>Retry</button>
+        </p>
+      )}
+      <AuthorityMapSection key={clientId} graph={data.graph} />
       <AuthorityRecords data={data} linked={linked} expertForms={expertsEnabled} />
     </div>
   );

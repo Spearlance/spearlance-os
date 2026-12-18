@@ -13,6 +13,7 @@ import {
   type GraphNode,
   type GraphState,
 } from "@/lib/fulfillment/authority";
+import { formatDateTime } from "@/lib/fulfillment/work";
 import { formatNumber } from "@/lib/fulfillment/records";
 import { TonePill } from "../shared/badges";
 import { DetailPanel, ExternalAddress, Field, Fields, None, Section } from "../shared/DetailPanel";
@@ -21,6 +22,7 @@ import { AuthorityGraphView, AuthorityLegend } from "./AuthorityGraphView";
 
 /** Solid, dashed and dotted outlines repeat the line styles of the map. */
 export function GraphStateBadge({ state }: { state: GraphState }) {
+  if (state === "ai_verified") return <TonePill tone="sky">{GRAPH_STATE_LABELS[state]}</TonePill>;
   if (state === "verified") {
     return (
       <TonePill tone="neutral" className="border-foreground/60 text-foreground">
@@ -83,6 +85,11 @@ function NodeDetail({ graph, node, onClose }: { graph: AuthorityGraph; node: Gra
           <Field label="Status" wide>
             {GRAPH_STATE_LABELS[node.state]}. {GRAPH_STATE_DESCRIPTIONS[node.state]}
           </Field>
+          {node.reviewedAt && <Field label="AI source check" wide>{formatDateTime(node.reviewedAt)}</Field>}
+          {node.reviewNote && <Field label="What was checked" wide>{node.reviewNote}</Field>}
+          {node.evidenceUrl && node.evidenceUrl !== node.url && (
+            <Field label="Evidence" wide><ExternalAddress url={node.evidenceUrl} /></Field>
+          )}
           {node.url && (
             <Field label="Link" wide>
               <ExternalAddress url={node.url} />
@@ -99,7 +106,7 @@ function NodeDetail({ graph, node, onClose }: { graph: AuthorityGraph; node: Gra
               <li key={`${c.direction}:${c.node.id}:${c.relation}`} className="space-y-1 rounded-md border p-2">
                 <p className="break-words text-sm">
                   <span className="text-muted-foreground">
-                    {c.direction === "out" ? `${relationLabel(c.relation)}: ` : `${relationLabel(c.relation)}, from: `}
+                    {c.direction === "out" || c.relation === "shared_source" ? `${relationLabel(c.relation)}: ` : `${relationLabel(c.relation)}, from: `}
                   </span>
                   <span className="font-medium">{c.node.label}</span>
                 </p>
@@ -160,7 +167,7 @@ export function AuthorityMapSection({ graph }: { graph: AuthorityGraph }) {
   const rows = useMemo<NodeRow[]>(() => {
     const byId = new Map(graph.nodes.map((n) => [n.id, n]));
     return graph.nodes.map((node) => {
-      const incoming = graph.edges.find((e) => e.target === node.id);
+      const incoming = graph.edges.find((e) => e.target === node.id && e.relation !== "shared_source");
       return {
         node,
         parentLabel: incoming ? (byId.get(incoming.source)?.label ?? null) : null,
@@ -189,8 +196,7 @@ export function AuthorityMapSection({ graph }: { graph: AuthorityGraph }) {
           Relationship map
         </h2>
         <p className="text-sm text-muted-foreground">
-          The business is in the centre, its experts are on the inner ring and everything recorded about them is around
-          the outside, grouped by kind. Select a record to see what it is linked to.
+          Select a dot to see the source and its connections. Zoom in and drag to explore the network.
         </p>
       </div>
 
@@ -202,20 +208,22 @@ export function AuthorityMapSection({ graph }: { graph: AuthorityGraph }) {
         </Card>
       ) : (
         <Tabs value={view} onValueChange={setView} className="space-y-3">
-          <TabsList aria-label="Map view">
-            <TabsTrigger value="map">Map</TabsTrigger>
-            <TabsTrigger value="table">View as table</TabsTrigger>
-          </TabsList>
-          <AuthorityLegend />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <TabsList aria-label="Map view">
+              <TabsTrigger value="map">Map</TabsTrigger>
+              <TabsTrigger value="table">View as table</TabsTrigger>
+            </TabsList>
+            <AuthorityLegend graph={graph} />
+          </div>
           <TabsContent value="map" className="mt-0">
-            <div className={selected ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" : undefined}>
+            <div className={selected ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]" : undefined}>
               <div className="min-w-0 space-y-2">
                 {!graph.rootId && (
                   <p className="text-sm text-muted-foreground">
                     No business record has been set as the centre of the map yet, so the centre is empty.
                   </p>
                 )}
-                <div ref={mapRef} className="rounded-md border bg-card p-2">
+                <div ref={mapRef}>
                   <AuthorityGraphView
                     graph={graph}
                     selectedId={selectedId}
@@ -223,11 +231,11 @@ export function AuthorityMapSection({ graph }: { graph: AuthorityGraph }) {
                   />
                 </div>
                 <p className="text-xs text-muted-foreground sm:hidden">
-                  The map is small on a narrow screen. Use "View as table" to read every record.
+                  Choose “View as table” to read the full list.
                 </p>
               </div>
               {selected && (
-                <aside aria-label="Record details" className="min-w-0 xl:sticky xl:top-4">
+                <aside aria-label="Record details" className="min-w-0 max-h-[65vh] overflow-y-auto xl:sticky xl:top-4">
                   <NodeDetail key={selected.id} graph={graph} node={selected} onClose={closeMapDetail} />
                 </aside>
               )}

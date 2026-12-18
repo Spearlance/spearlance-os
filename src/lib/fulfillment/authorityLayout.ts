@@ -1,28 +1,10 @@
 import { NODE_KINDS, type GraphEdge, type GraphNode } from "@/lib/fulfillment/authority";
 
-/**
- * Where everything sits on the Business Authority Map. Pure geometry: the
- * same nodes and links always give the same picture. There is no simulation
- * and nothing random.
- *
- * The business is in the centre, experts are on an inner ring, and every
- * other record sits on the outer ring, grouped by kind and ordered by name.
- * The outer ring is used on its left and right sides only, with rows evenly
- * spaced top to bottom, so every name can be written level and none overlap.
- */
-
-export type NodeRole = "root" | "inner" | "outer";
-export type LabelAnchor = "start" | "middle" | "end";
-
 export interface PlacedNode extends GraphNode {
-  role: NodeRole;
+  role: "root" | "inner" | "outer";
   x: number;
   y: number;
-  /** Radius of the drawn circle. */
   r: number;
-  labelX: number;
-  labelY: number;
-  labelAnchor: LabelAnchor;
 }
 
 export interface PlacedEdge extends GraphEdge {
@@ -30,24 +12,19 @@ export interface PlacedEdge extends GraphEdge {
   y1: number;
   x2: number;
   y2: number;
+  path: string;
 }
 
-/** The heading of one group on the outer ring. */
 export interface PlacedCaption {
   kind: string;
   count: number;
   x: number;
   y: number;
-  anchor: LabelAnchor;
 }
 
 export interface AuthorityLayout {
   width: number;
   height: number;
-  centerX: number;
-  centerY: number;
-  innerRadius: number;
-  outerRadius: number;
   nodes: PlacedNode[];
   edges: PlacedEdge[];
   captions: PlacedCaption[];
@@ -59,182 +36,139 @@ export interface LayoutInput {
   edges: GraphEdge[];
 }
 
-/** Smallest outer ring, in drawing units. */
-const MIN_OUTER_RADIUS = 250;
-/** Smallest distance between two rows on one side of the outer ring. */
-const ROW_GAP = 30;
-/** The outer ring is used within this angle above and below level, on each side. */
-const SIDE_ANGLE = (62 * Math.PI) / 180;
-/** Room kept beside the ring for names. */
-const LABEL_SPACE = 250;
-const MARGIN_Y = 56;
-const ROOT_R = 18;
-const INNER_R = 13;
-const OUTER_R = 8;
-const LABEL_OFFSET = 14;
-const INNER_RATIO = 0.46;
-/** Smallest distance between two experts on the inner ring. */
-const INNER_GAP = 96;
-
-const round = (value: number) => Math.round(value * 100) / 100;
-
+type Point = { x: number; y: number };
+const round = (n: number) => Math.round(n * 10) / 10;
 const byLabel = (a: GraphNode, b: GraphNode) =>
-  a.label.localeCompare(b.label, "en", { numeric: true, sensitivity: "base" }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  a.label.localeCompare(b.label, "en", { numeric: true, sensitivity: "base" }) || a.id.localeCompare(b.id);
 
-/** Known kinds in their fixed order, then any other kind alphabetically. */
-function kindOrder(kinds: string[]): string[] {
-  const known = (NODE_KINDS as readonly string[]).filter((k) => kinds.includes(k));
-  const others = kinds.filter((k) => !(NODE_KINDS as readonly string[]).includes(k)).sort();
-  return [...known, ...others];
+/** A deterministic disk of points. Spacing is independent of the number of records. */
+function cloud(count: number, phase: number, spacing: number): Point[] {
+  const points = Array.from({ length: count }, (_, i) => {
+    const theta = phase + i * Math.PI * (3 - Math.sqrt(5));
+    const radius = spacing * Math.sqrt(i + 0.35);
+    return { x: Math.cos(theta) * radius * 1.17, y: Math.sin(theta) * radius };
+  });
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+  const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+  return points.map(({ x, y }) => ({ x: x - cx, y: y - cy }));
 }
 
-interface Sector {
-  kind: string;
-  nodes: GraphNode[];
+/** The two side groups flank the people. Others sit in staggered rows above and below. */
+function anchors(count: number, width: number, height: number, pad: number): Point[] {
+  if (!count) return [];
+  const sides = [{ x: pad, y: height * 0.47 }, { x: width - pad, y: height * 0.53 }];
+  if (count <= 2) return sides.slice(0, count);
+  const top = Math.ceil((count - 2) / 2);
+  const bottom = count - 2 - top;
+  const row = (n: number, sign: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const t = n === 1 ? 0.5 : i / (n - 1);
+      return {
+        x: width * (0.5 + (t - 0.5) * (n === 2 ? 0.4 : 0.58) + sign * 0.024),
+        y: height * (0.5 + sign * (0.292 + 0.045 * Math.sin(Math.PI * t))),
+      };
+    });
+  return [...sides, ...row(top, -1), ...row(bottom, 1)].sort((a, b) => a.x - b.x || a.y - b.y);
 }
 
-/** Splits the groups into a right and a left side with as even a number of rows as possible, keeping their order. */
-function splitSides(sectors: Sector[]): [Sector[], Sector[]] {
-  const rows = sectors.map((s) => s.nodes.length + 1);
-  const total = rows.reduce((sum, n) => sum + n, 0);
-  let best = sectors.length;
-  let bestDiff = Infinity;
-  let running = 0;
-  for (let i = 0; i <= sectors.length; i += 1) {
-    const diff = Math.abs(total - 2 * running);
-    if (diff < bestDiff) {
-      best = i;
-      bestDiff = diff;
-    }
-    running += rows[i] ?? 0;
-  }
-  return [sectors.slice(0, best), sectors.slice(best)];
+/**
+ * Draw a real edge from one record to another. Nearby links bend toward the
+ * same point before fanning out. The bend is geometry, never a synthetic link.
+ */
+function branch(from: PlacedNode, to: PlacedNode, center: Point): string {
+  const dx = center.x - from.x;
+  const dy = center.y - from.y;
+  const ox = to.x - center.x;
+  const oy = to.y - center.y;
+  const bend = Math.sign(dx * dy || dx || 1) * (from.role === "root" ? 0.12 : -0.1);
+  const x1 = from.x + dx * 0.38 - dy * bend + ox * 0.12;
+  const y1 = from.y + dy * 0.38 + dx * bend + oy * 0.12;
+  const x2 = from.x + dx * 0.63 + ox * 0.31;
+  const y2 = from.y + dy * 0.63 + oy * 0.31;
+  return `M${from.x},${from.y} C${round(x1)},${round(y1)} ${round(x2)},${round(y2)} ${to.x},${to.y}`;
 }
 
-const sideRows = (side: Sector[]) => side.reduce((sum, s) => sum + s.nodes.length + 1, 0);
+export function layoutAuthorityGraph(input: LayoutInput, portrait = false): AuthorityLayout {
+  const nodes = [...new Map(input.nodes.map((n) => [n.id, n])).values()];
+  const root = nodes.find((n) => n.id === input.rootId);
+  const experts = nodes.filter((n) => n !== root && n.kind === "entity").sort(byLabel);
+  const leaves = nodes.filter((n) => n !== root && n.kind !== "entity");
+  const expertIds = new Set(experts.map((n) => n.id));
+  const personal = new Set(input.edges.filter((e) => expertIds.has(e.source)).map((e) => e.target));
+  const kinds = new Set(leaves.map((n) => n.kind));
+  const order = [...new Set([...NODE_KINDS, ...[...kinds].sort()])].filter((k) => kinds.has(k));
+  const groups = order.map((kind, index) => {
+    const members = leaves.filter((n) => n.kind === kind).sort(byLabel);
+    const ratio = members.filter((n) => personal.has(n.id)).length / members.length;
+    const points = cloud(members.length, index * 1.73, 21).sort((a, b) => a.x - b.x);
+    return { kind, members, ratio, points };
+  });
 
-export function layoutAuthorityGraph(input: LayoutInput): AuthorityLayout {
-  const seen = new Set<string>();
-  const nodes = input.nodes.filter((n) => (seen.has(n.id) ? false : (seen.add(n.id), true)));
-  const root = input.rootId ? (nodes.find((n) => n.id === input.rootId) ?? null) : null;
-  const inner = nodes.filter((n) => n.kind === "entity" && n.id !== root?.id).sort(byLabel);
-  const outer = nodes.filter((n) => n.kind !== "entity");
-
-  const sectors: Sector[] = kindOrder([...new Set(outer.map((n) => n.kind))]).map((kind) => ({
-    kind,
-    nodes: outer.filter((n) => n.kind === kind).sort(byLabel),
-  }));
-  const [right, left] = splitSides(sectors);
-  const maxRows = Math.max(sideRows(right), sideRows(left), 1);
-
-  const sin = Math.sin(SIDE_ANGLE);
-  const outerRadius = Math.max(
-    MIN_OUTER_RADIUS,
-    (ROW_GAP * (maxRows - 1)) / (2 * sin),
-    (INNER_GAP * inner.length) / (2 * Math.PI * INNER_RATIO),
+  const maxRadius = Math.max(80, ...groups.map((g) => 22 * Math.sqrt(g.members.length)));
+  const pad = Math.ceil(maxRadius * 1.2 + (portrait ? 65 : 36));
+  const extraExperts = Math.max(0, Math.ceil((experts.length + Number(!!root)) / 3) - 1);
+  const width = Math.max(1100, pad * 7.4, Math.ceil((groups.length - 2) / 2) * pad * 2.5);
+  // A large group can face another large group across a corner.
+  const secondSize = groups.map((g) => g.members.length).sort((a, b) => b - a)[1] ?? 0;
+  const denseHeight = secondSize > 30 ? pad * 6.5 : 0;
+  const height = Math.max(675, 4.8 * pad, denseHeight, 518 + 94 * Math.min(2, experts.length)) + extraExperts * (portrait ? 350 : 230);
+  const cx = width / 2;
+  const cy = height / 2;
+  const slots = anchors(groups.length, width, height, pad);
+  // Put practice-heavy groups on the business side, and expert-heavy groups near the experts.
+  const centers = new Map(
+    [...groups].sort((a, b) => a.ratio - b.ratio || b.members.length - a.members.length)
+      .map((g, i) => [g.kind, slots[i]] as const),
   );
-  const innerRadius = outerRadius * INNER_RATIO;
-  const halfHeight = outerRadius * sin;
-  const width = round(2 * (outerRadius + LABEL_SPACE));
-  const height = round(2 * (halfHeight + MARGIN_Y));
-  const centerX = width / 2;
-  const centerY = height / 2;
-
   const placed: PlacedNode[] = [];
   const captions: PlacedCaption[] = [];
-
-  if (root) {
-    placed.push({
-      ...root,
-      role: "root",
-      x: round(centerX),
-      y: round(centerY),
-      r: ROOT_R,
-      labelX: round(centerX),
-      labelY: round(centerY + ROOT_R + 18),
-      labelAnchor: "middle",
-    });
+  function add(n: GraphNode, role: PlacedNode["role"], x: number, y: number, r: number) {
+    const radius = portrait && role === "outer" ? 12 : r;
+    placed.push({ ...n, role, x: round(portrait ? y : x), y: round(portrait ? x : y), r: radius });
   }
 
-  inner.forEach((node, index) => {
-    // Start at the top and go clockwise. The top and bottom of the map are free of outer records.
-    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / inner.length;
-    const x = centerX + innerRadius * Math.cos(angle);
-    const y = centerY + innerRadius * Math.sin(angle);
-    const above = Math.sin(angle) < -0.01;
-    placed.push({
-      ...node,
-      role: "inner",
-      x: round(x),
-      y: round(y),
-      r: INNER_R,
-      labelX: round(x),
-      labelY: round(above ? y - INNER_R - 8 : y + INNER_R + 17),
-      labelAnchor: "middle",
-    });
+  const hubs = root ? [root, ...experts] : experts;
+  const rows = Math.ceil(hubs.length / 3);
+  hubs.forEach((n, i) => {
+    const col = i % 3;
+    const row = Math.floor(i / 3);
+    const cols = Math.min(3, hubs.length - row * 3);
+    const dx = (col - (cols - 1) / 2) * (cols === 2 ? 252 : 212);
+    const dy = (row - (rows - 1) / 2) * (portrait ? 220 : 124) - 15 - (cols === 2 ? dx * 0.21 : 0);
+    add(n, n === root ? "root" : "inner", cx + dx, cy + dy, n === root ? 32 : 25);
   });
 
-  const placeSide = (side: Sector[], direction: 1 | -1) => {
-    const rows = sideRows(side);
-    if (rows === 0) return;
-    const step = rows > 1 ? (2 * halfHeight) / (rows - 1) : 0;
-    let row = 0;
-    const position = () => {
-      const dy = rows > 1 ? -halfHeight + row * step : 0;
-      const dx = Math.sqrt(Math.max(outerRadius * outerRadius - dy * dy, 0));
-      row += 1;
-      return { x: centerX + direction * dx, y: centerY + dy };
-    };
-    const anchor: LabelAnchor = direction === 1 ? "start" : "end";
-    for (const sector of side) {
-      const heading = position();
-      captions.push({
-        kind: sector.kind,
-        count: sector.nodes.length,
-        x: round(heading.x + direction * LABEL_OFFSET),
-        y: round(heading.y + 4),
-        anchor,
-      });
-      for (const node of sector.nodes) {
-        const at = position();
-        placed.push({
-          ...node,
-          role: "outer",
-          x: round(at.x),
-          y: round(at.y),
-          r: OUTER_R,
-          labelX: round(at.x + direction * LABEL_OFFSET),
-          labelY: round(at.y + 4),
-          labelAnchor: anchor,
-        });
-      }
+  for (const { kind, members, points } of groups) {
+    const center = centers.get(kind)!;
+    const x = portrait ? center.y : center.x;
+    const y = portrait ? center.x : center.y;
+    const below = y > (portrait ? cx : cy);
+    const offset = Math.max(...points.map((p) => Math.abs(portrait ? p.x : p.y))) + (portrait ? 48 : 39);
+    captions.push({ kind, count: members.length, x: round(x), y: round(y + (below ? offset : -offset)) });
+    const sorted = [...members].sort((a, b) => Number(personal.has(a.id)) - Number(personal.has(b.id)));
+    const positions = new Map(sorted.map((n, i) => [n.id, points[i]]));
+    for (const n of members) {
+      const p = positions.get(n.id)!;
+      add(n, "outer", center.x + p.x, center.y + p.y, 8.5);
     }
-  };
-  placeSide(right, 1);
-  placeSide(left, -1);
-
+  }
   const byId = new Map(placed.map((n) => [n.id, n]));
-  const edges: PlacedEdge[] = input.edges.flatMap((edge) => {
-    const source = byId.get(edge.source);
-    const target = byId.get(edge.target);
-    if (!source || !target || source === target) return [];
-    return [{ ...edge, x1: source.x, y1: source.y, x2: target.x, y2: target.y }];
+  const edges = input.edges.flatMap((e): PlacedEdge[] => {
+    const from = byId.get(e.source);
+    const to = byId.get(e.target);
+    if (!from || !to || from === to) return [];
+    const center = centers.get(to.kind);
+    const bend = center && portrait ? { x: center.y, y: center.x } : center;
+    const path = e.relation === "shared_source"
+      ? `M${from.x},${from.y} Q${round((from.x + to.x) / 2 + (from.y - to.y) * 0.18)},${round((from.y + to.y) / 2 + (to.x - from.x) * 0.18)} ${to.x},${to.y}`
+      : branch(from, to, bend ?? to);
+    return [{ ...e, x1: from.x, y1: from.y, x2: to.x, y2: to.y, path }];
   });
-
-  return {
-    width,
-    height,
-    centerX: round(centerX),
-    centerY: round(centerY),
-    innerRadius: round(innerRadius),
-    outerRadius: round(outerRadius),
-    nodes: placed,
-    edges,
-    captions,
-  };
+  return { width: round(portrait ? height : width), height: round(portrait ? width : height), nodes: placed, edges, captions };
 }
 
-/** Shortens a long name for the map. The full name stays in the accessible name, the detail panel and the table. */
 export function truncateLabel(label: string, max = 30): string {
   const text = label.trim();
   return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
