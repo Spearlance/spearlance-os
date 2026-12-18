@@ -13,6 +13,12 @@ Follow the verified account from the scope note. Treat a mismatched brief as a b
    - **Strategy note or plan:** plain prose and lists. Doctrine rules apply only to the pages the plan describes.
 3. Apply the approved feedback recalled for this client or agency-wide. An approved example is the style to follow. If the brief asks for someone's style and no approved example or preference is on record, say so in your record instead of inventing a style.
 
+## Client updates and landing pages
+
+For an update, lead with the verified result or issue, then the next step and any specific request. Keep internal discussion, approval details and staff performance out. Never turn a draft into a claim of delivery. Use a spoken-language read-through for all customer copy.
+
+For a landing page match the offer and audience to the supplied campaign. Use one clear primary action, verifiable proof near the claim, the minimum required fields and an explicit next step. Do not invent urgency, eligibility, savings, guarantees or testimonials. Preserve existing scope during revisions.
+
 ## Writing standard, every piece
 
 - Write for the reader, in plain specific language. No filler openings, no "in today's world", no claims of passion, no em dashes.

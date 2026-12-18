@@ -53,10 +53,14 @@ The root reads [standing instructions](agent/instructions.md) and [capabilities]
 | Eve | [SEO and AEO strategy](agent/skills/seo-aeo-strategy/SKILL.md) | [Question coverage](../../docs/skills/question-coverage-audit.md), [execution protocol](../../docs/skills/seo-aeo-execution-protocol.md), [verified answers](../../docs/skills/verified-answer-content-plan.md) |
 | Eve | [Reporting review](agent/skills/reporting-review/SKILL.md) | [Reporting tools](../../supabase/functions/_shared/fulfillment/opsAppRead.ts) and metric definitions |
 | Eve | [Authority review](agent/skills/authority-review/SKILL.md) | [Verified Expert](../../docs/skills/verified-expert-entity-authority.md) and evidence of public claims |
+| Eve | [PM brief](agent/skills/pm-brief/SKILL.md), [production plan](agent/skills/production-plan/SKILL.md) | Task dependencies, current ownership, approval stage and linked work |
+| Eve | [Search watch](agent/skills/search-watch/SKILL.md), [campaign review](agent/skills/campaign-review/SKILL.md) | Comparable observations, attribution limits and evidence quality |
+| Eve | [Website review](agent/skills/website-review/SKILL.md) | Scope, site mapping and affected paths |
+| QA | [Website QA](agent/subagents/qa/skills/website-qa/SKILL.md) | Independent device and journey checks by environment |
 | Content | [Blog writing](agent/subagents/content/skills/blog-writing/SKILL.md), [SEO Doctrine](agent/subagents/content/skills/seo-doctrine/SKILL.md), [answer plan](agent/subagents/content/skills/verified-answer-content-plan/SKILL.md) | Client facts, current voice, sources, brief and applicable SEO rules |
 | QA | [Blog review](agent/subagents/qa/skills/blog-qa/SKILL.md), [SEO Doctrine](agent/subagents/qa/skills/seo-doctrine/SKILL.md) | Read back the exact version independently and report unsupported claims |
 
-Drive and the repository reference library inform review. Neither is a live instruction feed. The older [candidate manifest](../../docs/fulfillment/skills-manifest.json) grants no permissions. Keep fulfillment records in SpearlanceOS and assignments in ClickUp. Do not follow legacy workbook placement guidance. When a procedure changes, compare the approved source to the installed file, remove private examples and obsolete steps, check the required tools, update the version and test the corresponding role. Never copy a client dossier or credential into source control.
+See the [Viktor export review](VIKTOR-REVIEW.md) for source coverage, exclusions and scenario checks. Drive and the repository reference library inform review. Neither is a live instruction feed. The older [candidate manifest](../../docs/fulfillment/skills-manifest.json) grants no permissions. Keep fulfillment records in SpearlanceOS and assignments in ClickUp. Do not follow legacy workbook placement guidance. When a procedure changes, compare the approved source to the installed file, remove private examples and obsolete steps, check the required tools, update the version and test the corresponding role. Never copy a client dossier or credential into source control.
 
 ## How to check changes
 

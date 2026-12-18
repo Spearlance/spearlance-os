@@ -293,13 +293,22 @@ try {
     check("keyword search finds an older exchange outside the opening excerpts", found.reply.includes("Which page would you change?"));
     check("only a new session or an explicit search reads history", calls.filter(c => c.operation === "recall").length === 5);
     await waitForCapture(fresh.sessionId,"prior page");
-    for (const name of ["client-continuity","account-review","fulfillment-review","seo-aeo-strategy","reporting-review","authority-review"]) {
+    for (const name of ["client-continuity","account-review","fulfillment-review","seo-aeo-strategy","reporting-review","pm-brief","production-plan","search-watch","campaign-review","website-review","authority-review"]) {
       const source = readFileSync("agent/skills/" + name + "/SKILL.md", "utf8");
       const heading = source.match(/^# (.+)$/m)?.[1];
       const loaded = await send(fresh.sessionId, "skill " + name);
       check("built orchestrator loads " + name, heading && loaded.reply.includes(heading));
     }
     await waitForCapture(fresh.sessionId,"skill authority-review");
+    await send(fresh.sessionId, "qaprobe");
+    const qaHeading = readFileSync("agent/subagents/qa/skills/website-qa/SKILL.md","utf8").match(/^# (.+)$/m)?.[1];
+    let qaReturned = false;
+    for (let i = 0; i < 80 && !qaReturned; i++) {
+      await sleep(100);
+      const history = await read(fresh.sessionId, headers());
+      qaReturned = !!qaHeading && JSON.stringify(history).includes(qaHeading);
+    }
+    check("independent QA loads website-qa", qaReturned && calls.some(c => c.role === "qa" && c.operation === "list_agent_feedback" && c.input.client_id === a));
     // The fake MCP server offers this write and would accept it for this client.
     const blocked = await send(fresh.sessionId,"guard " + a);
     // A filtered method is absent from the dispatcher schema. A policy refusal also prevents execution.

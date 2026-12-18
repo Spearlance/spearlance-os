@@ -74,9 +74,9 @@ test("the installed skills stay with their intended roles and the two Doctrine f
   const root = new URL("../agent/",import.meta.url);
   const load = (file:string) => readFileSync(new URL(file,root),"utf8");
   const roles = [
-    ["skills",["account-review","authority-review","client-continuity","fulfillment-review","reporting-review","seo-aeo-strategy"]],
+    ["skills",["account-review","authority-review","campaign-review","client-continuity","fulfillment-review","pm-brief","production-plan","reporting-review","search-watch","seo-aeo-strategy","website-review"]],
     ["subagents/content/skills",["blog-writing","seo-doctrine","verified-answer-content-plan"]],
-    ["subagents/qa/skills",["blog-qa","seo-doctrine"]],
+    ["subagents/qa/skills",["blog-qa","seo-doctrine","website-qa"]],
   ] as const;
   const routing = load("instructions/capabilities.md");
   for (const [path, names] of roles) {
