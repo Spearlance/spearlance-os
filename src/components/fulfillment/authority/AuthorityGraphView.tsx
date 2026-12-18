@@ -1,10 +1,12 @@
-import { useMemo, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Building2, Check, Maximize, Minus, Plus, Search, UserRound, X } from "lucide-react";
 import {
   GRAPH_STATES,
   GRAPH_STATE_DESCRIPTIONS,
   GRAPH_STATE_LABELS,
   nodeAccessibleName,
   nodeGroupLabel,
+  nodeKindLabel,
   type AuthorityGraph,
   type GraphState,
 } from "@/lib/fulfillment/authority";
@@ -16,214 +18,245 @@ interface Props {
   onSelect: (id: string) => void;
 }
 
-/**
- * Line style per state, so the three never depend on colour:
- * verified is a solid line and a filled dot, not verified yet is a dashed
- * line and a hollow dot, proposed is a dotted line and a hollow dotted dot.
- */
-const DASH: Record<GraphState, string | undefined> = {
-  verified: undefined,
-  unverified: "7 5",
-  proposed: "1.5 5",
-};
-
-const INK = "hsl(var(--foreground))";
-const MUTED = "hsl(var(--muted-foreground))";
+const solid = (s: GraphState) => s === "verified" || s === "ai_verified";
+const dash = (s: GraphState) => (s === "proposed" ? "1 4" : s === "unverified" ? "5 4" : undefined);
+const INK = "hsl(220 32% 12%)";
 const PAPER = "hsl(var(--card))";
+const TEXT = "hsl(var(--foreground))";
+const GREEN = "hsl(154 74% 35%)";
 
-function StateSample({ state }: { state: GraphState }) {
+export function AuthorityLegend({ graph }: { graph: AuthorityGraph }) {
   return (
-    <svg width="44" height="16" viewBox="0 0 44 16" aria-hidden="true" focusable="false" className="shrink-0">
-      <line x1="2" y1="8" x2="28" y2="8" stroke={INK} strokeWidth="1.5" strokeDasharray={DASH[state]} strokeLinecap="round" />
-      <circle
-        cx="35"
-        cy="8"
-        r="6"
-        fill={state === "verified" ? INK : PAPER}
-        stroke={INK}
-        strokeWidth="1.75"
-        strokeDasharray={state === "verified" ? undefined : state === "unverified" ? "4 3" : "1.5 3.5"}
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-/** The key to the map, in words. Also shown above the table view. */
-export function AuthorityLegend() {
-  return (
-    <ul aria-label="Map key" className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
-      {GRAPH_STATES.map((state) => (
-        <li key={state} className="flex items-center gap-2">
-          <StateSample state={state} />
-          <span>
-            <span className="font-medium">{GRAPH_STATE_LABELS[state]}.</span>{" "}
-            <span className="text-muted-foreground">{GRAPH_STATE_DESCRIPTIONS[state]}</span>
-          </span>
+    <ul aria-label="Map key" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+      {GRAPH_STATES.filter((s) => graph.nodes.some((n) => n.state === s)).map((state) => (
+        <li key={state} className="flex items-center gap-1.5" title={GRAPH_STATE_DESCRIPTIONS[state]}>
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" className="shrink-0">
+            <circle cx="9" cy="9" r="6.5" fill={solid(state) ? INK : PAPER}
+              stroke={solid(state) ? "currentColor" : "hsl(var(--muted-foreground))"}
+              strokeWidth="1.5" strokeDasharray={dash(state)} strokeLinecap="round" />
+            {state === "verified" && <path d="M5.5 9l2.5 2.5 4.5-5" stroke="white" strokeWidth="1.7" fill="none" />}
+          </svg>
+          <span className="font-semibold tabular-nums">{graph.nodes.filter((n) => n.state === state).length}</span>
+          <span className="text-muted-foreground">{state === "verified" ? "Team verified" : GRAPH_STATE_LABELS[state]}</span>
         </li>
       ))}
+      {graph.edges.some((e) => e.relation === "shared_source") && (
+        <li className="flex items-center gap-1.5 text-muted-foreground">
+          <span className="h-0.5 w-5 bg-teal-600" /> Shared source
+        </li>
+      )}
     </ul>
   );
 }
 
-function MapNode({
-  node,
-  name,
-  selected,
-  onSelect,
-}: {
+function HubName({ node, portrait }: { node: PlacedNode; portrait: boolean }) {
+  const name = truncateLabel(node.label, 40);
+  const spaces = Array.from(name.matchAll(/ /g), (s) => s.index);
+  const split = name.length <= 21 ? -1 : spaces.sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2))[0] ?? -1;
+  const lines = split > 0 ? [name.slice(0, split), name.slice(split + 1)] : [name];
+  return (
+    <text textAnchor="middle" fontSize={portrait ? 26 : 17} fontWeight="650" fill={TEXT} stroke={PAPER} strokeWidth="6"
+      strokeLinejoin="round" paintOrder="stroke">
+      {lines.map((line, i) => (
+        <tspan key={i} x={node.x} y={node.y + node.r + (portrait ? 36 + 27 * i : 26 + 19 * i)}>{truncateLabel(line, 23)}</tspan>
+      ))}
+    </text>
+  );
+}
+
+function MapNode({ node, name, active, selected, dim, onSelect, onHover, portrait }: {
+  portrait: boolean;
   node: PlacedNode;
   name: string;
+  active: boolean;
   selected: boolean;
+  dim: boolean;
   onSelect: (id: string) => void;
+  onHover: (id: string | null) => void;
 }) {
-  const onKeyDown = (event: KeyboardEvent<SVGGElement>) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onSelect(node.id);
+  const { id, x, y, r, state, role } = node;
+  const hub = role !== "outer";
+  const checked = solid(state);
+  const Icon = role === "root" ? Building2 : UserRound;
+  const size = role === "root" ? 29 : 23;
+  function onKeyDown(e: KeyboardEvent<SVGGElement>) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelect(id);
     }
-  };
-  const proposed = node.state === "proposed";
-  const central = node.role !== "outer";
+  }
   return (
-    <g
-      role="button"
-      tabIndex={0}
-      aria-label={name}
-      aria-pressed={selected}
-      data-state={node.state}
-      data-node-id={node.id}
-      onClick={() => onSelect(node.id)}
-      onKeyDown={onKeyDown}
-      className="cursor-pointer outline-none [&:focus-visible>.focus-ring]:opacity-100"
-    >
-      <title>{name}</title>
-      {/* A generous invisible target so small dots are easy to hit. */}
-      <circle cx={node.x} cy={node.y} r={node.r + 10} fill="transparent" />
-      <circle
-        className="focus-ring opacity-0"
-        cx={node.x}
-        cy={node.y}
-        r={node.r + 6}
-        fill="none"
-        stroke="hsl(var(--ring))"
-        strokeWidth="3"
-      />
-      {selected && (
-        <circle cx={node.x} cy={node.y} r={node.r + 5} fill="none" stroke="hsl(var(--primary))" strokeWidth="2.5" />
-      )}
-      <circle
-        cx={node.x}
-        cy={node.y}
-        r={node.r}
-        fill={node.state === "verified" ? (node.role === "root" ? "hsl(var(--primary))" : INK) : PAPER}
-        stroke={node.state === "verified" && node.role === "root" ? "hsl(var(--primary))" : INK}
-        strokeWidth={central ? 2.5 : 2}
-        strokeDasharray={node.state === "verified" ? undefined : node.state === "unverified" ? "4 3" : "1.5 3.5"}
-        strokeLinecap="round"
-      />
-      <text
-        x={node.labelX}
-        y={node.labelY}
-        textAnchor={node.labelAnchor}
-        fontSize={central ? 15 : 14}
-        fontWeight={central ? 600 : 400}
-        fontStyle={proposed ? "italic" : undefined}
-        fill={proposed ? MUTED : INK}
-        stroke={PAPER}
-        strokeWidth="5"
-        strokeLinejoin="round"
-        paintOrder="stroke"
-      >
-        {truncateLabel(node.label, central ? 26 : 30)}
-      </text>
+    <g role="button" tabIndex={0} aria-label={name} aria-pressed={selected} data-state={state} data-node-id={id}
+      onClick={() => onSelect(id)} onKeyDown={onKeyDown}
+      onPointerEnter={(e) => { if (e.pointerType !== "touch") onHover(id); }} onPointerLeave={() => onHover(null)}
+      onFocus={() => onHover(id)} onBlur={() => onHover(null)}
+      className="cursor-pointer outline-none motion-safe:transition-opacity [&:focus-visible>.focus-ring]:opacity-100"
+      opacity={dim ? 0.22 : 1}>
+      <circle cx={x} cy={y} r={r + 8} fill="transparent" />
+      {hub && <circle cx={x} cy={y} r={r + 10} fill={GREEN} fillOpacity=".08" stroke={GREEN} strokeOpacity=".22" />}
+      {(active || selected) && <circle cx={x} cy={y} r={r + 5} stroke={GREEN} strokeWidth="2.5" fill={PAPER} />}
+      <circle className="focus-ring opacity-0" cx={x} cy={y} r={r + 7} fill="none" stroke={GREEN} strokeWidth="2" />
+      <circle data-mark={state} cx={x} cy={y} r={r} fill={checked ? INK : PAPER}
+        stroke={checked ? (hub ? "hsl(154 57% 54%)" : "hsl(205 28% 67%)") : "hsl(var(--muted-foreground))"}
+        strokeWidth={hub ? 2.5 : checked ? 1 : 1.8} strokeDasharray={dash(state)} strokeLinecap="round" />
+      {hub && <>
+        <Icon x={x - size / 2} y={y - size / 2} size={size} strokeWidth={1.7} color={checked ? "white" : TEXT} />
+        <HubName node={node} portrait={portrait} />
+      </>}
+      {state === "verified" && <Check x={x + (hub ? r * 0.6 : 0) - 5} y={y + (hub ? r * 0.55 : 0) - 5}
+        color="white" strokeWidth={3.5} size={10} />}
     </g>
   );
 }
 
-/**
- * The relationship map as one inline drawing. The layout is worked out by a
- * pure function, so the same records always give the same picture. Every
- * record on it is a button that can be reached with Tab and opened with Enter
- * or Space; the same records are in the table view.
- */
+type Camera = { zoom: number; x: number; y: number };
+const HOME: Camera = { zoom: 1, x: 0, y: 0 };
+function clampCamera({ zoom, x, y }: Camera): Camera {
+  const z = Math.min(4, Math.max(1, zoom));
+  const limit = (1 - 1 / z) / 2;
+  const limitPan = (n: number) => Math.min(limit, Math.max(-limit, n));
+  return { zoom: z, x: limitPan(x), y: limitPan(y) };
+}
+
 export function AuthorityGraphView({ graph, selectedId, onSelect }: Props) {
-  const layout = useMemo(
-    () => layoutAuthorityGraph({ rootId: graph.rootId, nodes: graph.nodes, edges: graph.edges }),
-    [graph],
-  );
-  const names = useMemo(
-    () => new Map(graph.nodes.map((node) => [node.id, nodeAccessibleName(graph, node)])),
-    [graph],
-  );
+  const frame = useRef<HTMLDivElement>(null);
+  const [portrait, setPortrait] = useState(false);
+  useEffect(() => {
+    if (!frame.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setPortrait(entry.contentRect.width < 620);
+    });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, []);
+  const layout = useMemo(() => layoutAuthorityGraph(graph, portrait), [graph, portrait]);
+  const names = useMemo(() => new Map(graph.nodes.map((n) => [n.id, nodeAccessibleName(graph, n)])), [graph]);
+  const [query, setQuery] = useState("");
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [camera, setCamera] = useState(HOME);
+  const drag = useRef<{ x: number; y: number; start: Camera } | null>(null);
+  const uid = useId().replace(/:/g, "");
+  const { width, height } = layout;
+  const { zoom } = camera;
+  const vw = width / zoom;
+  const vh = height / zoom;
+  const vx = width * (0.5 + camera.x) - vw / 2;
+  const vy = height * (0.5 + camera.y) - vh / 2;
+  const needle = query.trim().toLowerCase();
+  const matches = useMemo(() => {
+    if (!needle) return new Set<string>();
+    const named = layout.nodes.filter((n) => n.label.toLowerCase().includes(needle));
+    const related = named.length ? named : layout.nodes.filter((n) =>
+      [nodeKindLabel(n), GRAPH_STATE_LABELS[n.state], n.url, n.reviewNote]
+        .some((v) => v?.toLowerCase().includes(needle)));
+    return new Set(related.map((n) => n.id));
+  }, [layout, needle]);
+  const active = hovered ?? (needle ? null : selectedId);
+  const topic = layout.nodes.find((n) => n.id === hovered);
+  const highlight = active ? new Set([active]) : matches;
+  const adjacent = new Set(highlight);
+  const connections = layout.edges.filter((e) => highlight.has(e.source) || highlight.has(e.target));
+  for (const e of connections) {
+    adjacent.add(e.source);
+    adjacent.add(e.target);
+  }
+  const filtering = Boolean(active || needle);
+  const zoomTo = (next: number) => {
+    const node = layout.nodes.find((n) => n.id === selectedId);
+    const focus = node && zoom === 1 ? { x: node.x / width - 0.5, y: node.y / height - 0.5 } : camera;
+    setCamera(clampCamera({ ...focus, zoom: next }));
+  };
+  function startPan(e: PointerEvent<SVGSVGElement>) {
+    if (zoom === 1 || e.button !== 0 || (e.target as Element).closest("[data-node-id]")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, y: e.clientY, start: camera };
+  }
+  function move(e: PointerEvent<SVGSVGElement>) {
+    if (!drag.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const { start, x, y } = drag.current;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setCamera(clampCamera({
+      zoom, x: start.x + (x - e.clientX) / (rect.width * zoom), y: start.y + (y - e.clientY) / (rect.height * zoom),
+    }));
+  }
+  function focusNode(id: string | null) {
+    setHovered(id);
+    if (!id || zoom === 1) return;
+    const n = layout.nodes.find((item) => item.id === id);
+    if (n && (n.x < vx || n.x > vx + vw || n.y < vy || n.y > vy + vh)) {
+      setCamera(clampCamera({ zoom, x: n.x / width - 0.5, y: n.y / height - 0.5 }));
+    }
+  }
 
   return (
-    <svg
-      role="group"
-      aria-label={`Relationship map: ${graph.nodes.length} records and ${graph.edges.length} links. Each record is a button.`}
-      viewBox={`0 0 ${layout.width} ${layout.height}`}
-      className="mx-auto block h-auto w-full max-w-[1100px]"
-      data-testid="authority-map"
-    >
-      <g aria-hidden="true">
-        <circle
-          cx={layout.centerX}
-          cy={layout.centerY}
-          r={layout.innerRadius}
-          fill="none"
-          stroke="hsl(var(--border))"
-          strokeWidth="1"
-        />
-        <circle
-          cx={layout.centerX}
-          cy={layout.centerY}
-          r={layout.outerRadius}
-          fill="none"
-          stroke="hsl(var(--border))"
-          strokeWidth="1"
-        />
-        {layout.edges.map((edge) => (
-          <line
-            key={`${edge.source}>${edge.target}:${edge.relation}`}
-            x1={edge.x1}
-            y1={edge.y1}
-            x2={edge.x2}
-            y2={edge.y2}
-            stroke={MUTED}
-            strokeOpacity={edge.state === "verified" ? 0.75 : 0.9}
-            strokeWidth={edge.state === "verified" ? 1.25 : 1.5}
-            strokeDasharray={DASH[edge.state]}
-            strokeLinecap="round"
-          />
-        ))}
-        {layout.captions.map((caption) => (
-          <text
-            key={caption.kind}
-            x={caption.x}
-            y={caption.y}
-            textAnchor={caption.anchor}
-            fontSize="12"
-            fontWeight="700"
-            letterSpacing="0.04em"
-            fill={MUTED}
-            stroke={PAPER}
-            strokeWidth="5"
-            strokeLinejoin="round"
-            paintOrder="stroke"
-          >
-            {nodeGroupLabel(caption.kind).toUpperCase()}
-          </text>
-        ))}
-      </g>
-      {layout.nodes.map((node) => (
-        <MapNode
-          key={node.id}
-          node={node}
-          name={names.get(node.id) ?? node.label}
-          selected={node.id === selectedId}
-          onSelect={onSelect}
-        />
-      ))}
-    </svg>
+    <div ref={frame} className="overflow-hidden rounded-xl border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+        <label className="flex min-w-0 flex-1 items-center gap-2 text-muted-foreground">
+          <Search size={16} className="shrink-0" aria-hidden="true" />
+          <input value={query} aria-label="Search the map" placeholder="Find a record" className="flex-1 min-w-0 bg-transparent py-1 text-sm text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            onChange={(e) => { setQuery(e.target.value); setCamera(HOME); }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setQuery("");
+              if (e.key === "Enter" && matches.size) {
+                const ids = [...matches];
+                onSelect(ids[(ids.indexOf(selectedId ?? "") + 1) % ids.length]);
+              }
+            }} />
+          {needle && <>
+            <span role="status" className="text-xs tabular-nums">{matches.size}</span>
+            <button type="button" aria-label="Clear map search" onClick={() => setQuery("")}><X size={16} /></button>
+          </>}
+        </label>
+        <div className="flex items-center gap-1 text-xs tabular-nums [&>button]:rounded-md [&>button]:p-2 [&>button:disabled]:opacity-30 [&>button:hover]:bg-muted">
+          <button type="button" aria-label="Zoom out" onClick={() => zoomTo(zoom / 1.5)} disabled={zoom === 1}><Minus size={15} /></button>
+          <span className="w-10 text-center">{Math.round(zoom * 100)}%</span>
+          <button type="button" aria-label="Zoom in" onClick={() => zoomTo(zoom * 1.5)} disabled={zoom === 4}><Plus size={15} /></button>
+          <button type="button" aria-label="Fit network" title="Fit network" onClick={() => setCamera(HOME)}><Maximize size={15} /></button>
+        </div>
+      </div>
+      <div className="relative mx-auto max-w-[1280px]">
+        <svg role="group" aria-label={`Relationship map: ${graph.nodes.length} records and ${graph.edges.length} links. Each record is a button.`}
+          viewBox={`${vx} ${vy} ${vw} ${vh}`} className="block h-auto w-full select-none"
+          style={{ cursor: zoom > 1 ? "grab" : undefined, touchAction: zoom > 1 ? "none" : "pan-y" }}
+          onPointerDown={startPan} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}
+          data-testid="authority-map">
+          <defs>
+            <pattern id={uid + "grid"} width="21" height="21" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r=".95" fill="hsl(var(--muted-foreground))" opacity=".18" />
+            </pattern>
+          </defs>
+          <rect width={width} height={height} fill={`url(#${uid}grid)`} />
+          <g aria-hidden="true" fill="none" strokeLinecap="round" pointerEvents="none">
+            {layout.edges.map((e) => {
+              const lit = highlight.has(e.source) || highlight.has(e.target);
+              const hub = e.relation === "has_expert";
+              const shared = e.relation === "shared_source";
+              return <path key={`${e.source}:${e.target}:${e.relation}`} data-edge={e.state}
+                d={e.path} stroke={lit ? GREEN : shared ? "hsl(175 78% 33%)" : "hsl(var(--muted-foreground))"}
+                strokeOpacity={lit ? 1 : filtering ? 0.12 : hub ? 0.86 : shared ? 0.55 : solid(e.state) ? 0.46 : 0.55}
+                strokeWidth={lit ? 2.9 : hub ? 2.5 : 1.45} strokeDasharray={dash(e.state)} />;
+            })}
+            {layout.captions.map((c) => (
+              <text key={c.kind} x={c.x} y={c.y} textAnchor="middle" fontSize={portrait ? 23 : 16} fontWeight="600"
+                stroke={PAPER} strokeWidth="6" fill={TEXT} strokeLinejoin="round" paintOrder="stroke">
+                {c.kind === "opportunity" ? "Opportunities" : nodeGroupLabel(c.kind)}
+                <tspan dx="7" fill="hsl(var(--muted-foreground))">{c.count}</tspan>
+              </text>
+            ))}
+          </g>
+          {layout.nodes.map((n) => <MapNode key={n.id} node={n} portrait={portrait} name={names.get(n.id) ?? n.label}
+            selected={n.id === selectedId} active={highlight.has(n.id)} dim={filtering && !adjacent.has(n.id)}
+            onSelect={onSelect} onHover={focusNode} />)}
+        </svg>
+        {topic && <div className="pointer-events-none absolute z-10 w-max max-w-[min(17rem,64%)] rounded-lg bg-foreground px-3 py-2 text-xs text-background shadow-lg"
+          style={{
+            left: `clamp(0%, ${(topic.x - vx) / vw * 100}%, 100%)`, top: `${(topic.y - vy) / vh * 100}%`,
+            transform: `translate(${topic.x - vx < vw * 0.33 ? "0" : topic.x - vx > vw * 0.67 ? "-100%" : "-50%"},${topic.y - vy < vh * 0.22 ? "1.7rem" : "calc(-100% - 1.7rem)"})`,
+          }}>
+          <div className="font-medium">{topic.label}</div>
+          <div className="mt-1 opacity-80">{nodeKindLabel(topic)} · {GRAPH_STATE_LABELS[topic.state]}</div>
+        </div>}
+      </div>
+    </div>
   );
 }

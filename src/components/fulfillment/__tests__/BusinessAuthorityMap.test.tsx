@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 // These tests cover what a viewer without edit rights sees; the edit controls have their own tests (RecordEdits.test.tsx).
 vi.mock("@/hooks/useUserRole", () => ({ useUserRole: () => ({ role: null }) }));
@@ -182,16 +182,46 @@ describe("BusinessAuthorityMap", () => {
 
     const names = mapButtons().map((b) => b.getAttribute("aria-label"));
     expect(names).toContain("Facebook. Profile. Verified. Linked to Demo Construction Co.");
-    expect(names).toContain("Houzz. Profile. Not verified yet. Linked to Demo Construction Co.");
-    expect(names).toContain("Rejoin the builders association. Opportunity. Proposed, not real yet. Linked to Alex Example.");
+    expect(names).toContain("Houzz. Profile. Needs review. Linked to Demo Construction Co.");
+    expect(names).toContain("Rejoin the builders association. Opportunity. Proposed. Linked to Alex Example.");
     expect(names).toHaveLength(5);
 
     const key = screen.getByRole("list", { name: "Map key" });
-    expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "Verified. A person on the team has checked this.",
-      "Not verified yet. Recorded, but nobody has checked it yet.",
-      "Proposed, not real yet. An idea to pursue. It does not exist yet.",
-    ]);
+    expect(within(key).getAllByRole("listitem")).toHaveLength(3);
+    for (const label of ["Team verified", "Needs review", "Proposed"]) expect(within(key).getByText(label)).toBeInTheDocument();
+  });
+
+  it("fills an AI-checked node, shows its evidence and keeps it separate from team approval", () => {
+    const nodes = GRAPH.nodes.map((n) => n.id === "pr2" ? {
+      ...n, state: "ai_verified" as const, evidenceUrl: "https://example.org/source",
+      reviewNote: "The directory matches the business.", reviewedAt: "2026-12-18T10:00:00Z",
+    } : n);
+    setup({ data: { ...DATA, graph: { ...GRAPH, nodes } } });
+    const key = screen.getByRole("list", { name: "Map key" });
+    expect(within(key).getByText("AI verified")).toBeInTheDocument();
+    const checked = screen.getByRole("button", { name: /Houzz. Profile. AI verified/ });
+    const mark = checked.querySelector("[data-mark]");
+    expect(mark).not.toHaveAttribute("stroke-dasharray");
+    expect(mark?.getAttribute("fill")).toEqual(screen.getByRole("button", { name: /^Facebook/ }).querySelector("[data-mark]")?.getAttribute("fill"));
+    fireEvent.click(checked);
+    const detail = screen.getByRole("complementary", { name: "Record details" });
+    expect(detail).toHaveTextContent("The directory matches the business.");
+    expect(within(detail).getByRole("link")).toHaveAttribute("href", "https://example.org/source");
+  });
+
+  it("searches and zooms without losing records", () => {
+    setup({ data: DATA });
+    const map = screen.getByTestId("authority-map");
+    const initial = map.getAttribute("viewBox");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(map.getAttribute("viewBox")).not.toBe(initial);
+    fireEvent.click(screen.getByRole("button", { name: "Fit network" }));
+    expect(map.getAttribute("viewBox")).toBe(initial);
+    const input = screen.getByLabelText("Search the map");
+    fireEvent.change(input, { target: { value: "Houzz" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByRole("complementary", { name: "Record details" })).toHaveTextContent("Houzz");
+    expect(mapButtons()).toHaveLength(5);
   });
 
   it("draws the three states with different line styles, not only different colours", () => {
@@ -209,7 +239,7 @@ describe("BusinessAuthorityMap", () => {
     expect(proposed).toBeTruthy();
     expect(unverified).not.toBe(proposed);
 
-    const lines = Array.from(screen.getByTestId("authority-map").querySelectorAll("line")).map((l) =>
+    const lines = Array.from(screen.getByTestId("authority-map").querySelectorAll("path[data-edge]")).map((l) =>
       l.getAttribute("stroke-dasharray"),
     );
     expect(new Set(lines).size).toBe(3);
@@ -220,7 +250,7 @@ describe("BusinessAuthorityMap", () => {
     for (const button of mapButtons()) expect(button).toHaveAttribute("tabindex", "0");
 
     const opportunity = mapButtons().find((b) => /^Rejoin/.test(b.getAttribute("aria-label") ?? ""))!;
-    opportunity.focus();
+    act(() => opportunity.focus());
     fireEvent.keyDown(opportunity, { key: "Enter" });
 
     const detail = screen.getByRole("complementary", { name: "Record details" });
@@ -250,11 +280,11 @@ describe("BusinessAuthorityMap", () => {
       "Houzz",
     ]);
     const proposed = within(table).getByRole("row", { name: /Rejoin the builders association/ });
-    expect(proposed).toHaveTextContent("Proposed, not real yet");
+    expect(proposed).toHaveTextContent("Proposed");
     expect(proposed).toHaveTextContent("Could earn");
     expect(proposed).toHaveTextContent("Alex Example");
     expect(within(table).getByRole("row", { name: /Facebook/ })).toHaveTextContent("Verified");
-    expect(within(table).getByRole("row", { name: /Houzz/ })).toHaveTextContent("Not verified yet");
+    expect(within(table).getByRole("row", { name: /Houzz/ })).toHaveTextContent("Needs review");
     expect(screen.getByRole("list", { name: "Map key" })).toBeInTheDocument();
   });
 

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/hooks/useBuyerQuestionMap";
 import {
+  applyAuthorityReviews,
   parseAuthorityGraph,
   type AuthorityMapRaw,
   type BacklinkRow,
@@ -18,6 +19,21 @@ import {
   type ReviewRow,
 } from "@/lib/fulfillment/authority";
 
+// Narrow overload for this new read until the generated database types catch up.
+const reviewClient = supabase as typeof supabase & {
+  rpc(name: "fulfillment_authority_ai_reviews", args: { _client_id: string }): PromiseLike<{ data: unknown; error: unknown }>;
+};
+
+async function fetchReviews(clientId: string): Promise<unknown> {
+  try {
+    const { data, error } = await reviewClient.rpc("fulfillment_authority_ai_reviews", { _client_id: clientId });
+    return error ? null : data;
+  } catch {
+    // A missing or unavailable reviews RPC leaves the original records usable.
+    return null;
+  }
+}
+
 export const authorityMapQueryKey = (clientId: string | undefined) => ["fulfillment", clientId, "authority-map"] as const;
 
 /**
@@ -29,6 +45,7 @@ export const authorityMapQueryKey = (clientId: string | undefined) => ["fulfillm
 export async function fetchAuthorityMap(clientId: string): Promise<AuthorityMapRaw> {
   const [
     graph,
+    receipts,
     entities,
     profiles,
     memberships,
@@ -43,6 +60,7 @@ export async function fetchAuthorityMap(clientId: string): Promise<AuthorityMapR
     opportunities,
   ] = await Promise.all([
     supabase.rpc("fulfillment_authority_graph", { _client_id: clientId }),
+    fetchReviews(clientId),
     fetchAllRows<EntityRow>((from, to) =>
       supabase
         .from("authority_entities")
@@ -158,8 +176,9 @@ export async function fetchAuthorityMap(clientId: string): Promise<AuthorityMapR
 
   if (graph.error) throw graph.error;
 
-  return {
+  const data: AuthorityMapRaw = {
     graph: parseAuthorityGraph(graph.data),
+    reviewsUnavailable: receipts === null,
     entities,
     profiles,
     memberships,
@@ -173,6 +192,7 @@ export async function fetchAuthorityMap(clientId: string): Promise<AuthorityMapR
     baselines,
     opportunities,
   };
+  return applyAuthorityReviews(data, receipts);
 }
 
 /** The single source for the map, its table and every record tab. */

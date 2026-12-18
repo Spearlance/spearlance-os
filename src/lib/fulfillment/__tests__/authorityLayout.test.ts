@@ -69,21 +69,16 @@ describe("layoutAuthorityGraph", () => {
     expect([b.width, b.height]).toEqual([a.width, a.height]);
   });
 
-  it("puts the business in the centre, experts on the inner ring and the rest on the outer ring", () => {
+  it("keeps business and expert hubs central and uses curved paths for actual links", () => {
     const layout = layoutAuthorityGraph(seedGraph());
-    const byId = new Map(layout.nodes.map((n) => [n.id, n]));
-    const distance = (id: string) => Math.hypot(byId.get(id)!.x - layout.centerX, byId.get(id)!.y - layout.centerY);
-
-    expect(byId.get("b")?.role).toBe("root");
-    expect(distance("b")).toBeCloseTo(0, 1);
-    for (const id of ["e1", "e2"]) {
-      expect(byId.get(id)?.role).toBe("inner");
-      expect(distance(id)).toBeCloseTo(layout.innerRadius, 0);
-    }
-    for (const n of layout.nodes.filter((n) => n.role === "outer")) {
-      expect(distance(n.id)).toBeCloseTo(layout.outerRadius, 0);
+    const hubs = layout.nodes.filter((n) => n.role !== "outer");
+    expect(hubs.map((n) => n.role)).toEqual(["root", "inner", "inner"]);
+    for (const hub of hubs) {
+      expect(Math.abs(hub.x - layout.width / 2)).toBeLessThan(layout.width / 4);
+      expect(Math.abs(hub.y - layout.height / 2)).toBeLessThan(layout.height / 4);
     }
     expect(layout.nodes).toHaveLength(23);
+    expect(layout.edges.every((edge) => edge.path.startsWith("M") && edge.path.includes(" C"))).toBe(true);
   });
 
   it("places every record: no two share a spot or sit on top of each other", () => {
@@ -98,19 +93,20 @@ describe("layoutAuthorityGraph", () => {
     }
   });
 
-  it("keeps the names on each side of the outer ring on separate lines", () => {
-    const layout = layoutAuthorityGraph(seedGraph());
-    for (const anchor of ["start", "end"] as const) {
-      const rows = [
-        ...layout.nodes.filter((n) => n.role === "outer" && n.labelAnchor === anchor).map((n) => n.labelY),
-        ...layout.captions.filter((c) => c.anchor === anchor).map((c) => c.y),
-      ].sort((a, b) => a - b);
-      expect(rows.length).toBeGreaterThan(0);
-      for (let i = 1; i < rows.length; i += 1) expect(rows[i] - rows[i - 1]).toBeGreaterThanOrEqual(18);
+  it("lays the network out vertically on narrow screens without losing any connections", () => {
+    const graph = seedGraph();
+    const tall = layoutAuthorityGraph(graph, true);
+    expect(tall.height).toBeGreaterThan(tall.width);
+    expect(tall.edges).toHaveLength(graph.edges.length);
+    expect(tall.nodes).toHaveLength(graph.nodes.length);
+    for (const c of tall.captions) {
+      const group = tall.nodes.filter((n) => n.kind === c.kind);
+      expect(group).toHaveLength(c.count);
+      expect(group.every((n) => Math.abs(n.y - c.y) > n.r + 20)).toBe(true);
     }
   });
 
-  it("groups the outer ring by kind in a fixed order, each group ordered by name", () => {
+  it("groups records by kind in a fixed order, each group ordered by name", () => {
     const layout = layoutAuthorityGraph(seedGraph());
     expect(layout.captions.map((c) => c.kind)).toEqual([
       "profile",
@@ -125,8 +121,7 @@ describe("layoutAuthorityGraph", () => {
     expect(layout.captions.find((c) => c.kind === "profile")?.count).toBe(4);
     const profiles = layout.nodes.filter((n) => n.kind === "profile");
     expect(profiles.map((n) => n.label)).toEqual(["Better Business Bureau", "Facebook", "Houzz", "LinkedIn"]);
-    const ys = profiles.map((n) => n.y);
-    expect([...ys].sort((a, b) => a - b)).toEqual(ys);
+    expect(new Set(profiles.map((n) => n.x)).size).toBe(profiles.length);
   });
 
   it("keeps everything inside the drawing", () => {
@@ -177,16 +172,21 @@ describe("layoutAuthorityGraph", () => {
     expect(layout.nodes[0].role).toBe("outer");
   });
 
-  it("grows the ring instead of crowding when there are many records", () => {
+  it("makes space for a dense group and keeps its dots individually selectable", () => {
     const many = Array.from({ length: 120 }, (_, i) => node(`n${i}`, "citation", `Directory ${i}`));
-    const layout = layoutAuthorityGraph({ rootId: null, nodes: many, edges: [] });
-    const small = layoutAuthorityGraph(seedGraph());
-    expect(layout.outerRadius).toBeGreaterThan(small.outerRadius);
-    const ys = layout.nodes.filter((n) => n.labelAnchor === "start").map((n) => n.y).sort((a, b) => a - b);
-    for (let i = 1; i < ys.length; i += 1) expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(18);
+    for (const portrait of [false, true]) {
+      const layout = layoutAuthorityGraph({ rootId: null, nodes: many, edges: [] }, portrait);
+      expect(layout.nodes).toHaveLength(120);
+      const gaps = layout.nodes.flatMap((a, i) => layout.nodes.slice(i + 1).map((b) =>
+        Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r,
+      ));
+      expect(Math.min(...gaps)).toBeGreaterThan(2);
+      expect(layout.captions[0].y).toBeGreaterThan(0);
+      expect(layout.nodes.every((n) => n.x > n.r && n.y > n.r && n.x + n.r < layout.width && n.y + n.r < layout.height)).toBe(true);
+    }
   });
 
-  it("keeps many experts apart on the inner ring", () => {
+  it("keeps many expert hubs apart", () => {
     const experts = Array.from({ length: 12 }, (_, i) => node(`e${i}`, "entity", `Expert ${i}`, "verified", "expert"));
     const layout = layoutAuthorityGraph({ rootId: "b", nodes: [node("b", "entity", "Biz", "verified", "business"), ...experts], edges: [] });
     const inner = layout.nodes.filter((n) => n.role === "inner");
