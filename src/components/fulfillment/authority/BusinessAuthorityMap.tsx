@@ -2,7 +2,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthorityMap } from "@/hooks/useAuthorityMap";
 import { useExpertsEnabled } from "@/hooks/useExperts";
 import { useLinkedTasks } from "@/hooks/useLinkedTasks";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EditScopeProvider } from "../shared/edit/EditScope";
 import { AddButton } from "../shared/edit/RecordTools";
 import { EmptyCard, ErrorCard, LoadingCard } from "../shared/states";
@@ -39,8 +39,42 @@ export function BusinessAuthorityMap({ clientId }: { clientId: string | undefine
   );
 }
 
+function useMapUpdateAvailable() {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    const selector = 'script[type="module"][src^="/assets/"]';
+    const current = document.querySelector(selector)?.getAttribute("src");
+    if (!current || available) return;
+    const controller = new AbortController();
+    let lastCheck = 0;
+    const check = async () => {
+      if (document.hidden || Date.now() - lastCheck < 60000) return;
+      lastCheck = Date.now();
+      try {
+        const response = await fetch("/index.html", { cache: "no-store", signal: controller.signal });
+        if (!response.ok || response.redirected) return;
+        const page = new DOMParser().parseFromString(await response.text(), "text/html");
+        const latest = page.querySelector(selector)?.getAttribute("src");
+        if (latest && latest !== current && !controller.signal.aborted) setAvailable(true);
+      } catch {
+        // An offline or suspended tab can keep using the loaded map.
+      }
+    };
+    void check();
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("pageshow", check);
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("pageshow", check);
+    };
+  }, [available]);
+  return available;
+}
+
 function BusinessAuthorityMapContent({ clientId }: { clientId: string | undefined }) {
   const { data, isLoading, isError, refetch, isFetching } = useAuthorityMap(clientId);
+  const updateAvailable = useMapUpdateAvailable();
   const linked = useLinkedTasks(clientId, LINKED_SOURCES);
   const expertsEnabled = useExpertsEnabled();
   const [view, setView] = useState("map");
@@ -69,6 +103,12 @@ function BusinessAuthorityMapContent({ clientId }: { clientId: string | undefine
 
   const overview = (
     <div className="space-y-8">
+      {updateAvailable && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted p-3 text-sm">
+          <span>A newer version of SpearlanceOS is available. Save any edits before reloading.</span>
+          <button type="button" className="min-h-11 px-3 font-medium underline" onClick={() => window.location.reload()}>Reload map</button>
+        </div>
+      )}
       {data.reviewsUnavailable && (
         <p role="status" className="text-sm text-muted-foreground">
           AI checks could not be loaded. Some confirmed records may appear open.{" "}
