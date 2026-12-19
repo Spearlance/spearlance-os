@@ -6,7 +6,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { toast } from "sonner";
 import { MessageSquare, BookOpen, Plus, Clock, CheckCircle2, AlertCircle } from "lucide-react";
 import { CreateTicketDialog } from "@/components/support/CreateTicketDialog";
 
@@ -30,7 +29,7 @@ interface TicketStats {
 }
 
 export default function Support() {
-  const { selectedClient } = useClient();
+  const { selectedClient, isAdmin } = useClient();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [stats, setStats] = useState<TicketStats>({ open: 0, avgResponseMinutes: 0, resolvedThisWeek: 0 });
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -172,14 +171,12 @@ export default function Support() {
             <Button
               variant="outline"
               className="h-24 flex flex-col items-center justify-center gap-2"
-              onClick={() => {
-                // Open chatbot widget - this would need to be implemented in ChatbotWidget
-                toast.info("Opening SpearlanceAI...", { description: "Let's find an answer for you!" });
-              }}
+              disabled={!isAdmin && !selectedClient}
+              onClick={() => isAdmin ? navigate("/agent") : document.getElementById("open-customer-assistant")?.click()}
             >
               <MessageSquare className="h-6 w-6" />
               <div className="text-center">
-                <div className="font-semibold">Ask SpearlanceAI</div>
+                <div className="font-semibold">{isAdmin ? "Ask Eve" : "Ask SpearlanceAI"}</div>
                 <div className="text-xs text-muted-foreground">Get instant answers</div>
               </div>
             </Button>

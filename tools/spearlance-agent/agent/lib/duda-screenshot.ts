@@ -1,3 +1,4 @@
+import { allowTool, bindingFor } from "./app-scope";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { CLIENT_ID } from "./client-match";
@@ -105,6 +106,9 @@ export function dudaScreenshotTool(keyEnv: string) {
       max_tiles: z.number().int().min(1).max(4).default(2).describe("Whole-page mode: screenshots per device, top to bottom."),
     }),
     async execute(input, ctx) {
+      if (!(await allowTool(bindingFor(ctx.session), "duda_screenshot", input, ctx.abortSignal))) {
+        return { ok: false as const, changed: false, reason: "Select the authorized website account in SpearlanceOS." };
+      }
       const signal = ctx.abortSignal;
       const sites = await dudaSitesFor(keyEnv, input.client_id, signal);
       if (!sites.length) return { ok: false as const, reason: "No active Duda site is recorded for this client." };

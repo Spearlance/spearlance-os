@@ -2,13 +2,8 @@ import { defineState } from "eve/context";
 import type { ClientRef, Pin } from "./client-match";
 import { api } from "./fulfillment-api";
 
-// The client a conversation is about.
-//
-// Normally it is read from the conversation itself (see scopeFromMessages), so it
-// survives restarts with no extra store. `resolve_client` pins a choice here when
-// the person used an alias or a partial name the matcher could not resolve alone.
-// State is per session and is never shared with a subagent: a delegation must
-// carry the client ID in its message.
+// Advisory name matching belongs only to an explicit agency comparison.
+// App client scope comes from the authenticated session in app-scope.ts.
 export const pinnedScope = defineState<Pin>("spearlance.client-scope", () => ({ query: "", clients: [] }));
 
 /** The pinned scope, or none where state is not available to the caller. */

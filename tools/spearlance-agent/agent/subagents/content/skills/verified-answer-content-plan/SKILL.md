@@ -7,17 +7,15 @@ description: "After a question coverage audit, research sourced answers for the 
 
 The question map shows which buyer questions a site does not answer. This workflow turns those gaps into content that can be published without embarrassing the client: every answer has a source that was opened and read, legal claims are checked for whether they are still good law, and each answer has a home on the site.
 
-First run for MPC Engineers (Florida structural engineering, 258 questions, 134 open, 52 verified answers, 4 blog drafts). The method is the same for any client.
-
 ## When to use it
 
 1. A question coverage audit is done and the user wants the answers, not only the gaps.
 2. The user asks for FAQs, blogs or page updates grounded in sources.
 3. The content touches law, regulation, insurance, health or money, where a wrong claim costs the client trust.
 
-## Step 1: Start one master doc
+## Step 1. Prepare one internal draft
 
-Create a single doc at the start and keep everything internal in it. Separate docs multiply fast and then need compiling. Use these sections in this order:
+Organize one internal draft in chat for the verified account. No external files or sharing. Use these sections in this order:
 
 1. Site fixes (F IDs)
 2. Content tasks (C IDs)
@@ -26,7 +24,7 @@ Create a single doc at the start and keep everything internal in it. Separate do
 5. Blog drafts
 6. Accuracy check and change log
 
-The only separate doc is the client question list, because it is shared with the client.
+Separate the proposed client questions from private working notes. Leave them unsent for human review.
 
 ## Step 2: Sort every open question three ways
 

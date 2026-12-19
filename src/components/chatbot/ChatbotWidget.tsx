@@ -5,6 +5,8 @@ import { MessageSquare, Archive, ChevronDown, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useClient } from '@/contexts/ClientContext';
 import { useChatbot } from './useChatbot';
+import { EveDock } from '@/components/agent/EveDock';
+import { forgetSessions } from '@/lib/agentChat/store';
 import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
 import { TypingIndicator } from './TypingIndicator';
@@ -14,8 +16,24 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import spearlanceLogo from '@/assets/spearlance-logo-white.png';
 import spearlanceLogoGreen from '@/assets/spearlance-logo.png';
 
-export const ChatbotWidget = () => {
-  const { selectedClient } = useClient();
+export function ChatbotWidget({ fullPage = false }: { fullPage?: boolean }) {
+  const { selectedClient, userId, isAdmin, loading } = useClient();
+  const admin = !loading && isAdmin ? userId : null;
+  const previousAdmin = useRef(admin);
+  useEffect(() => {
+    if (previousAdmin.current && previousAdmin.current !== admin) forgetSessions(previousAdmin.current);
+    previousAdmin.current = admin;
+  }, [admin]);
+  if (loading || !userId) return fullPage ? (
+    loading ? <p role="status">Checking access…</p> : <p role="alert">Eve couldn’t verify your account. Reload to retry.</p>
+  ) : null;
+  // Keep the customer assistant separate. Never fall back to it on an Eve error.
+  if (isAdmin || fullPage) return <EveDock key={JSON.stringify([userId, isAdmin])} fullPage={fullPage} />;
+  return <ClientChat key={JSON.stringify([userId, selectedClient?.id])} />;
+}
+
+function ClientChat() {
+  const { selectedClient, userId, selectionConfirmed, setSelectedClient } = useClient();
   const { 
     messages, 
     conversations,
@@ -54,10 +72,13 @@ export const ChatbotWidget = () => {
 
   const activeConversation = conversations.find(c => c.id === activeConversationId);
 
+  const readOnly = !!activeConversation && activeConversation.user_id !== userId;
+
   return (
     <>
       <div className="fixed bottom-6 right-6 z-50">
         <button
+          id="open-customer-assistant"
           onClick={handleOpen}
           disabled={!selectedClient}
           className="ai-bubble group relative h-16 w-16 rounded-full transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -87,6 +108,16 @@ export const ChatbotWidget = () => {
           side="right" 
           className="w-full sm:w-[400px] p-0 flex flex-col"
         >
+          {!selectionConfirmed ? (
+            <SheetHeader className="p-4 pr-12">
+              <SheetTitle>Choose your account</SheetTitle>
+              <SheetDescription>Confirm this account or choose another in the sidebar.</SheetDescription>
+              <Button disabled={!selectedClient} onClick={() => setSelectedClient(selectedClient)}>
+                Chat about {selectedClient?.name}
+              </Button>
+            </SheetHeader>
+          ) : (
+          <>
           <SheetHeader className="p-4 border-b pr-12">
             <SheetTitle>SpearlanceAI</SheetTitle>
             <SheetDescription className="truncate">
@@ -96,7 +127,7 @@ export const ChatbotWidget = () => {
             <div className="pt-2 flex gap-2">
               <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="flex-1 justify-between">
+                  <Button variant="outline" size="sm" disabled={isLoading || isLoadingConversations || isCreatingConversation} className="flex-1 justify-between">
                     <span>Previous Chats</span>
                     <ChevronDown className="h-4 w-4" />
                   </Button>
@@ -109,8 +140,6 @@ export const ChatbotWidget = () => {
                       e.preventDefault();
                       setDropdownOpen(false);
                       setIsCreatingConversation(true);
-                      
-                      await new Promise(resolve => setTimeout(resolve, 150));
                       
                       await createNewConversation();
                       setIsCreatingConversation(false);
@@ -144,6 +173,7 @@ export const ChatbotWidget = () => {
                           {conv.title}
                         </span>
                         <Button
+                          disabled={conv.user_id !== userId}
                           variant="ghost"
                           size="icon"
                           className="h-6 w-6"
@@ -228,7 +258,7 @@ export const ChatbotWidget = () => {
             )}
 
               {messages.map((message, index) => (
-                <ChatMessage key={index} message={message} onRetry={retryMessage} userProfile={userProfile} />
+                <ChatMessage key={index} message={message} onRetry={readOnly ? undefined : retryMessage} userProfile={userProfile} />
               ))}
 
             {isLoading && messages.length > 0 && messages[messages.length - 1]?.role === 'user' && (
@@ -238,14 +268,21 @@ export const ChatbotWidget = () => {
             <div ref={messagesEndRef} />
           </ScrollArea>
 
-          <ChatInput
+          {readOnly ? (
+            <p className="p-4 text-sm text-muted-foreground">
+              This shared chat is read-only. Start a new conversation to reply.
+            </p>
+          ) : <ChatInput
+            key={activeConversationId ?? 'new'}
             onSend={sendMessage}
             isLoading={isLoading}
-            disabled={!selectedClient}
+            disabled={!selectedClient || isLoadingConversations || isCreatingConversation}
             isOfferMode={isOfferMode}
-          />
+          />}
+          </>
+          )}
         </SheetContent>
       </Sheet>
     </>
   );
-};
+}

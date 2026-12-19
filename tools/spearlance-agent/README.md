@@ -1,59 +1,43 @@
 # Spearlance agent
 
-An [eve](https://github.com/vercel/eve) agent wired to the SpearlanceOS Fulfillment MCP server. Not scheduled, not connected to Slack.
+For admins the Eve panel and /agent share one React workspace, one session and the Supabase agent-chat relay. Expand and minimize preserve drafts, streams and pending decisions. Closing the panel keeps a pending turn attached until it settles. Reopening a detached view rechecks the allowed session list. The local draft is never persisted. Review and isolated testing only.
 
-Hosted since 2026-12-11 on Vercel project `spearlance-agent`: a **preview** deployment wired to Dev, and a **production** deployment (`https://spearlance-agent.vercel.app`, `npx vercel deploy --prod --yes`) wired to production. Which one a build talks to is decided in `agent/lib/environment.ts`. Both are reached from the SpearlanceOS Agent page through the `agent-chat` edge function. To redeploy: `npx vercel deploy --yes --target=preview` from this folder, then set `EVE_AGENT_URL` to the new address on both Supabase projects. Memory lives in SpearlanceOS (tables `agent_conversations`, `agent_messages`, `agent_feedback`), reached through the Fulfillment API with the agent keys: see `agent/lib/feedback-memory.ts`. Do not use `eve link` or `eve deploy`: they overwrite `.env.local`, and `eve deploy` targets production. `chat.ps1` opens the terminal chat against the hosted preview.
+The existing customer assistant stays available to non-admin users. Launch Pad keeps its onboarding handler. Neither gains access to Eve. Admins can open their own unexpired, unarchived messages for the selected client in Previous assistant chats. This view is read-only and never feeds the model. The offer starter asks Eve for a guided draft, without the earlier assistant’s save controls.
 
-Background, findings and results: `docs/fulfillment/SPEARLANCE-AGENT-EVE.md`.
+Eve coordinates staff requests and delegates content and independent QA. Fulfillment reads and writes still use the existing Supabase service. Linked tasks alone cannot establish current ClickUp coverage. No new permissions, paid calls, schedules or task mirrors are introduced by the panel change.
 
-## What is here
+## Account contract
 
-| Path | Purpose |
-|---|---|
-| `agent/instructions.md` | The agent's permanent identity (Soul, version 1.0). The one canonical copy |
-| `agent/instructions/capabilities.md` | What is actually connected today. Edit this, not the Soul, when a capability is added or removed |
-| `agent/agent.ts` | Orchestrator. No shell or file tools (`defaultTools: false`); web fetch and web search only |
-| `agent/tools/resolve_client.ts` | Resolves a name, partial name or domain to an assigned client ID and sets the conversation's client scope |
-| `agent/lib/duda.ts`, `tools/duda_read.ts` (all three agents) | Read-only Duda access (GET only). The site comes from the client's **active** monitored site in SpearlanceOS, never from the model. Needs `DUDA_API_KEY` in the deployment's environment; without it the tool reports that Duda is not connected |
-| `agent/lib/client-match.ts` | Client matching, pure functions. Tested by `npm test` |
-| `agent/subagents/content/` | Writer: maker key, SEO Doctrine and `verified-answer-content-plan` skills. Website rules do not apply to email |
-| `agent/subagents/qa/` | Verifier: a different agent key and a different model |
-| `agent/lib/fulfillment.ts` | One MCP connection per role with a tool allow list. Read tools for every role; task coordination for the orchestrator on Dev only |
-| `agent/lib/environment.ts` | Chooses Dev or production. Production is reachable only from the production deployment |
-| `agent/lib/feedback-memory.ts` | Memory in SpearlanceOS through the Fulfillment API: recalls the client scope and approved feedback each turn, records finished turns, proposes feedback |
-| `agent/lib/model.ts` | Real model per role, or a fixed script when `POC_MODEL=mock` |
-| `agent/channels/eve.ts` | HTTP access: shared bearer secret (`POC_BEARER`) for a built server, open on localhost for `eve dev` |
-| `poc/plumbing_test.mjs` | Wiring checks against a built server in mock mode: `phase1`, `phase2` (after a restart) and `v2` (client scope by name) |
-| `tests/` | Unit tests, no model and no network: `npm test` |
+The page submits a client UUID or an explicit agency choice on every request. The relay authenticates the user, verifies the current role, assignment, client and effective modules, and binds the exact upstream session to that identity. A client chat cannot turn into an agency chat. Existing app sessions without a binding remain stored and unavailable to the new chat. Do not infer a binding from text.
 
-## How a client is resolved
+The hosted channel accepts only authenticated relay requests for the matching deployment. It creates a distinct principal per user and account. The memory provider waits for the initial claim, reads approved feedback through each role's own Fulfillment key and checks access before capture. The native Eve stream provides replay. Only the owner’s orchestrator can request excerpts for another conversation in the same client account. The list uses a short first-message preview when no title was recorded. See [HARNESS.md](HARNESS.md) for the memory contract, installed procedures and review prompts.
 
-Nobody has to type a client ID. Each turn the memory provider lists the clients the agent's key is assigned, finds the latest message from a person that names one (by name, distinctive word, domain or ID), and recalls that client's approved feedback together with a `[client scope]` note. A follow-up that names nobody keeps the scope. A nickname or partial name goes through `resolve_client`. A client the key is not assigned can never match, and no other client's feedback is requested. Subagents do not see the conversation: a delegation must carry the client ID.
+The connection policy checks client arguments, including module-specific app areas. Indirect tasks, receipts and QA targets are resolved by the relay before dispatch. Duda tools check the same session and verify the site's active mapping. The agent can write drafts when the operation and its own role allow it. Approval requests can have external effects upon a human decision. Agency comparisons are read only. Enabled modules do not establish contract scope.
 
-## Setup
+## Local verification
 
-1. Node 24 or later. `npm ci`.
-2. Copy `.env.example` to `.env.local` and fill the three `slos_` keys. Keys are issued in Dev with `fulfillment_issue_agent_key` and shown once. Never commit them.
+Use the root lockfile and the agent lockfile. Root UI tests use Node 24. Agent build and runtime tests use Node 26. The disposable database tests also require @electric-sql/pglite 0.6.3 installed transiently at the root. No hosted API keys or .env files are needed.
 
-## Run the wiring test (no model, no cost)
+From the repository root run
 
-`eve build` fails inside a OneDrive-synced folder (`EPERM` on rename). Copy the project to a folder outside OneDrive first.
+    npm ci --legacy-peer-deps
+    npm install --no-save --package-lock=false --legacy-peer-deps @electric-sql/pglite@0.6.3
+    npm test -- src/lib/agentChat/__tests__ src/components/chatbot/clientScope.test.tsx src/components/agent/PreviousChats.test.tsx
+    node --test supabase/functions/agent-chat/tests/relay.test.mjs supabase/functions/chat-assistant/tests/context.test.mjs supabase/tests/eve-session-scope.mjs supabase/tests/eve-prior-history.mjs
 
-```
-export POC_MODEL=mock POC_BEARER=<any long random string> PORT=4317
-set -a; . ./.env.local; set +a
-npx eve build && npx eve start &
-node poc/plumbing_test.mjs phase1
-# stop the server, start it again
-node poc/plumbing_test.mjs phase2
-```
+Then in tools/spearlance-agent run
 
-After `phase2`, `node poc/plumbing_test.mjs v2` checks client scope by name.
+    npm ci
+    npm run test:harness
 
-## Run with a real model
+The smoke test builds a disposable copy, uses a scripted model and loopback-only endpoints, and restarts the server. It exercises the actual transport, Edge entry point and PostgreSQL functions, with simulated auth, grants, network clients and provider data. It does not validate hosted routing or model judgment. The old standalone plumbing_test.mjs and chat.ps1 bearer-only flows no longer authenticate. Do not restore the shared fallback.
 
-Not free: it needs an approved credential. Unset `POC_MODEL`, then either set `ANTHROPIC_API_KEY`, or run `npx eve dev` and use `/login` (local development only).
+## Coordinated review and rollback
 
-## Rules
+1. Use an isolated Dev project or disposable copy. Read AGENTS.md. Verify grants, the agent identity, effective modules, the app role, and two synthetic clients. The migration pins one orchestrator key. Dev must explicitly pin its own identity in the isolated database as illustrated in the database test. Never substitute a Dev identity in production.
+2. Disable ingress and drain work. Apply 20261226120000_eve_session_scope.sql followed by 20261227120000_eve_permissions.sql and inspect grants and RPCs. Check that only human admins can save settings. Check PostgREST schema reload, generated types and widget joins. Do not apply unrelated pending migrations. Existing threads are never relabeled.
+3. Use a matched agent and relay with fresh environment-specific credentials. Keep provider keys absent or mocked. A preview must point only to Dev. Keep TASK_TOOLS and DUDA_EDITING off. Only enable TASK_TOOLS=on in a disposable test with a simulated ClickUp destination. Even when enabled in Dev, writes need an explicitly listed synthetic DUDA_WRITE_SITES entry. Do not test against live sites, ClickUp, paid providers, client communications or schedulers.
+4. Check that only the relay holds the service key. Pair EVE_AGENT_URL with that environment's agent and EVE_AGENT_BEARER with its POC_BEARER. Check both agent-chat/check and agent-chat/recall using only synthetic records. Confirm that an ordinary user cannot call either callback. Reject direct unscoped channel traffic. Test current and stale UI versions, prior sessions, replies, reconnect, approval ownership, missing grants and background work, including a revocation during streaming. The widget and relay require their matching frontend. No mixed-version rollout.
+5. Do not promote without review. Existing open streams are checked at request time. Switching accounts stops listening, not any work already accepted by the original session. Check for outstanding work before disabling entry. Verify access again at execution, including any external approval worker. Measure callback time, failures, storage, provider use and real answer quality in a separately authorized pilot.
 
-Local runs and previews are Dev only. Production (approved by Garrett 2026-12-11) is read access for the orchestrator; no service-role key, no publishing. Skills here are copies: the Drive Skills folder governs.
+To stop a rollout, suspend chat ingress, disable provider actions, drain or account for running work, retain the restrictive database checks and preserve records. Roll forward with a compatible fix. For a disposable test database only, use the matching files in supabase/rollback after shutdown, permissions first and session scope last. The session rollback restores the older RPC behavior and removes the binding marker. A reapply will isolate all earlier app sessions. Closing an unmerged draft requires no production rollback.

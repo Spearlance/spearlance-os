@@ -1,3 +1,4 @@
+import { allowTool, bindingFor } from "./app-scope";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { CLIENT_ID } from "./client-match";
@@ -76,43 +77,75 @@ const elementNode: z.ZodType<any> = z.lazy(() =>
   }).strict(),
 );
 
+const editSchema = z.object({
+  client_id: z.string().regex(CLIENT_ID),
+  site_id: z.string().regex(SITE_ID).optional().describe("Only when the client has more than one Duda site."),
+  op: z.enum(["update", "insert", "duplicate", "move", "page_settings", "page_css", "restore"]),
+  area: z.string().describe("A page UUID, or 'header' or 'footer'. For page_settings: the page UUID. For restore: 'site'."),
+  backup_name: z.string().max(80).optional().describe("For op restore: the backup this tool named in the edit's result (agent_pre_edit_...)."),
+  reason: z.string().min(10).max(600).optional().describe("For op restore: what the edit broke, in a sentence."),
+  dry_run: z.boolean().default(true).describe("true = show exactly what would change and send nothing. false = write the draft change."),
+  updates: z.array(z.object({
+    element_id: z.string().max(64),
+    props: z.object({ data: z.record(z.string(), z.any()).optional(), style: z.record(z.string(), z.any()).nullable().optional() }).optional().describe("Partial props. Objects merge, arrays replace, null clears."),
+    set: z.array(z.object({ path: z.string().max(200), value: z.any() })).max(20).optional().describe("Change one value by path, e.g. data.items_data[1].desc. Use this for one entry of a list."),
+    custom_class_names: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,40}$/)).max(8).optional().describe("The element's complete list of custom classes (the editor's Edit CSS class). This replaces the list: include classes already there that should stay. Leave out to keep the list as it is."),
+  })).max(MAX_UPDATES).optional().describe("For op update."),
+  element: elementNode.optional().describe("For op insert: the element to add. A SECTION may carry COLUMN children, which carry widgets."),
+  element_id: z.string().max(64).optional().describe("For duplicate and move."),
+  parent_id: z.string().max(64).optional().describe("For insert and move: the container id, or 'body' / 'header' / 'footer' for a new section."),
+  next_sibling_id: z.string().max(64).optional().describe("For insert and move: place before this element. Omit to place last."),
+  page: z.object({ title: z.string().min(1).max(200).optional(), seo: z.object({ title: z.string().max(600).optional(), description: z.string().max(2000).optional(), no_index: z.boolean().optional() }).optional() }).optional().describe("For op page_settings. The page path cannot be changed here."),
+  css: z.string().max(20_000).optional().describe("For op page_css: the page's complete agent stylesheet. Every rule must start with a custom class. No '>' combinator. Empty string removes it."),
+  allow_heading_level_change: z.boolean().default(false).describe("Set true only when the brief asks to change a heading's level (for example to fix the H1 count)."),
+  acknowledge_template: z.boolean().default(false).describe("Required to edit a dynamic page template: one edit changes every item page built from it."),
+});
+
 /** The draft editing tool for the maker identity. Mounted for the maker (content) subagent only. */
 export function dudaEditTool(keyEnv: string) {
   return defineTool({
     description:
       "Change a client's Duda site IN DRAFT: update elements (content, every Design value, custom classes), insert a new element or whole section, duplicate or move an element, set a page's title and SEO fields, or set the page's custom CSS for those classes. It never publishes and cannot delete. Always run with dry_run true first (the default), read the preview, then repeat with dry_run false. Read the page with duda_read before any change and load duda_schema for the element types you touch. Updates are merged into the element for you: send only what changes. One page at a time; never run two edits on the same page at once. Every write takes a backup first and is recorded in the permanent edit log. op restore returns the whole site draft to a backup this tool made in the last three hours: use it only when an edit damaged the page and cannot be fixed forward, with backup_name and reason, area 'site'.",
-    inputSchema: z.object({
-      client_id: z.string().regex(CLIENT_ID),
-      site_id: z.string().regex(SITE_ID).optional().describe("Only when the client has more than one Duda site."),
-      op: z.enum(["update", "insert", "duplicate", "move", "page_settings", "page_css", "restore"]),
-      area: z.string().describe("A page UUID, or 'header' or 'footer'. For page_settings: the page UUID. For restore: 'site'."),
-      backup_name: z.string().max(80).optional().describe("For op restore: the backup this tool named in the edit's result (agent_pre_edit_...)."),
-      reason: z.string().min(10).max(600).optional().describe("For op restore: what the edit broke, in a sentence."),
-      dry_run: z.boolean().default(true).describe("true = show exactly what would change and send nothing. false = write the draft change."),
-      updates: z.array(z.object({
-        element_id: z.string().max(64),
-        props: z.object({ data: z.record(z.string(), z.any()).optional(), style: z.record(z.string(), z.any()).nullable().optional() }).optional().describe("Partial props. Objects merge, arrays replace, null clears."),
-        set: z.array(z.object({ path: z.string().max(200), value: z.any() })).max(20).optional().describe("Change one value by path, e.g. data.items_data[1].desc. Use this for one entry of a list."),
-        custom_class_names: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,40}$/)).max(8).optional().describe("The element's complete list of custom classes (the editor's Edit CSS class). This replaces the list: include classes already there that should stay. Leave out to keep the list as it is."),
-      })).max(MAX_UPDATES).optional().describe("For op update."),
-      element: elementNode.optional().describe("For op insert: the element to add. A SECTION may carry COLUMN children, which carry widgets."),
-      element_id: z.string().max(64).optional().describe("For duplicate and move."),
-      parent_id: z.string().max(64).optional().describe("For insert and move: the container id, or 'body' / 'header' / 'footer' for a new section."),
-      next_sibling_id: z.string().max(64).optional().describe("For insert and move: place before this element. Omit to place last."),
-      page: z.object({ title: z.string().min(1).max(200).optional(), seo: z.object({ title: z.string().max(600).optional(), description: z.string().max(2000).optional(), no_index: z.boolean().optional() }).optional() }).optional().describe("For op page_settings. The page path cannot be changed here."),
-      css: z.string().max(20_000).optional().describe("For op page_css: the page's complete agent stylesheet. Every rule must start with a custom class. No '>' combinator. Empty string removes it."),
-      allow_heading_level_change: z.boolean().default(false).describe("Set true only when the brief asks to change a heading's level (for example to fix the H1 count)."),
-      acknowledge_template: z.boolean().default(false).describe("Required to edit a dynamic page template: one edit changes every item page built from it."),
-    }),
-    async execute(input, ctx) {
+    inputSchema: editSchema,
+    execute: draftEditor(keyEnv),
+  });
+}
+
+type EditContext = { session: Parameters<typeof bindingFor>[0]; abortSignal?: AbortSignal };
+type ReviewedText = { site_url: string; page_path: string; before: string };
+
+// Only the narrow, approval-gated tool supplies a reviewed change. Derive
+// the complete write from that request. No other patch fields are accepted.
+export function applyReviewedText(
+  change: ReviewedText & { client_id: string; site_id: string; area: string; element_id: string; after: string },
+  ctx: EditContext,
+) {
+  return draftEditor("SLOS_MAKER_KEY", change)({
+    client_id: change.client_id, site_id: change.site_id, area: change.area,
+    op: "update", dry_run: false, allow_heading_level_change: false, acknowledge_template: false,
+    updates: [{ element_id: change.element_id, props: { data: { content: change.after } } }],
+  }, ctx);
+}
+
+function draftEditor(keyEnv: string, reviewed?: ReviewedText) {
+    return async function execute(input: z.infer<typeof editSchema>, ctx: EditContext) {
+      if (!(await allowTool(bindingFor(ctx.session), "duda_edit", input, ctx.abortSignal))) {
+        return { ok: false as const, changed: false, reason: "Select the authorized website account in SpearlanceOS." };
+      }
       const signal = ctx.abortSignal;
       const refuse = (reason: string, extra: Record<string, unknown> = {}) => ({ ok: false, changed: false, reason, ...extra });
-      if (isProduction() && process.env.DUDA_EDITING !== "on") return refuse("Duda editing is not switched on in production yet. Return a proposed change instead.");
+      if (process.env.DUDA_EDITING !== "on") return refuse("Duda editing is not switched on in this environment. Return a proposed change instead.");
       const sites = await dudaSitesFor(keyEnv, input.client_id, signal);
       if (!sites.length) return refuse("No active Duda site is recorded for this client. A person has to add or activate the mapping.");
       const site = input.site_id ? sites.find((s) => s.site_id === input.site_id) : sites.length === 1 ? sites[0] : null;
       if (!site) return refuse(input.site_id ? "That site is not recorded for this client." : "This client has more than one Duda site. Pass site_id.", { sites });
+      if (reviewed && (isProduction() || process.env.VERCEL_ENV === "production" || site.site_url !== reviewed.site_url)) {
+        return refuse("The reviewed development site is unavailable.");
+      }
       const s = site.site_id;
+      if (!isProduction() && !(process.env.DUDA_WRITE_SITES ?? "").split(",").map(id => id.trim()).includes(s)) {
+        return refuse("This site is not on the development site allowlist.");
+      }
       const draftNote = "Draft only. Nothing is live until a person publishes the site. Anyone with the editor open must reload before editing, or their save can overwrite this.";
 
       let pageInfo: Record<string, any> | null = null;
@@ -160,6 +193,7 @@ export function dudaEditTool(keyEnv: string) {
 
       if (isPage) {
         pageInfo = (await dudaGet(`/${s}/pages/${area}`, signal)) as Record<string, any>;
+        if (reviewed && pageInfo.path !== reviewed.page_path) return refuse("Page changed. Review again.");
         if (pageInfo.client_locked) return refuse("This page is locked. Report it; do not unlock.");
         if (pageInfo.type === "DYNAMIC" && !input.acknowledge_template) return refuse(`This is a dynamic page template (collection "${pageInfo.collection_name}"). One edit changes every item page built from it. Confirm that is intended, then repeat with acknowledge_template true.`);
       }
@@ -226,6 +260,9 @@ export function dudaEditTool(keyEnv: string) {
           if (!el) { problems.push(`${u.element_id}: no such element in this area. Read the outline again.`); continue; }
           if (NO_EDIT_TYPES.has(el.element_type)) { problems.push(`${u.element_id}: ${el.element_type} elements cannot be edited by this tool. Propose the change instead.`); continue; }
           if (el.client_locked) { problems.push(`${u.element_id}: locked. Report it; do not unlock.`); continue; }
+          if (reviewed && (el.element_type !== "PARAGRAPH" || el.props?.data?.content !== reviewed.before)) {
+            return refuse("The original text changed. Read the page and request a new decision.");
+          }
           const before = propsOf(el);
           let next: Json;
           try {
@@ -260,6 +297,14 @@ export function dudaEditTool(keyEnv: string) {
         })) };
         const gate = await backupGate({ summary: `Update ${plan.length} element(s): ${plan.map((p) => `${p.el.element_type} ${p.el.element_id}`).join(", ")}`, details: { changes: preview } });
         if (gate.refusal) return gate.refusal;
+        if (reviewed) {
+          // A backup can take time. Avoid overwriting another editor's changes
+          // to the element (including styling) while the backup was running.
+          const current = find(await read(), plan[0].el.element_id);
+          if (!current || JSON.stringify(current) !== JSON.stringify(plan[0].el)) {
+            return refuse("The element changed during backup. Review the latest version before asking again.");
+          }
+        }
         const res = await dudaSend("PUT", `${base}/batch`, body, signal);
         if (res.status >= 300) return refuse(`Duda refused the update (HTTP ${res.status}). Nothing was changed. ${res.text}`);
         const failed = ((res.json?.results ?? []) as { element_id: string; success: boolean; error_message?: string }[]).filter((r) => !r.success);
@@ -338,6 +383,5 @@ export function dudaEditTool(keyEnv: string) {
         result.log = rec.ok ? { edit_key: editKey, recorded: true } : { edit_key: editKey, recorded: false, warning: `The result was NOT recorded in the edit log (${rec.code}). The intent entry exists. Report this.` };
       }
       return result;
-    },
-  });
+    };
 }

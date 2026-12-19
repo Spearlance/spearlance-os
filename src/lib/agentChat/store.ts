@@ -1,71 +1,65 @@
-// The list of past conversations. It is kept in this browser, and where agent
-// memory is set up it is topped up from the server record (so a conversation
-// started in another browser appears here too). The messages themselves are
-// not stored here: they are replayed from the agent's own session stream.
+// The server owns the list and the transcript. Never reuse the old unscoped
+// localStorage list, and never persist prompts, client names or thread titles.
+import type { ServerConversation } from "./memory";
+
+export interface AgentScope {
+  userId: string;
+  /** A selected client UUID, or an explicit admin choice of "agency". */
+  scope: string;
+}
 
 export interface SavedConversation {
   sessionId: string;
   title: string;
-  updatedAt: string;
 }
 
-const MAX_SAVED = 50;
-const key = (userId: string) => `agent-chat:v1:${userId}`;
+// Owned by one signed-in admin's dock. Drafts and in-flight requests never
+// enter browser storage, and switching scopes discards the rendered transcript.
+export interface ChatThread {
+  sessionId: string | null;
+  draft: string;
+  pending?: Promise<void>;
+  deliveryId?: string;
+}
+
+export interface ScopeTab {
+  current?: ChatThread;
+  newDraft?: string;
+  saved: Map<string, ChatThread>;
+}
+
+export type ChatTabs = Map<string, ScopeTab>;
+
+const key = ({ userId, scope }: AgentScope) => `agent-chat:v2:${userId}:${scope}`;
 
 export function titleFrom(message: string): string {
   const oneLine = message.replace(/\s+/g, " ").trim();
   return oneLine.length > 60 ? `${oneLine.slice(0, 57).trimEnd()}...` : oneLine || "New chat";
 }
 
-export function loadConversations(userId: string): SavedConversation[] {
+/** A tab can suggest the last session only if the relay's scoped list still contains it. */
+export function restoreConversations(view: AgentScope, rows: ServerConversation[], preferred?: string | null) {
+  const conversations = rows
+    .filter((r) => typeof r.session_key === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(r.session_key))
+    .map((r) => ({ sessionId: r.session_key, title: titleFrom(r.title || `Chat on ${new Date(r.created_at).toLocaleString()}`) }));
+  let last = preferred;
   try {
-    const parsed = JSON.parse(localStorage.getItem(key(userId)) ?? "[]");
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (c): c is SavedConversation =>
-        !!c && typeof c.sessionId === "string" && typeof c.title === "string" && typeof c.updatedAt === "string",
-    );
-  } catch {
-    return [];
-  }
+    if (last === undefined) last = sessionStorage.getItem(key(view));
+  } catch { /* blocked storage */ }
+  return { conversations, sessionId: conversations.find((c) => c.sessionId === last)?.sessionId ?? null };
 }
 
-function save(userId: string, list: SavedConversation[]): SavedConversation[] {
-  const trimmed = list.slice(0, MAX_SAVED);
+export function forgetSessions(userId: string) {
   try {
-    localStorage.setItem(key(userId), JSON.stringify(trimmed));
-  } catch {
-    // Storage full or blocked: the list simply does not persist.
-  }
-  return trimmed;
+    for (const name of Object.keys(sessionStorage)) {
+      if (name.startsWith(`agent-chat:v2:${userId}:`)) sessionStorage.removeItem(name);
+    }
+  } catch { /* blocked storage */ }
 }
 
-/** Adds a conversation, or moves an existing one to the top. */
-export function touchConversation(userId: string, sessionId: string, title?: string): SavedConversation[] {
-  const list = loadConversations(userId);
-  const existing = list.find((c) => c.sessionId === sessionId);
-  const entry: SavedConversation = {
-    sessionId,
-    title: existing?.title ?? title ?? "New chat",
-    updatedAt: new Date().toISOString(),
-  };
-  return save(userId, [entry, ...list.filter((c) => c.sessionId !== sessionId)]);
-}
-
-/** Adds conversations the server knows about and this browser does not. Never renames or reorders the ones already here. */
-export function mergeServerConversations(
-  userId: string,
-  rows: Array<{ session_key: string; title: string | null; last_message_at: string | null; created_at: string }>,
-): SavedConversation[] {
-  const list = loadConversations(userId);
-  const known = new Set(list.map((c) => c.sessionId));
-  const added = rows
-    .filter((r) => r && typeof r.session_key === "string" && !known.has(r.session_key))
-    .map((r) => ({ sessionId: r.session_key, title: titleFrom(r.title ?? ""), updatedAt: r.last_message_at ?? r.created_at }));
-  if (added.length === 0) return list;
-  return save(userId, [...list, ...added].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
-}
-
-export function removeConversation(userId: string, sessionId: string): SavedConversation[] {
-  return save(userId, loadConversations(userId).filter((c) => c.sessionId !== sessionId));
+export function rememberSession(view: AgentScope, sessionId: string | null) {
+  try {
+    if (sessionId) sessionStorage.setItem(key(view), sessionId);
+    else sessionStorage.removeItem(key(view));
+  } catch { /* The list is still available from the server. */ }
 }

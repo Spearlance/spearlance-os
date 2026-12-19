@@ -4,17 +4,13 @@ import { fulfillmentConnection, isProduction, READ_TOOLS, TASK_COORDINATION_TOOL
 // It does not record fulfillment work or QA results itself: making belongs to a
 // maker identity and verifying to the QA identity.
 //
-// Production: read only (approved 2026-12-11). Task coordination is offered on Dev
-// only until its own production release is approved.
+// Task coordination on production additionally requires TASK_TOOLS=on.
 export default fulfillmentConnection({
   keyEnv: "SLOS_ORCHESTRATOR_KEY",
   allow: [
     ...READ_TOOLS,
-    // Its own recorded conversations and approved feedback.
-    "list_agent_conversations",
-    "get_agent_conversation",
-    "search_agent_messages",
-    "list_agent_feedback",
+    // Current-session replay belongs to the staff relay. Approved feedback
+    // arrives through the memory provider, outside model-controlled calls.
     // Draft writes and approval requests: both environments (production approved 2026-12-12).
     ...APP_WRITE_TOOLS,
     ...APP_APPROVAL_TOOLS,

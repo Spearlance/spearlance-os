@@ -1,164 +1,191 @@
-// Agent chat relay (proof of concept).
-//
-// The SpearlanceOS Agent page talks to the hosted Spearlance agent (an eve
-// deployment on Vercel) through this function, so the agent's access secret and
-// the Vercel protection bypass never reach the browser.
-//
-// The agent itself is wired to the Dev Fulfillment server and synthetic
-// clients, whichever SpearlanceOS environment this relay runs in.
-//
-// Authorization: Bearer <a signed-in admin's session token>. The gateway check
-// is off; the function checks every caller itself (valid session, admin role).
-// It does not depend on the Fulfillment rollout flag.
-//
-// Only four eve session routes are relayed:
-//   POST /agent-chat/session                  start a conversation
-//   POST /agent-chat/session/:id              follow-up message or answers
-//   POST /agent-chat/session/:id/cancel       stop the running turn
-//   GET  /agent-chat/session/:id/stream       NDJSON event stream (startIndex=<line>)
-//
-// Ownership: a new session is recorded as the caller's conversation (table
-// agent_conversations), and a session recorded for someone else is refused.
-// On a project without that table the check is skipped and a session is
-// addressed by its id alone (ids are unguessable). There is no rate limit here.
-
+// Staff-only relay. The client is a requested filter, never a grant.
+// New sessions must be claimed before the agent may use its connections.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.75.0";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.75.0";
 
-const SESSION_ID = "[A-Za-z0-9_-]{8,80}";
-const ROUTES: Array<{ method: string; pattern: RegExp }> = [
-  { method: "POST", pattern: /^\/session$/ },
-  { method: "POST", pattern: new RegExp(`^/session/${SESSION_ID}$`) },
-  { method: "POST", pattern: new RegExp(`^/session/${SESSION_ID}/cancel$`) },
-  { method: "GET", pattern: new RegExp(`^/session/${SESSION_ID}/stream$`) },
-];
-const MAX_BODY_BYTES = 200_000;
-
+const SESSION = /^[A-Za-z0-9_-]{8,80}$/;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const validScope = (s: unknown): s is string => typeof s === "string" && (s === "agency" || UUID.test(s));
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-eve-scope",
   "Access-Control-Expose-Headers": "x-eve-stream-version, x-eve-session-id",
   "Access-Control-Max-Age": "600",
 };
+const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { ...CORS, "Cache-Control": "no-store" } });
+const fail = (status: number, code: string, message: string) => json({ ok: false, error: { code, message } }, status);
+const denied = () => fail(403, "FORBIDDEN", "Check your selected account and access, or start a new conversation.");
+const unavailable = () => fail(503, "CHECK_UNAVAILABLE", "Account access could not be verified. Try again.");
+const invalid = () => fail(400, "INVALID_INPUT", "Select an account and send a valid message.");
 
-function failResponse(status: number, code: string, message: string): Response {
-  return new Response(JSON.stringify({ ok: false, error: { code, message } }), {
-    status,
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS },
+type Access = { allowed: boolean; modules?: string[]; client_name?: string; permissions?: Record<string, string> };
+async function check(db: SupabaseClient, user: string, scope: string, session: string | null, claim = false): Promise<Access> {
+  const { data, error } = await db.rpc("eve_check_scope", {
+    _user_id: user, _scope: scope, _session_key: session, _claim: claim,
   });
+  if (error || typeof data?.allowed !== "boolean") throw new Error("Scope verification unavailable");
+  return data;
 }
 
-const fail = failResponse;
-
-/** Returns the caller's database client when they are a signed-in admin, otherwise the refusal. */
-async function adminOrRefusal(req: Request): Promise<{ db: SupabaseClient } | { refusal: Response }> {
-  const fail = (status: number, code: string, message: string) => ({ refusal: failResponse(status, code, message) });
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) return fail(401, "UNAUTHENTICATED", "A bearer token is required.");
-  const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: userData, error: userError } = await db.auth.getUser(token);
-  if (userError || !userData?.user) return fail(401, "UNAUTHENTICATED", "The token is missing, invalid or expired.");
-  // The role comes from the database, never from the token's editable metadata.
-  const { data: isAdmin, error: roleError } = await db.rpc("has_role", { _user_id: userData.user.id, _role: "admin" });
-  if (roleError) {
-    console.error("[agent-chat] has_role:", roleError);
-    return fail(503, "UPSTREAM_UNAVAILABLE", "Your access could not be checked. Try again.");
+// Called by the hosted agent immediately before access, including background
+// work. Resolve indirect task and QA targets without passing records to Eve.
+async function agentCallback(req: Request, db: SupabaseClient, bearer: string, recall: boolean) {
+  const hash = async (value: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  const expected = await hash("Bearer " + bearer);
+  const actual = await hash(req.headers.get("authorization") ?? "");
+  if (expected.reduce((n, byte, i) => n | (byte ^ actual[i]), 0)) return denied();
+  const body = await req.json();
+  const { user, scope, session, task, qa, receipt, client } = body;
+  if (typeof user !== "string" || !UUID.test(user) || !validScope(scope)
+    || typeof session !== "string" || !SESSION.test(session)) return denied();
+  if (recall) {
+    // Only the orchestrator supplies its authenticated session binding.
+    // The RPC verifies it and selects excerpts in the same database call.
+    if (scope === "agency" || typeof body.query !== "string" || body.query.length > 120 ||
+        Object.keys(body).some(k => !["user", "scope", "session", "query"].includes(k))) return denied();
+    const { data, error } = await db.rpc("eve_recall_history", {
+      _user_id: user, _scope: scope, _session_key: session, _query: body.query.trim(),
+    });
+    if (error || typeof data?.allowed !== "boolean") return unavailable();
+    if (!data.allowed) return denied();
+    if (!Array.isArray(data.messages) || data.messages.length > 4) return unavailable();
+    return json({ allowed: true, messages: data.messages.map(({ role, content, at, seq, thread }: Record<string,unknown>) =>
+      ({ role, content, at, seq, thread })) });
   }
-  if (isAdmin !== true) return fail(403, "FORBIDDEN", "Only an admin can talk to the agent.");
-  return { db };
+  let access = await check(db, user, scope, session);
+  if (!access.allowed) return json({ allowed: false });
+  if (client !== undefined) {
+    if (scope !== "agency" || typeof client !== "string" || !UUID.test(client)) return denied();
+    access = await check(db, user, client, null);
+    if (!access.allowed) return json({ allowed: false });
+  }
+  if (task !== undefined || qa !== undefined || receipt !== undefined) {
+    if (scope === "agency" || (qa !== undefined && (task !== undefined || receipt !== undefined))) return denied();
+    let id = task;
+    for (const [key, table] of [[qa, "fulfillment_qa_requests"], [receipt, "execution_receipts"]]) {
+      if (key === undefined) continue;
+      if (typeof key !== "string" || !UUID.test(key)) return denied();
+      const row = await db.from(table).select("client_id, task_ref_id").eq("id", key).maybeSingle();
+      if (row.error || row.data?.client_id !== scope || (table === "execution_receipts" && row.data.task_ref_id !== task)) return denied();
+      id = row.data.task_ref_id;
+    }
+    if (typeof id !== "string" || !UUID.test(id)) return denied();
+    const { data, error } = await db.from("fulfillment_task_refs").select("client_id, module_key").eq("id", id).maybeSingle();
+    if (error || data?.client_id !== scope || !access.modules?.includes(data.module_key)) return denied();
+  }
+  return json({ allowed: true, modules: access.modules, client_name: access.client_name, permissions: access.permissions });
 }
 
-// Conversation records (migration 20261214110000). Until that migration is on a
-// project these calls fail and are skipped, and the relay behaves as before.
-
-/** False only when the session is known to belong to someone else. */
-async function mayUseSession(db: SupabaseClient, sessionId: string): Promise<boolean> {
-  const { data, error } = await db.rpc("fulfillment_agent_session_access", { _session_key: sessionId });
-  if (error) return true;
-  return data !== "other";
-}
-
-/** Records a new session as the caller's conversation. Never blocks the chat. */
-async function claimSession(db: SupabaseClient, sessionId: string, requestBody: string | undefined): Promise<void> {
-  let title: string | null = null;
-  try {
-    const message = (JSON.parse(requestBody ?? "{}") as { message?: unknown }).message;
-    if (typeof message === "string") title = message.replace(/\s+/g, " ").trim().slice(0, 80) || null;
-  } catch { /* no title */ }
-  const { error } = await db.rpc("fulfillment_record_agent_conversation", { _session_key: sessionId, _channel: "app", _title: title });
-  if (error && error.code !== "PGRST202") console.error("[agent-chat] conversation not recorded:", error.code, error.message);
+// Reconstruct the wire payload. No browser-provided auth, stubs, model
+// metadata, extra messages or session attributes may reach the agent.
+function payload(raw: string, start: boolean): string | null {
+  let value;
+  try { value = JSON.parse(raw); } catch { return null; }
+  if (!value || typeof value !== "object" || Object.keys(value).length !== 1) return null;
+  if (typeof value.message === "string" && value.message.trim()) {
+    if (/(?:\bBearer\s+\S{8,}|\b(?:slos_|sk-)[A-Za-z0-9_-]{10,}|-----BEGIN [^\n]*PRIVATE KEY-----)/i.test(value.message)) return null;
+    return JSON.stringify({ message: value.message });
+  }
+  if (start || !Array.isArray(value.answers) || value.answers.length !== 1) return null;
+  const a = value.answers[0];
+  if (!a || Object.keys(a).length !== 2 || ![a.interactionId, a.optionId].every(s => typeof s === "string" && s && s.length <= 512)) return null;
+  return JSON.stringify({ answers: [{ interactionId: a.interactionId, optionId: a.optionId }] });
 }
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   try {
-    const agentUrl = (Deno.env.get("EVE_AGENT_URL") ?? "").replace(/\/+$/, "");
-    const agentBearer = Deno.env.get("EVE_AGENT_BEARER") ?? "";
-    const bypass = Deno.env.get("EVE_AGENT_VERCEL_BYPASS") ?? "";
-    if (!/^https:\/\//.test(agentUrl) || !agentBearer) {
-      return fail(503, "NOT_CONFIGURED", "The agent connection is not configured.");
-    }
-
+    const agent = (Deno.env.get("EVE_AGENT_URL") ?? "").replace(/\/+$/, "");
+    const bearer = Deno.env.get("EVE_AGENT_BEARER");
+    const project = Deno.env.get("SUPABASE_URL");
+    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!agent.startsWith("https://") || !bearer || !project || !key) return unavailable();
     const url = new URL(req.url);
-    const path = url.pathname.replace(/^.*?\/agent-chat/, "") || "/";
-    if (!ROUTES.some((r) => r.method === req.method && r.pattern.test(path))) {
-      return fail(404, "NOT_FOUND", "Unknown agent route.");
+    const path = url.pathname.replace(/^.*?\/agent-chat/, "");
+    const options = { auth: { persistSession: false, autoRefreshToken: false } };
+    // Never attach a browser's access token to the service client.
+    const db = createClient(project, key, options);
+    if ((path === "/check" || path === "/recall") && req.method === "POST") {
+      return await agentCallback(req, db, bearer, path === "/recall");
     }
+    const parts = /^\/session(?:\/([a-zA-Z0-9_-]{8,80})(?:\/(stream|cancel))?)?$/.exec(path);
+    if (!parts || req.method !== (parts[2] === "stream" ? "GET" : "POST")) return fail(404, "NOT_FOUND", "Unknown agent route.");
+    const session = parts[1] || null;
+    const token = /^Bearer (\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
+    const unauthenticated = () => fail(401, "UNAUTHENTICATED", "Sign in again.");
+    if (!token) return unauthenticated();
+    const caller = createClient(project, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+      ...options, global: { headers: { Authorization: "Bearer " + token } },
+    });
+    const { data, error } = await caller.auth.getUser(token);
+    if (error || !data?.user) return unauthenticated();
+    const user = data.user.id;
+    const role = await caller.rpc("has_role", { _user_id: user, _role: "admin" });
+    if (role.error) return unavailable();
+    if (role.data !== true) return denied();
+    const scope = req.headers.get("x-eve-scope");
+    if (!validScope(scope)) return invalid();
+    const access = await check(db, user, scope, session);
+    if (!access.allowed) return denied();
 
-    const who = await adminOrRefusal(req);
-    if ("refusal" in who) return who.refusal;
-    const sessionId = path.match(/^\/session\/([^/]+)/)?.[1] ?? null;
-    if (sessionId && !(await mayUseSession(who.db, sessionId))) {
-      return fail(403, "FORBIDDEN", "This conversation belongs to someone else.");
-    }
-
-    const target = new URL(`${agentUrl}/eve/v1${path}`);
+    const target = new URL(agent + "/eve/v1" + path);
+    const headers: Record<string, string> = {
+      Authorization: "Bearer " + bearer, "x-eve-user": user, "x-eve-scope": scope,
+      "x-eve-project": new URL(project).hostname.split(".")[0],
+    };
+    const bypass = Deno.env.get("EVE_AGENT_VERCEL_BYPASS");
+    if (bypass) headers["x-vercel-protection-bypass"] = bypass;
+    let body: string | undefined;
     if (req.method === "GET") {
       const start = url.searchParams.get("startIndex");
       if (start !== null && /^\d{1,9}$/.test(start)) target.searchParams.set("startIndex", start);
-      // A bounded catch-up read: stops at the recorded end instead of following.
       if (url.searchParams.get("follow") === "false") target.searchParams.set("follow", "false");
+    } else {
+      const raw = await req.text();
+      if (new TextEncoder().encode(raw).length > 200_000) return fail(413, "INVALID_INPUT", "The message is too long.");
+      if (parts[2] === "cancel") {
+        if (raw) return invalid();
+      } else {
+        const safe = payload(raw, !session);
+        if (!safe) return invalid();
+        // Only reconstructed, structured answers can authorize a tool. Eve can
+        // interpret ordinary text (including "1") as an answer on its own.
+        // Do not forward any decision headers supplied by the browser.
+        const { message, answers } = JSON.parse(safe);
+        const answer = answers?.[0];
+        if (answer && ["approve", "deny"].includes(answer.optionId)) {
+          headers["x-eve-decision"] = encodeURIComponent(JSON.stringify([session, answer.interactionId, answer.optionId]));
+        }
+        // Native specialist dispatch has no tool-level response callback.
+        // Quote ambiguous chat replies when delegation needs consent. Match
+        // Eve's option IDs, labels and Number() parsing, including "1.0".
+        const ambiguous = session && access.permissions?.content === "ask" && typeof message === "string" &&
+          (["approve", "deny", "approve once", "reject"].includes(message.trim().toLowerCase()) ||
+           [1, 2].includes(Number(message)));
+        body = ambiguous ? JSON.stringify({ message: JSON.stringify(message) }) : safe;
+        headers["Content-Type"] = "application/json";
+      }
     }
-
-    const headers: Record<string, string> = { Authorization: `Bearer ${agentBearer}` };
-    if (bypass) headers["x-vercel-protection-bypass"] = bypass;
-
-    let body: string | undefined;
-    if (req.method === "POST") {
-      body = await req.text();
-      if (body.length > MAX_BODY_BYTES) return fail(413, "INVALID_INPUT", "The message is too long.");
-      if (body) headers["Content-Type"] = "application/json";
-    }
-
-    // redirect: "manual" so the agent secrets are never forwarded to another host.
     const upstream = await fetch(target, { method: req.method, headers, body, redirect: "manual", signal: req.signal });
-    if (upstream.status >= 300 && upstream.status < 400) {
-      console.error("[agent-chat] agent redirected; check EVE_AGENT_URL and the bypass secret");
-      return fail(502, "UPSTREAM_UNAVAILABLE", "The agent could not be reached.");
-    }
-
+    if (!upstream.ok) return fail(upstream.status >= 400 ? upstream.status : 502, "AGENT_ERROR", "Eve could not complete this request.");
     const out = new Headers(CORS);
     out.set("Cache-Control", "no-store, no-transform");
     out.set("Content-Type", upstream.headers.get("content-type") ?? "application/json");
-    for (const name of ["x-eve-stream-version", "x-eve-session-id"]) {
-      const value = upstream.headers.get(name);
-      if (value) out.set(name, value);
-    }
-    // A new session: record it as this person's conversation, then pass the answer on unchanged.
-    if (req.method === "POST" && path === "/session" && upstream.ok) {
-      const text = await upstream.text();
-      const created = out.get("x-eve-session-id") ?? (() => { try { return (JSON.parse(text) as { sessionId?: string }).sessionId ?? null; } catch { return null; } })();
-      if (created) await claimSession(who.db, created, body);
-      return new Response(text, { status: upstream.status, headers: out });
-    }
-    return new Response(upstream.body, { status: upstream.status, headers: out });
+    const id = upstream.headers.get("x-eve-session-id");
+    if (session && id && id !== session) return denied();
+    if (id) out.set("x-eve-session-id", id);
+    const version = upstream.headers.get("x-eve-stream-version");
+    if (version) out.set("x-eve-stream-version", version);
+    if (req.method === "GET") return new Response(upstream.body, {status:upstream.status,headers:out});
+    const accepted = await upstream.json();
+    const created = accepted?.sessionId;
+    if (typeof created !== "string" || !SESSION.test(created) || typeof accepted.deliveryId !== "string"
+      || (id && id !== created) || (session && session !== created)) return denied();
+    if (!session && !(await check(db, user, scope, created, true)).allowed) return denied();
+    return Response.json({sessionId:created,deliveryId:accepted.deliveryId}, {status:upstream.status,headers:out});
   } catch (e) {
     if ((e as Error)?.name === "AbortError") return new Response(null, { status: 499, headers: CORS });
-    console.error("[agent-chat] unexpected:", e);
-    return fail(502, "UPSTREAM_UNAVAILABLE", "The agent could not be reached.");
+    return unavailable();
   }
 });

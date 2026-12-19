@@ -1,18 +1,26 @@
+import { bindingFor, checkAccess } from "../lib/app-scope";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { searchClients } from "../lib/client-match";
+import { normalize, searchClients } from "../lib/client-match";
 import { pinnedScope, visibleClients } from "../lib/client-scope";
-import { api } from "../lib/fulfillment-api";
 
 const KEY = "SLOS_ORCHESTRATOR_KEY";
 
 export default defineTool({
   description:
-    "Resolve a client name, partial name, alias or website domain to the client ID you are authorized for. Use it when the conversation's client scope is unresolved or ambiguous, or when the person switches client. One match sets the conversation's client scope and returns the approved feedback for that client. Several matches: ask the person which one. No match: you do not hold that client; say so, do not guess an ID.",
+    "Check a name against the fixed account. In agency mode, find an assigned client for comparison. Ask if ambiguous.",
   inputSchema: z.object({
     query: z.string().min(2).max(200).describe("What the person called the client: a name, part of a name, or a domain."),
   }),
   async execute({ query }, ctx) {
+    const binding = bindingFor(ctx.session);
+    const access = await checkAccess(binding, {}, ctx.abortSignal);
+    if (binding.scope !== "agency") {
+      const selected = { id: binding.scope, name: access.client_name ?? "", website_url: null };
+      return query.toLowerCase() === selected.id || (normalize(query) && normalize(query) === normalize(selected.name))
+        ? { resolved: true, client: selected, note: "The selected account stays fixed." }
+        : { resolved: false, note: "Clarify the target or ask the person to switch accounts in SpearlanceOS." };
+    }
     const clients = await visibleClients(KEY, ctx.abortSignal);
     const found = searchClients(query, clients);
     if (found.length !== 1) {
@@ -25,16 +33,8 @@ export default defineTool({
       };
     }
     const client = found[0];
+    await checkAccess(binding, { client: client.id }, ctx.abortSignal);
     pinnedScope.update(() => ({ query, clients: [{ id: client.id, name: client.name }] }));
-    const feedback = await api(KEY, "list_agent_feedback", { client_id: client.id, include_agency: false, limit: 20 }, ctx.abortSignal);
-    return {
-      resolved: true,
-      client,
-      approved_client_feedback: feedback.ok
-        ? (feedback.data.feedback as { id: string; kind: string; text: string; reason: string }[]).map((f) => ({ id: f.id, kind: f.kind, text: f.text, reason: f.reason }))
-        : [],
-      feedback_error: feedback.ok ? undefined : feedback.message,
-      note: "Scope set. Pass this client ID in every delegation: a subagent cannot see this conversation or this scope.",
-    };
+    return { resolved: true, client, note: "For read-only agency comparison. Attribute the result to this client." };
   },
 });

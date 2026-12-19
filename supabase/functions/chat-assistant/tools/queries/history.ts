@@ -1,8 +1,41 @@
+// The widget and Launchpad both persist the new user message before invoking chat.
+// Rebuild the prompt from that exact active thread. A staff member's ability to
+// inspect another person's conversation does not grant permission to continue it.
+export async function readScopedTurn(
+  db: any,
+  clientId: string,
+  ownerId: string,
+  conversationId: string,
+  submitted: unknown,
+): Promise<{
+  client: { name: string; timezone: string | null };
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>;
+} | null> {
+  const last = Array.isArray(submitted) ? submitted.at(-1) : null;
+  if (last?.role !== 'user' || typeof last.content !== 'string' || !last.content.trim()) return null;
+  const { data, error } = await db
+    .from('chat_messages')
+    .select('role, content, chat_conversations!inner(id, clients!inner(name, timezone))')
+    .eq('conversation_id', conversationId)
+    .eq('chat_conversations.client_id', clientId)
+    .eq('chat_conversations.user_id', ownerId)
+    .is('chat_conversations.archived_at', null)
+    .order('created_at', { ascending: false });
+  if (error || data?.[0]?.role !== 'user' || data[0].content !== last.content) return null;
+  const client = data[0].chat_conversations?.clients;
+  if (typeof client?.name !== 'string' || !client.name.trim()) return null;
+  const messages = data.reverse().flatMap(({ role, content }: { role: string; content: unknown }) =>
+    (role === 'user' || role === 'assistant') && typeof content === 'string' ? [{ role, content }] : []
+  );
+  return { client, messages };
+}
+
 // Fetch conversation history for cross-conversation memory
 export async function fetchConversationHistory(
   supabase: any,
   clientId: string,
   currentConversationId: string,
+  ownerId: string,
   maxTokens: number = 50000
 ) {
   try {
@@ -11,6 +44,7 @@ export async function fetchConversationHistory(
       .from('chat_conversations')
       .select('id, title, updated_at')
       .eq('client_id', clientId)
+      .eq('user_id', ownerId)
       .is('archived_at', null)
       .neq('id', currentConversationId)
       .order('updated_at', { ascending: false })

@@ -1,6 +1,7 @@
 // HTTP access to the agent through the `agent-chat` edge function, which holds
 // the agent's secrets. The browser only ever sends the staff session token.
 
+import type { AgentScope } from "./store";
 import { supabase } from "@/integrations/supabase/client";
 
 const BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/agent-chat`;
@@ -20,11 +21,12 @@ export class AgentRequestError extends Error {
   }
 }
 
-async function authHeaders(): Promise<Record<string, string>> {
+async function authHeaders(view: AgentScope): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new AgentRequestError(401, "You are signed out. Sign in again.");
-  return { Authorization: `Bearer ${token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY };
+  if (data.session?.user.id !== view.userId) throw new AgentRequestError(403, "Your account changed. Reload to continue.");
+  return { "x-eve-scope": view.scope, Authorization: `Bearer ${token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY };
 }
 
 function friendly(status: number, code: string | undefined, message: string | undefined): string {
@@ -60,8 +62,8 @@ export interface Accepted {
   deliveryId: string;
 }
 
-async function post(path: string, body?: unknown): Promise<Accepted> {
-  const headers = await authHeaders();
+async function post(view: AgentScope, path: string, body?: unknown): Promise<Accepted> {
+  const headers = await authHeaders(view);
   const res = await fetch(`${BASE}${path}`, {
     method: "POST",
     headers: body === undefined ? headers : { ...headers, "Content-Type": "application/json" },
@@ -75,11 +77,11 @@ async function post(path: string, body?: unknown): Promise<Accepted> {
   return { sessionId: data.sessionId, deliveryId: data.deliveryId };
 }
 
-export const startSession = (message: string) => post("/session", { message });
-export const sendMessage = (sessionId: string, message: string) => post(`/session/${sessionId}`, { message });
-export const sendAnswer = (sessionId: string, interactionId: string, optionId: string) =>
-  post(`/session/${sessionId}`, { answers: [{ interactionId, optionId }] });
-export const cancelTurn = (sessionId: string) => post(`/session/${sessionId}/cancel`);
+export const startSession = (view: AgentScope, message: string) => post(view, "/session", { message });
+export const sendMessage = (view: AgentScope, sessionId: string, message: string) => post(view, `/session/${sessionId}`, { message });
+export const sendAnswer = (view: AgentScope, sessionId: string, interactionId: string, optionId: string) =>
+  post(view, `/session/${sessionId}`, { answers: [{ interactionId, optionId }] });
+export const cancelTurn = (view: AgentScope, sessionId: string) => post(view, `/session/${sessionId}/cancel`);
 
 /**
  * Reads stored stream lines from `startIndex`. With `follow: false` the read
@@ -87,10 +89,11 @@ export const cancelTurn = (sessionId: string) => post(`/session/${sessionId}/can
  * connection (the caller reconnects from its cursor).
  */
 export async function* streamLines(
+  view: AgentScope,
   sessionId: string,
   options: { startIndex: number; follow: boolean; signal: AbortSignal },
 ): AsyncGenerator<unknown> {
-  const headers = await authHeaders();
+  const headers = await authHeaders(view);
   const query = new URLSearchParams({ startIndex: String(options.startIndex) });
   if (!options.follow) query.set("follow", "false");
   const res = await fetch(`${BASE}/session/${sessionId}/stream?${query}`, { headers, signal: options.signal });

@@ -1,3 +1,5 @@
+import { scopedRead, buttonOnly } from "./permissions";
+import { allowTool, bindingFor } from "./app-scope";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { CLIENT_ID } from "./client-match";
@@ -193,7 +195,16 @@ export function dudaReadTool(keyEnv: string) {
       queries: z.array(z.string().min(2).max(200)).max(10).optional().describe("For what='search': up to 10 wordings to look for, case-insensitive."),
       max_pages: z.number().int().min(1).max(60).optional().describe("For what='search' without area: pages to scan, default 25."),
     }),
+    approval: {
+      request: scopedRead,
+      response: buttonOnly,
+      prompt: ({ input }) => "Read Duda website statistics for this account once?\n" +
+        (input.from ?? "Last 30 days") + " to " + (input.to ?? "today"),
+    },
     async execute(input, ctx) {
+      if (!(await allowTool(bindingFor(ctx.session), "duda_read", input, ctx.abortSignal))) {
+        return { ok: false as const, changed: false, reason: "Select the authorized website account in SpearlanceOS." };
+      }
       const signal = ctx.abortSignal;
       const sites = await dudaSitesFor(keyEnv, input.client_id, signal);
       if (!sites.length) return { ok: false, reason: "No active Duda site is recorded for this client in SpearlanceOS. A person has to add or activate the mapping (a proposed site does not count); do not guess a site id." };

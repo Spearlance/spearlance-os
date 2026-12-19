@@ -6,7 +6,7 @@ import { feedbackMemory } from "../../../lib/feedback-memory";
 export default defineMemory({
   description: "Approved Spearlance feedback to apply to this writing task.",
   provider: feedbackMemory({ keyEnv: "SLOS_MAKER_KEY", canPropose: false, recordConversation: false }),
-  scope: "spearlance-agency",
+  scope: ({ session }) => session.auth.initiator?.principalId ?? null,
   namespace: "spearlance-feedback",
   // Append, never hide. When the client scope or the approved feedback changes mid-conversation,
   // the default ("hide") removes the earlier note from the history. Claude ties its saved reasoning

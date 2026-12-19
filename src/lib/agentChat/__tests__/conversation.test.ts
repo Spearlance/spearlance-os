@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   type ChatState,
   addOutgoing,
@@ -6,6 +6,8 @@ import {
   emptyChat,
   isWorking,
   markAccepted,
+  markAnswering,
+  needsApproval,
   shouldFollow,
 } from "../conversation";
 
@@ -118,7 +120,8 @@ describe("applyLine", () => {
       { at: "t", facts: [{ type: "interaction.opened", scope: { turnId: "turn_0" }, data: { interactionId: "req_A", request: { kind: "approval", title: "Save feedback", prompt: "Save this?", options: [{ id: "approve", label: "Approve" }, { id: "deny", label: "Deny" }] } } }] },
       { at: "t", facts: [{ type: "turn.paused", scope: { turnId: "turn_0" }, data: { awaiting: [{ interactionId: "req_A" }] } }] },
     ]);
-    expect(s.items.at(-1)).toMatchObject({ kind: "prompt", id: "req_A", options: [{ id: "approve" }, { id: "deny" }] });
+    expect(s.items.at(-1)).toMatchObject({ kind: "prompt", approval: true, id: "req_A", options: [{ id: "approve" }, { id: "deny" }] });
+    expect(needsApproval(s.items)).toBe(true);
     expect(isWorking(s)).toBe(false);
     expect(shouldFollow(s)).toBe(false);
 
@@ -130,7 +133,55 @@ describe("applyLine", () => {
       s,
     );
     expect(s.items.at(-1)).toMatchObject({ kind: "prompt", outcome: "accepted" });
+    expect(needsApproval(s.items)).toBe(false);
     expect(isWorking(s)).toBe(true);
+  });
+
+  it("keeps a paused approval actionable with an unsettled delivery and distinguishes consent from completion", () => {
+    const open = { type: "interaction.opened", data: { interactionId: "edit", request: {
+      kind: "approval", prompt: "Change the headline?", options: [
+        { id: "approve", label: "Approve" }, { id: "deny", label: "Deny" }, { id: "always", label: "Approve all" },
+      ],
+    } } };
+    const replay = [...started, { facts: [open, { type: "turn.paused" }] }];
+    const s = fold(replay, markAccepted(emptyChat(), null, "d1"));
+    expect(isWorking(s)).toBe(false);
+    expect(needsApproval(s.items)).toBe(true);
+    expect(s.items.at(-1)).toMatchObject({ options: [{ id: "approve" }, { id: "deny" }] });
+    const submitted = { type: "response.submitted", data: { interactionId: "edit", responseId: "reply" } };
+    const resumed = fold([...replay, { facts: [submitted] }]);
+    expect(resumed.items.at(-1)).toMatchObject({ responseId: "reply" });
+    expect(shouldFollow(resumed)).toBe(true);
+    const approved = applyLine(resumed, { facts: [{ type: "interaction.settled", data: { interactionId: "edit", outcome: "accepted" } }] });
+    expect(needsApproval(approved.items)).toBe(false);
+    expect(isWorking(approved)).toBe(true);
+    expect(shouldFollow(approved)).toBe(true);
+  });
+
+  it("lets a person retry a refused decision while another approval is still waiting", () => {
+    const request = { kind: "approval", prompt: "Edit?", options: [{ id: "deny", label: "Deny" }] };
+    const open = (interactionId: string) => ({ type: "interaction.opened", data: { interactionId, request } });
+    const s = fold([...started, { facts: [open("a"), open("b"), { type: "turn.paused" }] }]);
+    const submitted = applyLine(markAnswering(s, "a", true), { facts: [
+      { type: "response.submitted", data: { interactionId: "a", responseId: "r1" } },
+    ] });
+    expect(submitted.items[1]).toMatchObject({ answering: false, responseId: "r1" });
+    expect(isWorking(submitted)).toBe(false);
+    const refused = applyLine(submitted, { facts: [{ type: "response.settled", data: { responseId: "r1", outcome: "refused" } }] });
+    expect(refused.items[1]).toMatchObject({ answering: false, responseId: undefined });
+    expect(needsApproval(refused.items)).toBe(true);
+    expect(refused.items.at(-1)).toMatchObject({ kind: "notice", tone: "error" });
+    const rejected = applyLine(refused, { facts: [{ type: "interaction.settled", data: { interactionId: "a", outcome: "declined" } }] });
+    expect(needsApproval(rejected.items)).toBe(true);
+    expect(isWorking(rejected)).toBe(false);
+  });
+
+  it("does not treat question labels or IDs as an approval", () => {
+    const s = fold([{ facts: [{ type: "interaction.opened", data: { interactionId: "q", request: {
+      kind: "question", prompt: "Which label?", options: [{ id: "approve", label: "Approve" }],
+    } } }] }]);
+    expect(s.items[0]).toMatchObject({ kind: "prompt", approval: false });
+    expect(needsApproval(s.items)).toBe(false);
   });
 
   it("keeps the stream open for background tasks after the reply", () => {
@@ -159,28 +210,19 @@ describe("applyLine", () => {
   });
 });
 
-describe("mergeServerConversations", () => {
-  const store = new Map<string, string>();
-  beforeEach(() => {
-    store.clear();
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => void store.set(k, v),
-      removeItem: (k: string) => void store.delete(k),
-    });
-  });
-
-  it("adds server conversations this browser does not have, newest first, and keeps local titles", async () => {
-    const { mergeServerConversations, touchConversation, loadConversations } = await import("../store");
-    touchConversation("u1", "local-session-1", "My local title");
-    const merged = mergeServerConversations("u1", [
-      { session_key: "local-session-1", title: "Server title", last_message_at: "2020-01-01T00:00:00Z", created_at: "2020-01-01T00:00:00Z" },
-      { session_key: "server-session-2", title: "  From   another browser ", last_message_at: null, created_at: "2020-02-01T00:00:00Z" },
-    ]);
-    expect(merged.map((c) => c.sessionId)).toEqual(["local-session-1", "server-session-2"]);
-    expect(merged[0].title).toBe("My local title");
-    expect(merged[1].title).toBe("From another browser");
-    expect(loadConversations("u1")).toHaveLength(2);
-    expect(mergeServerConversations("u1", [])).toHaveLength(2);
+describe("restoreConversations", () => {
+  it("keeps only a tab's session pointer and requires a server match for the same scope and owner", async () => {
+    const { rememberSession, restoreConversations } = await import("../store");
+    const view = { userId: "staff-A", scope: "agency" };
+    const rows = [{ session_key: "server-session-2", title: "  From   another browser ", last_message_at: null, created_at: "2020-02-01T00:00:00Z" }];
+    rememberSession(view, "server-session-2");
+    const restored = restoreConversations(view, rows);
+    expect(restored.sessionId).toBe("server-session-2");
+    expect(restored.conversations[0].title).toBe("From another browser");
+    expect(restoreConversations(view, []).sessionId).toBeNull();
+    expect(restoreConversations({ ...view, scope: "client-A" }, rows).sessionId).toBeNull();
+    expect(restoreConversations({ ...view, userId: "staff-B" }, rows).sessionId).toBeNull();
+    rememberSession(view, null);
+    expect(restoreConversations(view, rows).sessionId).toBeNull();
   });
 });
