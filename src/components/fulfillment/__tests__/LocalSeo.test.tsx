@@ -327,6 +327,22 @@ describe("Local SEO screen", () => {
     await waitFor(() => expect(callsTo("set_grid_monitor")).toEqual([{ client_id: CLIENT, monitor_id: "m1", action: "pause" }]));
   });
 
+  it("says where each grid is centred, and lets a person name it", async () => {
+    const at = { center_lat: "30.332200", center_lng: "-81.655600" };
+    seed({ rank_runs: [{ ...RUN, ...at, area_name: "Jacksonville, FL" }, { ...RUN_2, ...at, area_name: null }] });
+    api.handlers.name_grid_area = () => ok({ area_name: "Southside" });
+    await open();
+    openTab("Rankings");
+    const runs = screen.getByRole("table", { name: /Local rank grid runs/ });
+    expect(within(runs).getByRole("columnheader", { name: "Location" })).toBeInTheDocument();
+    expect(within(runs).getByRole("row", { name: /kitchen remodeling/ })).toHaveTextContent("Jacksonville, FL");
+    expect(within(runs).getByRole("row", { name: /roof repair/ })).toHaveTextContent("30.3322, -81.6556");
+    fireEvent.click(screen.getByRole("button", { name: "Rename location" }));
+    fireEvent.change(screen.getByLabelText("Location name"), { target: { value: " Southside " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(callsTo("name_grid_area")).toEqual([{ client_id: CLIENT, run_id: "r1", area_name: "Southside" }]));
+  });
+
   it("lists who else ranks and puts a competitor on the map", async () => {
     const base = { rating: "4.6", review_count: 120 };
     seed({

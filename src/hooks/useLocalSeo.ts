@@ -145,6 +145,9 @@ export function useRankLocations(clientId: string | undefined) {
 export const useCollectRankRun = (clientId: string | undefined) =>
   useFulfillmentWrite<RankRunResult>("collect_local_rank_run", localSeoQueryKey(clientId));
 
+export const useNameGridArea = (clientId: string | undefined) =>
+  useFulfillmentWrite<{ area_name: string }>("name_grid_area", localSeoQueryKey(clientId));
+
 export const useSetGridMonitor = (clientId: string | undefined) =>
   useFulfillmentWrite<{ monitor: GridMonitor }>("set_grid_monitor", localSeoQueryKey(clientId));
 
