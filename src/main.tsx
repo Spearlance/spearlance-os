@@ -1,5 +1,18 @@
 import { createRoot } from "react-dom/client";
-import App from "./App.tsx";
 import "./index.css";
 
-createRoot(document.getElementById("root")!).render(<App />);
+const root = createRoot(document.getElementById("root")!);
+const path = window.location.pathname.replace(/\/$/, "");
+
+// Capability links never initialize the authenticated app, calendar, analytics
+// or session listeners. The token stays in the URL fragment.
+if (path === "/pulse/view" || path === "/pulse/reply") {
+  document.title = "Pulse | Spearlance";
+  void import("./pages/PulseLink").then(({ default: PulseLink }) =>
+    root.render(<PulseLink kind={path === "/pulse/view" ? "report" : "request"} />));
+} else if (path === "/pulse/demo" && (import.meta.env.DEV || window.location.hostname.endsWith(".vercel.app"))) {
+  document.title = "Pulse pilot | Sample data";
+  void import("./pages/PulseDemo").then(({ default: Demo }) => root.render(<Demo />));
+} else {
+  void import("./App").then(({ default: App }) => root.render(<App />));
+}

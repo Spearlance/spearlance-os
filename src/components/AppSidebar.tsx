@@ -107,6 +107,7 @@ const marketingSubItems = [
 ];
 
 const clientCommunicationSubItems = [
+  { title: "Pulse", url: "/pulse", icon: Activity, adminOnly: true },
   { title: "Meetings", url: "/meetings", icon: Calendar },
   { title: "Logs", url: "/communications/logs", icon: MessageSquare },
   { title: "Success Hub", url: "/success-hub", icon: HeartPulse, adminOnly: true },
@@ -545,6 +546,9 @@ export function AppSidebar() {
                         <SidebarMenuSub>
                 {clientCommunicationSubItems
                   .filter((subItem) => {
+                    if (subItem.url === "/pulse") {
+                      return userRole === "admin" && ["ppt4kids", "ppt4kids · pulse demo"].includes(selectedClient?.name.toLowerCase());
+                    }
                     // Filter by feature flags
                     if (subItem.url === '/meetings') {
                       if (!isEnabled('meetings')) return false;

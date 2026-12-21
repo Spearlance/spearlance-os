@@ -15,6 +15,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Auth = lazy(() => import("./pages/Auth"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const PublicAssets = lazy(() => import("./pages/PublicAssets"));
+const Pulse = lazy(() => import("./pages/Pulse"));
 const Reporting = lazy(() => import("./pages/Reporting"));
 const PublicReporting = lazy(() => import("./pages/PublicReporting"));
 const ExpertPortal = lazy(() => import("./pages/ExpertPortal"));
@@ -132,6 +133,7 @@ const App = () => (
                       <Route path="/launchpad" element={<MainLayout><LaunchPad /></MainLayout>} />
                       <Route path="/marketing/flow" element={<MainLayout><MarketingFlowchart /></MainLayout>} />
                       <Route path="/marketing/reports" element={<MainLayout><Reports /></MainLayout>} />
+                      <Route path="/pulse" element={<MainLayout><Pulse /></MainLayout>} />
                       <Route path="/reporting" element={<MainLayout><Reporting /></MainLayout>} />
                       <Route path="/social-media" element={<MainLayout><SocialMedia /></MainLayout>} />
                       <Route path="/support" element={<MainLayout><Support /></MainLayout>} />
