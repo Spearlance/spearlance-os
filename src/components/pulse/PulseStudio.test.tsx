@@ -36,7 +36,6 @@ describe("Pulse draft and publication boundaries", () => {
     expect(button("Create report link")).toBeDisabled();
     fireEvent.click(button("Preview client view"));
     expect(screen.queryByText("Private sample answer")).toBeNull();
-    fireEvent.click(button("Needs you"));
     expect(screen.getByText("You’re all caught up.")).toBeVisible();
     expect(fetch).not.toHaveBeenCalled();
     fetch.mockRestore();

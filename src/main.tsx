@@ -10,9 +10,10 @@ if (path === "/pulse/view" || path === "/pulse/reply") {
   document.title = "Pulse | Spearlance";
   void import("./pages/PulseLink").then(({ default: PulseLink }) =>
     root.render(<PulseLink kind={path === "/pulse/view" ? "report" : "request"} />));
-} else if (path === "/pulse/demo" && (import.meta.env.DEV || window.location.hostname.endsWith(".vercel.app"))) {
+} else if ((path === "/pulse/demo" || path === "/pulse/studio") && (import.meta.env.DEV || window.location.hostname.endsWith(".vercel.app"))) {
   document.title = "Pulse pilot | Sample data";
-  void import("./pages/PulseDemo").then(({ default: Demo }) => root.render(<Demo />));
+  const pilot = path === "/pulse/demo" ? import("./pages/PulseDemo") : import("./pages/PulseStudioDemo");
+  void pilot.then(({ default: Demo }) => root.render(<Demo />));
 } else {
   void import("./App").then(({ default: App }) => root.render(<App />));
 }

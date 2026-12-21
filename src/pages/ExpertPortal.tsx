@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Award, BookOpenCheck, Building2, Clock, Inbox, Images, LayoutDashboard, Link2, Lock, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { Award, BookOpenCheck, Clock, Inbox, Images, LayoutDashboard, Link2, Lock, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,6 +9,7 @@ import {
   PASSWORD_MAX, PASSWORD_MIN, PortalError, portalCall, type Call, type PortalProfile, type PortalSession,
 } from "@/lib/expertPortal";
 import { TAB_LABELS, type TabKey } from "@/lib/expertPortalProgress";
+import { ExpertIdentity } from "@/components/expert-portal/ExpertIdentity";
 import { Gallery } from "@/components/expert-portal/Gallery";
 import { Onboarding } from "@/components/expert-portal/Onboarding";
 import { MainPhoto } from "@/components/expert-portal/PhotoUploader";
@@ -16,7 +17,7 @@ import { ProfileForm } from "@/components/expert-portal/ProfileFields";
 import { CredentialsList, LinksList, MembershipsList } from "@/components/expert-portal/Records";
 import { ApprovalsTab, FeaturedIn, KnowledgeTab, Overview, waitingKnowledge, waitingPitches } from "@/components/expert-portal/Sections";
 import {
-  BAND, ExpertAvatar, Field, Panel, PasswordInput, ReviewBadge, describeError, fieldClass, primaryButton,
+  BAND, Field, Panel, PasswordInput, ReviewBadge, describeError, fieldClass, primaryButton,
 } from "@/components/expert-portal/ui";
 
 export { describeError };
@@ -177,19 +178,8 @@ function Header({ profile, onSignOut }: { profile: PortalProfile; onSignOut: () 
             Sign out
           </Button>
         </div>
-        <div className="mt-7 flex items-center gap-4 sm:gap-6">
-          <ExpertAvatar name={profile.expert.name} url={main?.url} alt={main?.alt_text}
-            className="h-20 w-20 shrink-0 rounded-full text-2xl ring-4 ring-[#19e06e]/70 sm:h-28 sm:w-28 sm:text-4xl" />
-          <div className="min-w-0 space-y-1">
-            <h1 className="break-words text-2xl font-semibold tracking-tight sm:text-4xl">{profile.expert.name}</h1>
-            {profile.expert.role_title && <p className="break-words text-base text-white/85 sm:text-lg">{profile.expert.role_title}</p>}
-            {profile.business_name && (
-              <p className="flex items-center gap-1.5 break-words text-sm text-white/75 sm:text-base">
-                <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {profile.business_name}
-              </p>
-            )}
-          </div>
+        <div className="mt-7">
+          <ExpertIdentity name={profile.expert.name} roleTitle={profile.expert.role_title} business={profile.business_name} photo={main} />
         </div>
         <p className="mt-6 flex items-center gap-2 text-sm text-white/80">
           <Lock className="h-4 w-4 shrink-0 text-[#19e06e]" aria-hidden="true" />

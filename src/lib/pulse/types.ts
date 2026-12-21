@@ -1,3 +1,5 @@
+import type { AuthorityGraph } from "@/lib/fulfillment/authority";
+
 // One deliberately small, client-facing projection. Never pass raw staff records to Pulse.
 export interface PulseData {
   questions: {
@@ -6,6 +8,8 @@ export interface PulseData {
     coverage: "unknown" | "unanswered" | "partial" | "adequate" | "needs_review";
     page?: string;
   }[];
+  // Older frozen snapshots contain just the source list.
+  graph?: AuthorityGraph;
   authority: { group: string; name: string; verified: boolean; url?: string }[];
   ranks: {
     keyword: string;

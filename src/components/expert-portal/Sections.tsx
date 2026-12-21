@@ -1,10 +1,11 @@
-import { ArrowRight, Check, ExternalLink, Inbox, Newspaper, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Inbox, Newspaper, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  COVERAGE_LABELS, PERMISSION_LABELS, PERMISSION_STATUS_LABELS, safeHref, type Call, type PortalProfile,
+  COVERAGE_LABELS, PERMISSION_LABELS, PERMISSION_STATUS_LABELS, type Call, type PortalProfile,
 } from "@/lib/expertPortal";
 import { TAB_LABELS, buildChecklist, firstName, progressOf, type TabKey } from "@/lib/expertPortalProgress";
 import { Empty, Panel, primaryButton, secondaryButton } from "./ui";
+import { MediaFeatures } from "./MediaFeatures";
 import { ApprovalsPanel } from "./Approvals";
 
 /** A ring that fills as the profile is completed. Colour is not the only signal: the numbers are written beside it. */
@@ -56,20 +57,7 @@ export function FeaturedIn({ profile }: { profile: PortalProfile }) {
           When we find press, quotes or interviews that feature you, they will show up here.
         </Empty>
       ) : (
-        <ul className="space-y-3">
-          {profile.media_features.map((m, i) => (
-            <li key={`${m.feature_url}-${i}`} className="rounded-xl border border-stone-200 bg-white p-4">
-              <p className="text-base font-medium text-stone-900">{m.publication}</p>
-              <p className="text-sm text-stone-600">{COVERAGE_LABELS[m.coverage_type] ?? m.coverage_type}{m.published_date ? `, ${m.published_date}` : ""}</p>
-              {safeHref(m.feature_url) && (
-                <a className="mt-1.5 inline-flex max-w-full items-center gap-1 break-all text-sm font-medium text-[#0a6a32] underline underline-offset-2" href={safeHref(m.feature_url)} target="_blank" rel="noopener noreferrer nofollow">
-                  <span className="min-w-0 break-all">{m.feature_url}</span>
-                  <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+        <MediaFeatures features={profile.media_features} />
       )}
     </Panel>
   );

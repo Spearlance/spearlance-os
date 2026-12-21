@@ -1,7 +1,12 @@
-import type { PulseData } from "./types";
+import { authorityRows } from "./graph";
 import { type Settings, initialSettings } from "./model";
+import { sampleExperts, sampleGraph } from "./sampleGraph";
+import type { PulseData } from "./types";
 
-// Illustrative only. The preview never loads an OS account, a contact or real client records.
+const period = "November 2026";
+const dates = { date: "2026-11-30", previousDate: "2026-10-31" };
+
+// Illustrative only. Opening the demo never loads an OS account or a contact.
 export const sampleData: PulseData = {
   questions: [
     { question: "What should we bring to our child’s first evaluation?", stage: "Getting started", coverage: "unanswered" },
@@ -13,32 +18,31 @@ export const sampleData: PulseData = {
     { question: "Which insurance plans do you accept?", stage: "Choosing a clinic", coverage: "adequate" },
     { question: "How do I request an appointment?", stage: "Getting started", coverage: "adequate" },
   ],
-  authority: [
-    { group: "Maps", name: "Boca Raton listing", verified: true },
-    { group: "Maps", name: "Delray Beach listing", verified: true },
-    { group: "Directories", name: "Local chamber", verified: true },
-    { group: "Directories", name: "Parent resource directory", verified: false },
-    { group: "Profiles", name: "Clinic profile", verified: true },
-    { group: "Media", name: "Parenting podcast", verified: true },
-  ],
-  experts: [{name: "Clinic director", role: "Pediatric therapy", features: 1}, {name: "Education lead", role: "Continuing education", features: 0}],
-  opportunities: [{title:"What parents should know about the first visit", outlet: "Local parenting magazine"}],
+  graph: sampleGraph,
+  authority: authorityRows(sampleGraph),
+  experts: sampleExperts,
+  opportunities: [{ title: "Preparing for a first visit", outlet: "Local parenting magazine" }],
   metrics: [
-    {label:"New inquiries", value:48, previous:40, period:"November 2026"},
-    {label:"Evaluations booked", value:27, previous:24, period:"November 2026"},
+    { label: "New inquiries", value: 48, previous: 40, period },
+    { label: "Evaluations booked", value: 27, previous: 24, period },
   ],
   ranks: [
-    {keyword:"Pediatric speech therapy", location:"Boca Raton", channel:"Maps", current:15, previous:9, points:25, date:"2026-11-30", previousDate:"2026-10-31"},
-    {keyword:"Pediatric occupational therapy", location:"Delray Beach", channel:"Maps", current:8, previous:10, points:25, date:"2026-11-30", previousDate:"2026-10-31"},
+    { keyword: "Pediatric speech therapy", location: "Boca Raton", channel: "Maps", current: 15, previous: 9, points: 25, ...dates },
+    { keyword: "Pediatric occupational therapy", location: "Delray Beach", channel: "Maps", current: 8, previous: 10, points: 25, ...dates },
+    { keyword: "Pediatric physical therapy", location: "Boca Raton", channel: "Search", current: 2, previous: 5, ...dates },
+    { keyword: "Pediatric speech therapy", location: "Boca Raton", channel: "Search", current: 4, previous: 6, ...dates },
+    { keyword: "Pediatric occupational therapy", location: "Delray Beach", channel: "Search", current: 7, previous: 7, ...dates },
+    { keyword: "Feeding therapy for kids", location: "Delray Beach", channel: "Search", current: 9, previous: 8, ...dates },
   ],
-  ai: { checks: 20, mentions: 8, period: "November 2026" },
+  ai: { checks: 20, mentions: 8, period },
 };
+
 export const sampleSettings: Settings = {
   ...initialSettings,
   drafts: [
-    {id:"visit", category:"Expert question", assignee:"Clinic director", body:sampleData.questions[0].question, date:"2026-12-02T15:00:00Z", approved:true},
-    {id:"inquiries", category:"Performance", body:"Eight more families reached out in November. That brings us to 48 inquiries, up from 40 in October.", date:"2026-12-01T15:00:00Z", approved:true},
-    {id:"maps", category:"Update", body:"We checked 25 spots around Boca Raton for “pediatric speech therapy.” The clinic appeared in the top three at 15 of them, up from 9 in October.", date:"2026-11-30T15:00:00Z", approved:true},
-    {id:"media", category:"Opportunity", body:"A local parenting magazine is looking for tips on preparing for a first visit. Would you like to contribute?", assignee:"Education lead", date:"2026-11-29T15:00:00Z", approved:false},
+    { id: "visit", category: "Expert question", assignee: sampleExperts[0].name, body: sampleData.questions[0].question, date: "2026-12-02T15:00:00Z", approved: true },
+    { id: "inquiries", category: "Performance", body: "48 families reached out in November, up from 40 in October.", date: "2026-12-01T15:00:00Z", approved: true },
+    { id: "maps", category: "Update", body: "For “pediatric speech therapy,” you ranked in the top three on Google Maps at 15 of 25 spots in Boca Raton, up from 9.", date: "2026-11-30T15:00:00Z", approved: true },
+    { id: "media", category: "Opportunity", body: "A local parenting magazine wants first-visit tips for families. Would you like to contribute?", assignee: sampleExperts[0].name, date: "2026-11-29T15:00:00Z", approved: false },
   ],
 };

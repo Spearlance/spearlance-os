@@ -1,0 +1,141 @@
+.pl-app, .pl-frame, .pl-sheet {
+  --pl-ink: #102620;
+  --pl-green: #076748;
+  --pl-label: #5b6e67;
+  --pl-line: #e2e9e5;
+  --pl-gutter: clamp(16px, 4.7vw, 34px);
+  font-family: Inter, system-ui, sans-serif;
+  color: var(--pl-ink);
+  background: #f5f8f6;
+  color-scheme: light;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+.pl-app, .pl-frame { min-height: 100svh; }
+.pl-wrap { width: min(100%, 1120px); margin: auto; padding-inline: var(--pl-gutter); }
+.pl-header { background: white; border-bottom: 1px solid var(--pl-line); }
+.pl-bar { display: flex; align-items: center; justify-content: space-between; min-height: 76px; gap: 12px; }
+.pl-logo, .pl-nav, .pl-kicker, .pl-action, .pl-next, .pl-reply, .pl-number { display: flex; align-items: center; }
+.pl-logo { gap: 6px; font: 700 26px/1 "Plus Jakarta Sans", Inter, sans-serif; letter-spacing: -.055em; }
+.pl-logo svg { color: #098658; }
+.pl-by, .pl-sample { color: var(--pl-label); font-size: 13px; font-weight: 500; }
+.pl-sample { padding: 5px 10px; border: 1px solid var(--pl-line); border-radius: 20px; font-size: 12px; }
+.pl-nav { gap: 5px; }
+.pl-nav button {
+  display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 14px; min-height: 44px;
+  color: var(--pl-label); font-size: 14px; font-weight: 500; border-radius: 12px;
+}
+.pl-nav button svg { width: 18px; }
+.pl-nav button[aria-current] { color: var(--pl-green); background: #e4f5eb; font-weight: 600; }
+.pl-body { padding-block: 40px; }
+.pl-heading, .pl-section-title, .pl-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pl-heading { margin-bottom: 24px; align-items: baseline; }
+.pl-heading h1, .pl-hero h2, .pl-section-title { font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif; }
+.pl-heading h1 { outline: none; font-size: clamp(25px, 3vw, 36px); line-height: 1.2; font-weight: 700; letter-spacing: -.035em; text-wrap: balance; }
+.pl-heading p { color: var(--pl-label); font-size: 14px; }
+.pl-hero {
+  isolation: isolate; position: relative; overflow: hidden; color: white; border-radius: 26px;
+  background: radial-gradient(ellipse at 90% 82%, #10634c 0%, transparent 50%), linear-gradient(108deg, #09231e, #0b3d32);
+}
+.pl-hero-content { padding: 35px 42px 38px; width: 66%; }
+.pl-waves {
+  width: 60%; height: 112%; right: -1%; top: 1%; position: absolute; z-index: -1; pointer-events: none;
+  color: #a3f4bb; mask-image: linear-gradient(90deg, transparent 0, #0002 20%, black 60%);
+}
+.pl-kicker { gap: 8px; color: #a9f4c9; font-size: 14px; font-weight: 500; }
+.pl-kicker svg, .pl-next svg, .pl-link svg { flex-shrink: 0; }
+.pl-hero h2 { font-size: clamp(25px, 3.2vw, 34px); font-weight: 600; line-height: 1.26; letter-spacing: -.035em; text-wrap: pretty; margin: 15px 0 26px; white-space: pre-line; }
+.pl-hero p { font-size: 15px; color: #dbf4e7; }
+.pl-reply { gap: 12px; flex-wrap: wrap; }
+.pl-action, .pl-next { min-height: 46px; border-radius: 100px; padding: 0 21px; gap: 12px; font-size: 14px; font-weight: 600; }
+.pl-action { background: #ccffad; color: #113627; }
+.pl-next { padding-inline: 4px; gap: 6px; }
+.pl-columns { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; margin-top: 22px; align-items: start; }
+.pl-columns > :only-child { grid-column: 1/-1; }
+.pl-panel, .pl-card { border-radius: 21px; background: white; border: 1px solid var(--pl-line); box-shadow: 0 2px 3px #09231e03; }
+.pl-stats, .pl-link { width: 100%; text-align: left; }
+.pl-stats, .pl-news { padding: 24px 26px; }
+.pl-section-title { font-size: 19px; font-weight: 700; letter-spacing: -.03em; }
+.pl-section-title svg, .pl-link svg { color: var(--pl-green); }
+.pl-values { display: flex; margin-top: 22px; }
+.pl-metric { flex: 1; color: var(--pl-label); font-size: 14px; }
+.pl-metric + .pl-metric { padding-left: 6%; border-left: 1px solid var(--pl-line); }
+.pl-number { flex-wrap: wrap; gap: 9px; margin-top: 5px; color: var(--pl-ink); font-weight: 600; font-size: 36px; letter-spacing: -.05em; line-height: 1.15; }
+.pl-difference { padding: 4px 7px; border-radius: 6px; font-size: 13px; background: #e1f7e9; color: #06663e; letter-spacing: -.02em; }
+.pl-difference[data-down="true"] { color: #89401d; background: #fff2dc; }
+.pl-link { display: flex; align-items: center; gap: 10px; min-height: 61px; padding: 12px 26px; font-size: 15px; font-weight: 500; }
+.pl-link:not(:first-child), .pl-news li + li { border-top: 1px solid var(--pl-line); }
+.pl-link small { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--pl-label); }
+.pl-link svg:last-child { color: #7c9188; }
+.pl-news li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 13px; padding-top: 18px; }
+.pl-news li + li { margin-top: 17px; }
+.pl-symbol { display: grid; place-items: center; width: 37px; height: 37px; border-radius: 50%; background: #e9f6ef; color: var(--pl-green); }
+.pl-meta { font-size: 13px; color: var(--pl-label); }
+.pl-meta strong { font-weight: 600; color: var(--pl-ink); }
+.pl-news p { margin-top: 4px; white-space: pre-line; color: #41564e; font-size: 14px; line-height: 1.55; }
+.pl-body footer { color: var(--pl-label); margin-top: 29px; text-align: center; font-size: 12px; }
+.pl-app :is(button, a):focus-visible, .pl-sheet button:focus-visible { outline: 3px solid #159968; outline-offset: 2px; }
+@media (hover: hover) {
+  .pl-nav button:hover, .pl-link:hover, .pl-stats:hover, button.pl-card:hover { background: #eef8f1; }
+  .pl-action:hover { background: white; }
+}
+@media (max-width: 950px) {
+  .pl-bar { min-height: 64px; }
+  .pl-nav button { padding-inline: 9px; font-size: 13px; }
+  .pl-stats, .pl-news { padding: 20px; }
+  .pl-link { padding-inline: 20px; }
+  .pl-hero-content { padding: 30px; }
+}
+@media (max-width: 830px) {
+  .pl-wrap { max-width: 700px; }
+  .pl-bar { min-height: 60px; }
+  .pl-logo { font-size: 23px; }
+  .pl-logo svg { width: 25px; }
+  .pl-sample { font-size: 11px; }
+  .pl-nav {
+    position: fixed; inset: auto 0 0; background: #fffffff5; backdrop-filter: blur(18px); z-index: 30;
+    box-shadow: 0 -2px 20px #0c3a2910; border-top: 1px solid var(--pl-line);
+    padding: 5px 3px calc(5px + env(safe-area-inset-bottom)); gap: 0; justify-content: space-evenly;
+  }
+  .pl-nav button { flex: 1; max-width: 126px; flex-direction: column; gap: 3px; padding: 5px 0; font-size: clamp(10px, 2.95vw, 12px); min-height: 54px; }
+  .pl-nav button[aria-current] { background: transparent; }
+  .pl-nav button svg { width: 22px; height: 22px; stroke-width: 1.85; }
+  .pl-nav button[aria-current] svg { stroke-width: 2.5; }
+  .pl-nav button[aria-current]::before { content: ""; width: 32px; height: 3px; border-radius: 8px; position: absolute; top: 0; background: #078451; }
+  .pl-body { padding-block: 24px calc(100px + env(safe-area-inset-bottom)); }
+  .pl-heading { display: grid; gap: 6px; margin-bottom: 18px; }
+  .pl-heading p { font-size: 13px; }
+  .pl-columns { grid-template-columns: minmax(0,1fr); gap: 14px; margin-top: 14px; }
+}
+@media (max-width: 600px) {
+  .pl-hero { border-radius: 21px; }
+  .pl-hero-content { width: 100%; padding: 23px 21px; }
+  .pl-kicker { font-size: 13px; }
+  .pl-hero h2 { margin: 13px 0 23px; font-size: clamp(21px, 5.85vw, 27px); }
+  .pl-hero p { max-width: 77%; font-size: 14px; }
+  .pl-waves { width: 86%; top: auto; bottom: -19%; right: -13%; height: 66%; mask-image: linear-gradient(95deg, transparent 15%, #0003 39%, black 76%); }
+  .pl-action { padding-inline: 18px; }
+  .pl-section-title { font-size: 17px; }
+  .pl-stats, .pl-news { padding: 18px; }
+  .pl-values { margin-top: 17px; }
+  .pl-number { font-size: 30px; }
+  .pl-link { font-size: 14px; padding-inline: 18px; gap: 8px; min-height: 54px; }
+  .pl-link small { font-size: 12px; }
+  .pl-metric { font-size: 13px; }
+  .pl-news li { gap: 10px; }
+}
+@media (max-width: 365px) {
+  .pl-metric { font-size: 12px; }
+  .pl-link { padding-inline: 13px; gap: 5px; font-size: 13px; }
+  .pl-link small { font-size: 11px; }
+  .pl-hero-content { padding: 20px 17px; }
+}
+
+/* Keep the canvas and controls together above the phone navigation. */
+.pl-app[data-screen="Authority"] .pl-heading { margin-bottom: 12px; }
+.pl-app[data-screen="Authority"] .pl-body { padding-top: 18px; }
+.pl-app[data-screen="Authority"] svg[role="group"] { max-height: max(425px, calc(100svh - 250px)); }
+@media (max-width: 830px) {
+  .pl-app[data-screen="Authority"] .pl-heading p { display: none; }
+  .pl-app[data-screen="Authority"] svg[role="group"] { max-height: max(390px, calc(100svh - 310px - env(safe-area-inset-bottom))); }
+}

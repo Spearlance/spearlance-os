@@ -14,6 +14,7 @@ import { layoutAuthorityGraph, truncateLabel, type PlacedNode } from "@/lib/fulf
 
 interface Props {
   graph: AuthorityGraph;
+  clientView?: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
 }
@@ -118,7 +119,7 @@ function clampCamera({ zoom, x, y }: Camera): Camera {
   return { zoom: z, x: limitPan(x), y: limitPan(y) };
 }
 
-export function AuthorityGraphView({ graph, selectedId, onSelect }: Props) {
+export function AuthorityGraphView({ graph, selectedId, onSelect, clientView }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const [portrait, setPortrait] = useState(false);
   useEffect(() => {
@@ -190,10 +191,12 @@ export function AuthorityGraphView({ graph, selectedId, onSelect }: Props) {
 
   return (
     <div ref={frame} className="overflow-hidden rounded-xl border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+      <div className={clientView
+        ? "flex flex-wrap items-center justify-between gap-1 border-b px-2 py-1 [&>label]:min-w-[5.25rem] [&>label:has(button)]:min-w-36 [&_button]:grid [&_button]:h-11 [&_button]:w-10 [&_button]:place-items-center [&_input]:min-h-11 [&_input]:text-base"
+        : "flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2"}>
         <label className="flex min-w-0 flex-1 items-center gap-2 text-muted-foreground">
           <Search size={16} className="shrink-0" aria-hidden="true" />
-          <input value={query} aria-label="Search the map" placeholder="Find a record" className="flex-1 min-w-0 bg-transparent py-1 text-sm text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          <input value={query} aria-label="Search the map" placeholder={clientView ? "Search" : "Find a record"} className="flex-1 min-w-0 bg-transparent py-1 text-sm text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
             onChange={(e) => { setQuery(e.target.value); setCamera(HOME); }}
             onKeyDown={(e) => {
               if (e.key === "Escape") setQuery("");

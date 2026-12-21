@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -63,10 +64,12 @@ function Totals({ graph }: { graph: AuthorityGraph }) {
   );
 }
 
-function NodeDetail({ graph, node, onClose }: { graph: AuthorityGraph; node: GraphNode; onClose: () => void }) {
+function NodeDetail({ graph, node, onClose, clientView }: {
+  graph: AuthorityGraph; node: GraphNode; onClose: () => void; clientView?: boolean;
+}) {
   const connections = nodeConnections(graph, node.id);
   const subtype = nodeSubtypeLabel(node);
-  return (
+  const detail = (
     <DetailPanel
       eyebrow={`Selected ${nodeKindLabel(node).toLowerCase()}`}
       title={node.label}
@@ -85,14 +88,14 @@ function NodeDetail({ graph, node, onClose }: { graph: AuthorityGraph; node: Gra
           <Field label="Status" wide>
             {GRAPH_STATE_LABELS[node.state]}. {GRAPH_STATE_DESCRIPTIONS[node.state]}
           </Field>
-          {node.reviewedAt && <Field label="AI source check" wide>{formatDateTime(node.reviewedAt)}</Field>}
-          {node.reviewNote && <Field label="What was checked" wide>{node.reviewNote}</Field>}
-          {node.evidenceUrl && node.evidenceUrl !== node.url && (
+          {!clientView && node.reviewedAt && <Field label="AI source check" wide>{formatDateTime(node.reviewedAt)}</Field>}
+          {!clientView && node.reviewNote && <Field label="What was checked" wide>{node.reviewNote}</Field>}
+          {!clientView && node.evidenceUrl && node.evidenceUrl !== node.url && (
             <Field label="Evidence" wide><ExternalAddress url={node.evidenceUrl} /></Field>
           )}
           {node.url && (
             <Field label="Link" wide>
-              <ExternalAddress url={node.url} />
+              <ExternalAddress url={node.url} label={clientView ? "Open source" : undefined} />
             </Field>
           )}
         </Fields>
@@ -116,8 +119,24 @@ function NodeDetail({ graph, node, onClose }: { graph: AuthorityGraph; node: Gra
           </ul>
         )}
       </Section>
-      <p className="text-xs text-muted-foreground">The full record is in the tables further down this page.</p>
+      {!clientView && <p className="text-xs text-muted-foreground">The full record is in the tables further down this page.</p>}
     </DetailPanel>
+  );
+  if (!clientView) return detail;
+  return (
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#10231d]/50" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          onOpenAutoFocus={event => event.preventDefault()}
+          className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[85dvh] max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl [&>div]:border-none [&>div>div:first-child]:sticky [&>div>div:first-child]:top-0 [&>div>div:first-child]:bg-white [&_a]:text-emerald-800 [&_button]:h-11 [&_button]:w-11"
+        >
+          <Dialog.Title className="sr-only">{node.label}</Dialog.Title>
+          {detail}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -158,8 +177,15 @@ const NODE_COLUMNS: Column<NodeRow>[] = [
   },
 ];
 
+// Keep the phone table readable without horizontal scrolling. The sheet shows all fields.
+const CLIENT_COLUMNS = NODE_COLUMNS.map(column => ({
+  ...column,
+  className: column.key === "name" ? "break-words [overflow-wrap:anywhere]"
+    : column.key === "status" ? "w-32" : "hidden lg:table-cell",
+}));
+
 /** The totals strip, the relationship map and the same records as a table. */
-export function AuthorityMapSection({ graph }: { graph: AuthorityGraph }) {
+export function AuthorityMapSection({ graph, clientView = false }: { graph: AuthorityGraph; clientView?: boolean }) {
   const [view, setView] = useState("map");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const mapRef = useRef<HTMLDivElement>(null);
@@ -189,9 +215,9 @@ export function AuthorityMapSection({ graph }: { graph: AuthorityGraph }) {
 
   return (
     <section aria-labelledby="authority-map-title" className="space-y-4">
-      <Totals graph={graph} />
+      {!clientView && <Totals graph={graph} />}
 
-      <div className="space-y-1">
+      <div className={clientView ? "sr-only" : "space-y-1"}>
         <h2 id="authority-map-title" className="text-lg font-semibold">
           Relationship map
         </h2>
@@ -209,14 +235,15 @@ export function AuthorityMapSection({ graph }: { graph: AuthorityGraph }) {
       ) : (
         <Tabs value={view} onValueChange={setView} className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList aria-label="Map view">
+            <TabsList aria-label="Map view" className={clientView ? "h-auto rounded-2xl bg-[#e6ece9] [&>button]:min-h-11 [&>button]:rounded-xl" : undefined}>
               <TabsTrigger value="map">Map</TabsTrigger>
-              <TabsTrigger value="table">View as table</TabsTrigger>
+              <TabsTrigger value="table" aria-label="View as table">{clientView ? "Table" : "View as table"}</TabsTrigger>
             </TabsList>
-            <AuthorityLegend graph={graph} />
+            {clientView ? (view === "map" && <p className="text-sm text-[#50665c]">Tap a dot to see its connections.</p>)
+              : <AuthorityLegend graph={graph} />}
           </div>
           <TabsContent value="map" className="mt-0">
-            <div className={selected ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]" : undefined}>
+            <div className={selected && !clientView ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]" : undefined}>
               <div className="min-w-0 space-y-2">
                 {!graph.rootId && (
                   <p className="text-sm text-muted-foreground">
@@ -226,37 +253,42 @@ export function AuthorityMapSection({ graph }: { graph: AuthorityGraph }) {
                 <div ref={mapRef}>
                   <AuthorityGraphView
                     graph={graph}
+                    clientView={clientView}
                     selectedId={selectedId}
                     onSelect={(id) => setSelectedId((current) => (current === id ? null : id))}
                   />
                 </div>
-                <p className="text-xs text-muted-foreground sm:hidden">
+                {clientView ? <div className="px-1 pt-2"><AuthorityLegend graph={graph} /></div> : <p className="text-xs text-muted-foreground sm:hidden">
                   Choose “View as table” to read the full list.
-                </p>
+                </p>}
               </div>
-              {selected && (
+              {selected && (clientView ? (
+                <NodeDetail key={selected.id} graph={graph} node={selected} onClose={closeMapDetail} clientView />
+              ) : (
                 <aside aria-label="Record details" className="min-w-0 max-h-[65vh] overflow-y-auto xl:sticky xl:top-4">
                   <NodeDetail key={selected.id} graph={graph} node={selected} onClose={closeMapDetail} />
                 </aside>
-              )}
+              ))}
             </div>
           </TabsContent>
-          <TabsContent value="table" className="mt-0">
+          <TabsContent value="table" className={clientView ? "mt-0 [&_input]:h-11 [&_input]:text-base [&_table]:bg-white" : "mt-0"}>
             <RecordTable
               name="Records on the map"
               rows={rows}
               getId={(r) => r.node.id}
-              columns={NODE_COLUMNS}
+              columns={clientView ? CLIENT_COLUMNS : NODE_COLUMNS}
               searchText={(r) => `${r.node.label} ${nodeKindLabel(r.node)} ${r.parentLabel ?? ""}`}
               initialSort={{ key: "kind", direction: "asc" }}
-              exportable
+              exportable={!clientView}
+              stackDetail={clientView}
               emptyText="Nothing has been recorded for the map yet."
               detailLabel="Record details"
-              detail={(row, onClose) => <NodeDetail graph={graph} node={row.node} onClose={onClose} />}
+              detail={(row, onClose) => <NodeDetail graph={graph} node={row.node} onClose={onClose} clientView={clientView} />}
             />
           </TabsContent>
         </Tabs>
       )}
+      {clientView && <Totals graph={graph} />}
     </section>
   );
 }

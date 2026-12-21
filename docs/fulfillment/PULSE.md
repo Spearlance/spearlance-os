@@ -4,7 +4,11 @@
 
 Pulse is an admin review workspace for the enrolled client, with independent, account-free client reports and individual question links. It does not send, schedule or queue messages. Cadence forecasts when staff should review a draft. The draft generator reads stored records on opening the workspace. It does not start collection jobs or call a model.
 
-On a Vercel preview, open `/pulse/demo` for a resettable sample. It never requests a client account or creates access links. Approve an update, open the client preview, or use **Try private reply**. Refresh to clear that simulation.
+On a Vercel preview, `/pulse/demo` opens directly to the mobile client view. **Answer question** simulates a reply. Reload to reset it. The separate staff sandbox is at `/pulse/studio`. Both use sample data and neither creates access links.
+
+The client view opens on Home. The Performance section supplies Results. Strategy supplies the searchable grid under Questions and the existing SpearlanceOS map under Authority. Experts uses the Verified Expert identity and media components without signing into the portal. Empty sections stay out of the navigation.
+
+The shared graph includes visible sources and their connections. Snapshot creation removes staff IDs, review notes, private evidence and proposed items. Turning off Experts also removes expert branches. Older snapshots show a list until staff refresh the approved snapshot. The demo uses public headshots. Shared reports fall back to initials.
 
 In SpearlanceOS select the enrolled account and open **Communication → Pulse** as an admin. Development uses a separate paused, site-less sample account. The migration enrolls an existing PPT4Kids record only when the account name and canonical domain match. An enrollment allows admin review only.
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
-import { Activity, ArrowRight, LockKeyhole } from "lucide-react";
+import { ArrowLeft, ArrowRight, LockKeyhole } from "lucide-react";
 import { z } from "zod";
-import { PulseReportView } from "@/components/pulse/PulseReportView";
+import { PulseLogo, PulseReportView } from "@/components/pulse/PulseReportView";
 import { categories, sections, type PulseReport } from "@/lib/pulse/model";
 
 type Kind = "request" | "report";
@@ -10,12 +10,21 @@ type Question = z.infer<typeof requestSchema>;
 
 // Reject incompatible snapshots before rendering and discard unknown fields.
 const text = z.string(), number = z.number();
+const state = z.enum(["verified", "ai_verified", "unverified"]);
+const graph = z.object({
+  rootId: text.nullable(),
+  nodes: z.object({ id: text, kind: text, subtype: text.nullable(), label: text, state, url: text.nullable() }).array(),
+  edges: z.object({ source: text, target: text, relation: text, state }).array(),
+  totals: z.object({ backlinks: number, referringDomains: number, reviews: number,
+    averageRating: number.nullable(), competitorListings: number }),
+});
 const reportSchema = z.object({
   name: text, asOf: text, sections: z.enum(sections).array(),
   feed: z.object({ category: z.enum(categories), body: text, date: text, assignee: text.optional() }).array(),
   data: z.object({
     questions: z.object({ question: text, stage: text, page: text.optional(),
       coverage: z.enum(["unknown", "unanswered", "partial", "adequate", "needs_review"]) }).array(),
+    graph: graph.optional(),
     authority: z.object({ group: text, name: text, verified: z.boolean(), url: text.optional() }).array(),
     ranks: z.object({ keyword: text, location: text, channel: z.enum(["Maps", "Search"]), date: text,
       current: number, previous: number.optional(), previousDate: text.optional(), points: number.optional() }).array(),
@@ -48,12 +57,10 @@ async function rpc(operation: "pulse_open" | "pulse_answer", body: Record<string
 }
 
 function Frame({ children }: { children: ReactNode }) {
-  return <main className="min-h-screen bg-slate-50 px-4 py-8 [color-scheme:light] text-slate-950 sm:py-16">
+  return <main className="pl-frame px-4 py-6 sm:py-16">
     <div className="mx-auto max-w-xl">
-      <div className="mb-5 flex items-center gap-2 font-semibold tracking-tight">
-        <Activity size={22} aria-hidden className="text-emerald-700" />Spearlance Pulse
-      </div>
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm [overflow-wrap:anywhere] sm:p-8">
+      <div className="mb-6"><PulseLogo /></div>
+      <section className="pl-panel space-y-4 p-5 sm:p-8">
         {children}
       </section>
     </div>
@@ -67,7 +74,7 @@ function Unavailable() {
   </Frame>;
 }
 
-export function Reply({ token, request, simulate }: { token: string; request: Question; simulate?: (answer: string) => void }) {
+export function Reply({ token, request, simulate, cancel }: { token: string; request: Question; cancel?: () => void; simulate?: (answer: string) => void }) {
   const [answer, setAnswer] = useState("");
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error" | "gone">("idle");
   const pending = useRef<AbortController | null>(null);
@@ -100,6 +107,9 @@ export function Reply({ token, request, simulate }: { token: string; request: Qu
     <p className="text-slate-600">Our team will review it. You can close this page.</p>
   </Frame>;
   return <Frame>
+    {cancel && <button type="button" onClick={cancel} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-[#086441]">
+      <ArrowLeft size={17} aria-hidden />Back to Pulse
+    </button>}
     <div className="flex items-center gap-2 text-sm font-medium text-emerald-800">
       <LockKeyhole size={16} aria-hidden />{request.name}
     </div>
@@ -113,14 +123,14 @@ export function Reply({ token, request, simulate }: { token: string; request: Qu
         </div>
         <textarea id="pulse-reply" aria-describedby="pulse-privacy" rows={6} maxLength={4000} required
           autoComplete="off" spellCheck={false} readOnly={status === "saving"}
-          className="block w-full resize-y rounded-lg border border-slate-300 bg-white p-3 text-base focus-visible:ring-2 focus-visible:ring-emerald-700"
+          placeholder="Type your answer here…" className="block w-full resize-y rounded-xl border border-slate-300 bg-white p-3 text-base focus-visible:ring-2 focus-visible:ring-emerald-700"
           value={answer} onChange={e => setAnswer(e.target.value)} />
-        <p id="pulse-privacy" className="mt-2 text-sm text-slate-600">Please leave out patient information. You can submit this answer only once.</p>
+        <p id="pulse-privacy" className="mt-2 text-sm text-slate-600">{simulate ? "Use a sample answer. Nothing will be saved or sent." : "Please leave out patient information. You can submit this answer only once."}</p>
       </div>
       {status === "error" && <p role="alert" className="text-sm text-red-700">We couldn’t confirm that your answer was saved. Please try again.</p>}
       <button type="submit" disabled={status === "saving" || !answer.trim() || answer.length > 4000}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-slate-950 px-4 py-3 font-medium text-white hover:bg-emerald-800 disabled:opacity-50">
-        {status === "saving" ? "Saving…" : simulate ? "Simulate reply" : "Submit for review"}<ArrowRight size={16} aria-hidden />
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#076748] px-4 py-3 font-medium text-white hover:bg-emerald-800 disabled:opacity-50">
+        {status === "saving" ? "Saving…" : simulate && cancel ? "Finish demo reply" : simulate ? "Simulate reply" : "Submit for review"}<ArrowRight size={16} aria-hidden />
       </button>
     </form>
   </Frame>;

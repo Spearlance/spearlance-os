@@ -2,25 +2,18 @@ import { fetchAllRows } from "@/hooks/useBuyerQuestionMap";
 import { fetchFulfillment } from "@/hooks/useFulfillmentModules";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { applyAuthorityReviews, nodeGroupLabel, parseAuthorityGraph, type AuthorityMapRaw } from "@/lib/fulfillment/authority";
+import { applyAuthorityReviews, parseAuthorityGraph, type AuthorityMapRaw } from "@/lib/fulfillment/authority";
 import { toCoverageState } from "@/lib/fulfillment/buyerQuestionMap";
 import type { AiOverview } from "@/lib/fulfillment/aiVisibility";
 import { reportingSchema } from "@/lib/reportingApi";
 import type { PulseData } from "./types";
+import { authorityRows, displayLabel, publicUrl, pulseGraph } from "./graph";
+export { authorityRows, publicUrl } from "./graph";
 
 // Staff only. Use the signed-in user's RLS for every read. Allowlist what can
 // enter a snapshot, even when an existing read RPC returns extra metadata.
 const clean = (text: string | null) => text?.trim().replace(/\s+/g, " ") || "";
 const iso = (date: Date) => date.toISOString().slice(0, 10);
-
-export function publicUrl(value: string | null): string | undefined {
-  if (!value || !/^https:\/\//i.test(value)) return;
-  try {
-    const url = new URL(value);
-    if (url.username || url.password || url.search || url.hash || !url.hostname.includes(".")) return;
-    return url.href;
-  } catch { return; }
-}
 
 async function questions(id: string): Promise<PulseData["questions"]> {
   const [stages, rows, links] = await Promise.all([
@@ -139,16 +132,6 @@ async function maps(id: string, today: string): Promise<Rank[]> {
   return mapRanks(runs, points, names);
 }
 
-// The graph contains proposed work and projects without publishing consent.
-// Only the listed public-facing categories may enter the client report.
-export function authorityRows(graph: AuthorityMapRaw["graph"]): PulseData["authority"] {
-  const allowed = ["profile", "membership", "credential", "citation", "maps_listing", "media_feature"];
-  return graph.nodes.filter(n => allowed.includes(n.kind) && n.state !== "proposed").map(n => {
-    const verified = n.state === "verified" || n.state === "ai_verified";
-    return { group: nodeGroupLabel(n.kind), name: clean(n.label), verified, url: verified ? publicUrl(n.url) : undefined };
-  });
-}
-
 async function authority(id: string) {
   // Read only the revision fields needed by the existing verification rule.
   const revisions = (table: "authority_entity_profiles" | "authority_memberships" | "authority_credentials" |
@@ -158,30 +141,30 @@ async function authority(id: string) {
   const rpc = supabase as typeof supabase & {
     rpc(name: "fulfillment_authority_ai_reviews", args: { _client_id: string }): PromiseLike<{ data: unknown; error: unknown }>;
   };
-  const [result, receipts, profiles, memberships, credentials, citations, mapsListings, mediaFeatures, experts] = await Promise.all([
+  const [result, receipts, profiles, memberships, credentials, citations, mapsListings, mediaFeatures, entities] = await Promise.all([
     supabase.rpc("fulfillment_authority_graph", { _client_id: id }),
     rpc.rpc("fulfillment_authority_ai_reviews", { _client_id: id }),
     revisions("authority_entity_profiles"), revisions("authority_memberships"), revisions("authority_credentials"),
     revisions("business_citations"), revisions("maps_listings"), revisions("media_features"),
-    supabase.from("authority_entities").select("id,name,role_title").eq("client_id", id)
-      .eq("entity_type", "expert").eq("status", "active").order("name"),
+    fetchAllRows((a, b) => supabase.from("authority_entities")
+      .select("id,name,role_title,entity_type,source_url,updated_at,verified_by,verification_status")
+      .eq("client_id", id).eq("status", "active").order("name").order("id").range(a, b)),
   ]);
-  if (result.error || experts.error) throw result.error || experts.error;
+  if (result.error) throw result.error;
   // applyAuthorityReviews uses only revision fields and checks each receipt
   // against the row and source before marking a graph node AI verified.
   const { graph } = applyAuthorityReviews({
     graph: parseAuthorityGraph(result.data), profiles, memberships, credentials, citations, mapsListings, mediaFeatures,
-    entities: [], backlinks: [], reviews: [], baselines: [], opportunities: [], projects: [],
+    entities, backlinks: [], reviews: [], baselines: [], opportunities: [], projects: [],
   } as AuthorityMapRaw, receipts.data);
-  const features = new Set(graph.nodes.filter(n => n.kind === "media_feature" &&
+  const features = new Set(graph.nodes.filter(n => n.kind === "media_feature" && displayLabel(n.label) &&
     (n.state === "verified" || n.state === "ai_verified")).map(n => n.id));
-  return {
-    authority: authorityRows(graph), missingChecks: !!receipts.error,
-    experts: experts.data.map(e => ({
-      name: clean(e.name), role: clean(e.role_title) || undefined,
-      features: graph.edges.filter(edge => edge.source === e.id && features.has(edge.target)).length,
-    })),
-  };
+  const experts = entities.filter(e => e.entity_type === "expert" && displayLabel(e.name)).map(e => ({
+    name: displayLabel(e.name), role: displayLabel(e.role_title) || undefined,
+    features: graph.edges.filter(edge => edge.relation === "featured_in" && edge.source === e.id && features.has(edge.target)).length,
+  }));
+  const visible = pulseGraph(graph, experts);
+  return { graph: visible, authority: authorityRows(visible), experts, missingChecks: !!receipts.error };
 }
 
 type Opportunity = Pick<Tables<"authority_opportunities">, "title" | "outlet" | "opportunity_deadline" | "opportunity_stage" | "opportunity_kind" | "opportunity_type">;
@@ -232,6 +215,7 @@ export async function fetchPulseSources(clientId: string): Promise<{ data: Pulse
     enabled.has("aeo") && read("Buyer questions", async () => { data.questions = await questions(clientId); }),
     enabled.has("authority") && read("Authority and experts", async () => {
       const a = await authority(clientId);
+      data.graph = a.graph;
       data.authority = a.authority;
       data.experts = a.experts;
       if (a.missingChecks) unavailable.push("AI source checks");

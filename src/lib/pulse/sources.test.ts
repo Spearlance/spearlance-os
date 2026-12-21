@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { fetchFulfillment } from "@/hooks/useFulfillmentModules";
 import { supabase } from "@/integrations/supabase/client";
-import { EMPTY_GRAPH } from "@/lib/fulfillment/authority";
+import { EMPTY_GRAPH, type AuthorityGraph } from "@/lib/fulfillment/authority";
+import { buildReport, initialSettings, type Section } from "./model";
+import { pulseGraph } from "./graph";
 import { activeMedia, authorityRows, fetchPulseSources, mapRanks, metrics, periods, publicUrl, searchRanks } from "./sources";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }));
@@ -76,5 +78,78 @@ describe("Pulse source projection", () => {
     expect(unavailable).toEqual(["Lead reporting"]);
     expect(data.ai).toEqual({ checks: 10, mentions: 2, period: expect.any(String) });
     expect((await fetchPulseSources("other")).data.ai).toBeUndefined();
+  });
+});
+
+describe("Pulse authority snapshots", () => {
+  const totals = { backlinks: 12, referringDomains: 6, reviews: 19, averageRating: 4.5, competitorListings: 1, private: "private totals" };
+  const profile = { id: "staff-profile", kind: "profile", subtype: "social", label: "LinkedIn", state: "ai_verified" as const,
+    url: "https://example.org/profile", reviewNote: "private memo", evidenceUrl: "https://example.org/private", reviewedAt: "2026-01-01" };
+  const graph: AuthorityGraph = {
+    rootId: "staff-business",
+    nodes: [
+      { ...profile, id: "staff-business", kind: "entity", subtype: "business", label: "Clinic" },
+      { ...profile, id: "staff-expert", kind: "entity", subtype: "expert", label: "Dr. Lee", state: "verified" },
+      profile,
+      { ...profile, id: "staff-citation", kind: "citation", label: "Directory", state: "unverified" },
+      { ...profile, id: "staff-feature", kind: "media_feature", label: "Journal", url: "https://drive.google.com/private" },
+      { ...profile, id: "staff-member", kind: "membership", label: "Society", url: "https://example.org/society" },
+      { ...profile, id: "staff-credential", kind: "credential", label: "License", url: "https://example.org/license" },
+      { ...profile, id: "staff-private", kind: "project", label: "private project" },
+      { ...profile, id: "staff-old", kind: "entity", subtype: "expert", label: "private former expert" },
+      { ...profile, id: "staff-old-profile", label: "private former profile" },
+      { ...profile, id: "staff-idea", kind: "opportunity", label: "private opportunity" },
+      { ...profile, id: "staff-idea2", state: "proposed", label: "private proposal" },
+      { ...profile, id: "staff-contact", label: "private@clinic.org" },
+    ],
+    edges: [
+      { source: "staff-business", target: "staff-expert", relation: "has_expert", state: "verified" },
+      { source: "staff-business", target: "staff-citation", relation: "listed_on", state: "unverified" },
+      { source: "staff-expert", target: "staff-profile", relation: "has_profile", state: "ai_verified" },
+      { source: "staff-expert", target: "staff-feature", relation: "featured_in", state: "ai_verified" },
+      { source: "staff-expert", target: "staff-member", relation: "member_of", state: "ai_verified" },
+      { source: "staff-expert", target: "staff-credential", relation: "holds", state: "ai_verified" },
+      { source: "staff-member", target: "staff-feature", relation: "shared_source", state: "ai_verified" },
+      { source: "staff-old", target: "staff-old-profile", relation: "has_profile", state: "verified" },
+      { source: "staff-feature", target: "staff-private", relation: "shared_source", state: "ai_verified" },
+    ],
+    totals,
+  };
+  const experts = [{ name: "Dr. Lee", features: 1 }];
+  const source = { questions: [], ranks: [], metrics: [], experts, graph, opportunities: [], authority: authorityRows(graph) };
+  const report = (sections: Section[]) => buildReport("Clinic", source, { ...initialSettings, sections }).data;
+
+  it("preserves hubs, shared sources, verified public URLs and totals, removing all private details", () => {
+    const snapshot = report(["Strategy", "Experts"]);
+    const safe = snapshot.graph;
+    expect(JSON.stringify(snapshot)).not.toMatch(/private|staff-|evidenceUrl|reviewedAt|reviewNote/);
+    expect(safe.nodes).toHaveLength(7);
+    expect(safe.edges).toHaveLength(7);
+    expect(safe.nodes.find(n => n.id === safe.rootId)).toMatchObject({ label:"Clinic", state:"ai_verified" });
+    expect(safe.nodes.find(n => n.kind === "citation").url).toBeNull();
+    expect(safe.nodes.find(n => n.kind === "membership").url).toBe("https://example.org/society");
+    expect(safe.nodes.find(n => n.kind === "credential").url).toBe("https://example.org/license");
+    expect(safe.edges.filter(e => e.relation === "shared_source")).toHaveLength(1);
+    expect(safe.totals).toMatchObject({ reviews:19, averageRating:4.5, backlinks:12 });
+    expect(snapshot.authority).toHaveLength(5);
+    expect(pulseGraph(safe, experts)).toEqual(safe);
+    expect(graph.nodes[2].reviewNote).toBe("private memo");
+  });
+
+  it("removes expert records from both the map and counts when the section is disabled", () => {
+    const snapshot = report(["Strategy"]);
+    expect(snapshot.graph.nodes.map(n => n.label)).toEqual(["Clinic", "Directory"]);
+    expect(snapshot.graph.edges).toHaveLength(1);
+    expect(snapshot.authority.map(n => n.name)).toEqual(["Directory"]);
+    expect(snapshot.experts).toEqual([]);
+    expect(report(["Experts"]).graph).toBeUndefined();
+    expect(report(["Experts"]).authority).toEqual([]);
+  });
+
+  it("keeps older source lists readable without synthesizing relationships", () => {
+    const legacy = { ...source, graph: undefined, authority: [{ group: "Profiles", name: "LinkedIn", verified: true }] };
+    const snapshot = buildReport("Clinic", legacy, initialSettings);
+    expect(snapshot.data.graph).toBeUndefined();
+    expect(snapshot.data.authority).toEqual(legacy.authority);
   });
 });

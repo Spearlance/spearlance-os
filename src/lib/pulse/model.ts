@@ -1,4 +1,5 @@
 import { defaultCadence, type PulseCadence } from "./cadence";
+import { authorityRows, displayLabel, publicUrl, pulseGraph } from "./graph";
 import type { PulseData } from "./types";
 
 export const categories = ["Performance", "Discovery", "Authority", "Expert question", "Opportunity", "Check-in", "Update"] as const;
@@ -40,7 +41,7 @@ export function suggestions(data: PulseData): Entry[] {
     result.push({ category: "Discovery", body: `We've mapped ${data.questions.length} buyer questions. Your website fully answers ${covered} of them.` });
   }
   const verified = data.authority.filter(item => item.verified).length;
-  if (verified) result.push({ category: "Authority", body: `We've verified ${verified} of the ${data.authority.length} sources on your Business Authority Map. You can see the details under Strategy.` });
+  if (verified) result.push({ category: "Authority", body: `We've verified ${verified} of the ${data.authority.length} sources on your Business Authority Map.` });
   const questions = data.questions.filter(q => q.coverage === "unanswered" || q.coverage === "partial");
   for (const q of questions.slice(0, 3)) result.push({ category: "Expert question", body: q.question });
   for (const o of data.opportunities.slice(0, 5)) {
@@ -55,18 +56,23 @@ export function suggestions(data: PulseData): Entry[] {
 // Strip private opportunity lists, IDs, internal drafts, cadence and unrelated fields.
 export function buildReport(name: string, source: PulseData, settings: Settings, now = new Date()): PulseReport {
   const has = (section: Section) => settings.sections.includes(section);
+  const experts = has("Experts") ? source.experts.filter(e => displayLabel(e.name)).map(({name, role, features}) =>
+    ({name: displayLabel(name), role: displayLabel(role) || undefined, features})) : [];
+  const graph = has("Strategy") && source.graph ? pulseGraph(source.graph, experts) : undefined;
   const feed = settings.drafts.filter(d => d.approved && d.body.trim())
     .map(({ category, body, date, assignee }) => ({ category, body, date, assignee }));
   return {
     name, asOf: now.toISOString(), sections: [...settings.sections], feed,
     data: {
       questions: has("Strategy") ? source.questions.map(({question, stage, coverage, page}) => ({question, stage, coverage, page})) : [],
-      authority: has("Strategy") ? source.authority.map(({group, name, verified, url}) => ({group, name, verified, url})) : [],
+      graph,
+      authority: graph ? authorityRows(graph) : has("Strategy") ? source.authority.map(({group, name, verified, url}) =>
+        ({group, name, verified, url: verified ? publicUrl(url) : undefined})) : [],
       metrics: has("Performance") ? source.metrics.map(({label, value, previous, period}) => ({label, value, previous, period})) : [],
       ai: has("Performance") && source.ai ? { checks: source.ai.checks, mentions: source.ai.mentions, period: source.ai.period } : undefined,
       ranks: has("Performance") ? source.ranks.map(({keyword, location, channel, date, current, previous, previousDate, points}) =>
         ({keyword, location, channel, date, current, previous, previousDate, points})) : [],
-      experts: has("Experts") ? source.experts.map(({name, role, features}) => ({name, role, features})) : [],
+      experts,
       opportunities: has("Experts") ? feed.filter(e => e.category === "Opportunity").map(e => ({title: e.body})) : [],
     },
   };

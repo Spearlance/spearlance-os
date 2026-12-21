@@ -1,5 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sampleData, sampleSettings } from "@/lib/pulse/sample";
+import { buildReport } from "@/lib/pulse/model";
+import PulseDemo from "./PulseDemo";
 import PulseLink from "./PulseLink";
 
 const token = "a".repeat(64), other = "b".repeat(64);
@@ -53,6 +56,34 @@ describe("Pulse link", () => {
     expect(options.headers).toEqual({ apikey: "public-key", "Content-Type": "application/json" });
     expect(JSON.parse(String(options.body))).toEqual({ _kind: "report", _token: token });
     expect(document.body.innerHTML).not.toContain(token);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the client demo directly and never posts, stores or displays an answer", () => {
+    render(<PulseDemo />);
+    expect(screen.getByRole("navigation", { name: "Your Pulse" })).toBeVisible();
+    expect(screen.queryByText("Preview client view")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Answer question" }));
+    fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "Private demo text" } });
+    fireEvent.click(screen.getByRole("button", { name: "Finish demo reply" }));
+    expect(screen.getByText("You’re all caught up.")).toBeVisible();
+    expect(screen.queryByText("Private demo text")).toBeNull();
+    expect(screen.queryByText("Answer question")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the shared map across the report boundary and leaves the report read-only", async () => {
+    const snapshot = buildReport("Clinic", sampleData, sampleSettings);
+    fetchMock.mockResolvedValue(json(snapshot));
+    render(<PulseLink kind="report" />);
+    expect(await screen.findByText(/private reply link/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Answer question" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Authority" }));
+    const map = screen.getByTestId("authority-map");
+    expect(map.querySelectorAll("[data-node-id]")).toHaveLength(snapshot.data.graph.nodes.length);
+    fireEvent.click(map.querySelector("[data-node-id]"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Connections");
+    expect(screen.queryByText(/in the tables further down/)).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
