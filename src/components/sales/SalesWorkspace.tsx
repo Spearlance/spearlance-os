@@ -8,6 +8,7 @@ import { compareDiscovery, relatedSites, type Suggestion } from "@/lib/sales/dis
 import { assess } from "@/lib/sales/prospect";
 import { loadQueue, claimCsv, download } from "@/lib/sales/store";
 import { AutomationPreview } from "./AutomationPreview";
+import { InstantlyPilot } from "./InstantlyPilot";
 import { ProspectEditor } from "./ProspectEditor";
 
 const muted = "text-sm text-muted-foreground";
@@ -15,16 +16,22 @@ const pageSize = 25;
 
 export function SalesWorkspace() {
   // Mount the real queue only on request, and preserve unsaved edits across tabs.
-  const [research, setResearch] = useState<boolean>();
+  const [tab, setTab] = useState<"preview" | "research" | "instantly">(
+    () => new URLSearchParams(window.location.search).get("view") === "instantly" ? "instantly" : "preview",
+  );
+  const [researchMounted, mountResearch] = useState(false);
   return <>
     <nav aria-label="Sales workspace" className="mx-auto flex max-w-7xl flex-wrap gap-2 px-4 pt-4 md:px-6">
-      <Button size="sm" variant={research ? "outline" : "secondary"} aria-pressed={!research}
-        onClick={() => { if (research) setResearch(false); }}>Automation preview</Button>
-      <Button size="sm" variant={research ? "secondary" : "outline"} aria-pressed={!!research}
-        onClick={() => setResearch(true)}>Research tools</Button>
+      {([["preview", "Automation preview"], ["research", "Research tools"], ["instantly", "Instantly"]] as const)
+        .map(([key, label]) => <Button key={key} size="sm" variant={tab === key ? "secondary" : "outline"}
+          aria-pressed={tab === key} onClick={() => {
+            if (key === "research") mountResearch(true);
+            setTab(key);
+          }}>{label}</Button>)}
     </nav>
-    <div hidden={!!research}><AutomationPreview /></div>
-    {research !== undefined && <div hidden={!research}><ResearchWorkspace /></div>}
+    <div hidden={tab !== "preview"}><AutomationPreview /></div>
+    {researchMounted && <div hidden={tab !== "research"}><ResearchWorkspace /></div>}
+    {tab === "instantly" && <InstantlyPilot />}
   </>;
 }
 

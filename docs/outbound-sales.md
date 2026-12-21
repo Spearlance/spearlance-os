@@ -121,7 +121,7 @@ Enable the pilot only for an approved research run. Set `enabled` to false in th
 
 **Before going live** provision server credentials, verify live provider responses and exclusion coverage in Dev, reconcile trial billing and agree on a recurring budget before adding a schedule. Keep prospect data separate from client fulfillment. The Dev worker has no access to Instantly history or suppressions.
 
-Connect the Instantly API to a specifically authorized campaign. Read campaign settings and sender health, check the required footer and opt-out behavior and fail closed if a check is unavailable. Rotate the configured pool, stop on reply and suppress across campaigns. Recheck client conflicts, contact history and blocklists before dispatch. Reserve capacity and company identity atomically. Record provider receipts, reconcile uncertain responses before retrying and deduplicate reply events. A planned import has no campaign ID, makes no request and supplies no evidence of delivery. Add reply ingestion, classification, fresh exclusion checks and private, on-demand report hosting before releasing any reports.
+Connect the Instantly API to a specifically authorized campaign. Read campaign settings and sender health, check the required footer and opt-out behavior and fail closed if a check is unavailable. Rotate the configured pool, stop on reply and suppress across campaigns. Recheck client conflicts, contact history and blocklists before dispatch. Reserve capacity and company identity atomically. Record provider receipts, reconcile uncertain responses before retrying and deduplicate reply events. A planned import has no campaign ID, makes no request and supplies no evidence of delivery. Add message retrieval, classification, fresh exclusion checks and private, on-demand report hosting before releasing any reports.
 
 References include the [official Instantly starter kit](https://github.com/Instantly-ai/instantly-starter-kit/tree/main/docs/api), [campaign settings](https://help.instantly.ai/en/articles/6222396-campaign-settings) and [deliverability guidance](https://help.instantly.ai/en/articles/16034903-deliverability-guide).
 
@@ -170,6 +170,21 @@ Lead with the question a prospective customer faces when searching without a ref
 If the grid lacks a clear comparison, use a measured Google or ChatGPT finding instead. Never infer lost revenue or appointment volume from search volume. Offer the full local Google and ChatGPT report and invite the recipient to reply “yes” to receive it. Keep the recommendations in the report. The email, CSV and planned Instantly import all use the same copy.
 
 Choose proof at the campaign level. The therapy example uses [Progressive Pediatric Therapy](https://www.spearlance.com/our-work/ppt4kids/) and its [2026 Search Engine Land Awards finalist listing](https://searchengineland.com/search-engine-land-awards-2026-complete-finalists-list-497173). The two six-month periods show 148 to 291 non-branded local clicks (+97%) and 390 to 556 new patient inquiries excluding ads (+43%). These measures come from separate data sources. Avoid claiming year-over-year growth or attributing each inquiry to a click. Keep the source links out of the first email.
+
+## Instantly pilot in Dev
+
+Open **Sales → Instantly** or `/sales?view=instantly` as a Dev admin. The panel reads the original campaign settings and the ten most recent received events. Refresh activity reloads the database. Check Instantly for live settings. A test receipt is recorded separately. The shortlist remains in Research tools. Hold, Watch and Set aside describe the research decision only.
+
+The connection is inbound only. The dedicated webhook covers one campaign. Neither this panel nor the receiver can enroll leads, activate a campaign, send a reply or deliver a report. The callback retains an event type, timestamps and an opaque retry fingerprint. It does not store a lead address or reply text. Use Unibox for the actual conversation. A bounce or unsubscribe event here does not update the suppression list, and no contact may be deemed eligible from this feed.
+
+### Installation on an empty Dev pilot
+
+1. Apply the Sales prerequisites and `scripts/sales/instantly-dev.sql` in Dev only. Deploy `supabase/functions/sales-instantly` with JWT verification disabled for that endpoint only. Authentication uses the dedicated webhook header and a service-only database function. Keep the Sales feature flag and admin checks in place.
+2. Create a dedicated draft without senders or leads. Check the sequence, tracking, stop conditions, workspace and campaign IDs. Configure one campaign-scoped all-events webhook to the Dev function with a private random 32-byte lowercase hex value in `X-Sales-Webhook`. Keep that value in Instantly only. Never put it in a URL, client settings, source files or logs.
+3. Provision the singleton binding through a privileged connection. Use the SHA-256 hex digest of the header string and the confirmed provider identifiers, template, settings and check time. Link existing research rows by ID. Keep all live records out of Git. An invalid binding or disabled feature rejects events.
+4. With the campaign still empty, allow a brief test window via `test_until` and set `accepting` to true. Use the Instantly webhook test. Confirm `tested_at` changed and the activity count did not. Clear `test_until` immediately. During testing, signed requests only record a timestamp. Run the rollback test in `scripts/sales/instantly-dev.test.sql` outside the window. To disconnect, pause the dedicated webhook in Instantly and set `accepting` to false.
+
+Keep the worker paused. Before any separately authorized launch, recheck direct inboxes, fresh evidence, report readiness, clients, historical contact, blocklists and reply routing. Recheck other workspace-wide webhooks. The only campaign variables are the native first name and the four existing Sales copy fields.
 
 ## Instantly fallback
 
