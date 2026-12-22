@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ const signinSchema = z.object({
 
 const Auth = () => {
   const navigate = useNavigate();
+  const { refresh: refreshFlags } = useFeatureFlags();
   // Only the known Sales destination is allowed. Never navigate to a URL supplied by a query parameter.
   const { search } = useLocation();
   const afterSignIn = new URLSearchParams(search).get("after") === "instantly" ? "/sales?view=instantly" : "/";
@@ -173,6 +175,9 @@ const Auth = () => {
         localStorage.removeItem('rememberedEmail');
       }
 
+      // Public sessions cannot read flags. Refresh after login before opening protected routes.
+      const flags = refreshFlags();
+      if (afterSignIn !== "/") await flags;
       navigate(afterSignIn, { replace: afterSignIn !== "/" });
     } catch (error: any) {
       toast.error("Error", { description: error.message || "Failed to sign in" });
