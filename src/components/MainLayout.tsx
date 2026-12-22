@@ -25,7 +25,10 @@ interface MainLayoutProps {
 
 function MainLayoutContent({ children }: MainLayoutProps) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const sales = pathname === "/sales";
+  const signIn = sales && new URLSearchParams(search).get("view") === "instantly"
+    ? "/auth?after=instantly" : "/auth";
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
@@ -54,7 +57,7 @@ function MainLayoutContent({ children }: MainLayoutProps) {
       (_event, session) => {
         setSession(session);
         if (!session) {
-          navigate("/auth");
+          navigate(signIn, { replace: signIn !== "/auth" });
         }
       }
     );
@@ -63,7 +66,7 @@ function MainLayoutContent({ children }: MainLayoutProps) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       if (!session) {
-        navigate("/auth");
+        navigate(signIn, { replace: signIn !== "/auth" });
       } else {
         // Fetch user profile to get first name
         supabase
@@ -82,7 +85,7 @@ function MainLayoutContent({ children }: MainLayoutProps) {
     });
 
     return () => subscription.unsubscribe();
-  }, [navigate]);
+  }, [navigate, signIn]);
 
 
   if (loading) {
@@ -101,11 +104,13 @@ function MainLayoutContent({ children }: MainLayoutProps) {
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
         <AppSidebar />
-        <div className="flex-1 flex flex-col">
+        <div className={sales ? "flex-1 min-w-0 flex flex-col" : "flex-1 flex flex-col"}>
           <header className="h-16 border-b border-border bg-card flex items-center justify-between px-6">
             <div className="flex items-center gap-4">
               <SidebarTrigger className="md:hidden" />
-              <h1 className="text-lg font-semibold">{getGreeting()}</h1>
+              <h1 className="text-lg font-semibold">
+                {sales ? <><span className="md:hidden">Sales</span><span className="hidden md:inline">{getGreeting()}</span></> : getGreeting()}
+              </h1>
             </div>
             <div className="flex items-center gap-2">
               <SaveStatusIndicator />
@@ -121,8 +126,8 @@ function MainLayoutContent({ children }: MainLayoutProps) {
               <UserProfileDropdown />
             </div>
           </header>
-          <main className="flex-1 p-6 overflow-auto">
-            <MobileNoticeBanner />
+          <main className={sales ? "flex-1 p-0 md:p-6 overflow-auto" : "flex-1 p-6 overflow-auto"}>
+            <MobileNoticeBanner inline={sales} />
             
             {/* Show lockout banner if access issues */}
             {(isAccessLocked || isInGracePeriod) && <SubscriptionLockoutBanner />}

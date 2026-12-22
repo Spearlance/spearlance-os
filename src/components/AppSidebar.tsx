@@ -69,6 +69,7 @@ import {
   Download,
   Layers,
   Bot,
+  Telescope,
 } from "lucide-react";
 import { ReportBugDialog } from "@/components/support/ReportBugDialog";
 import { Button } from "@/components/ui/button";
@@ -462,6 +463,17 @@ export function AppSidebar() {
                   )}
                 </SidebarMenuItem>
               </Collapsible>
+
+              {!isLoading && !flagsLoading && userRole === "admin" && isEnabled("outbound_sales") && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild>
+                    <NavLink to="/sales" className={getNavClass}>
+                      <Telescope className="h-4 w-4" />
+                      {!collapsed && <span>Sales</span>}
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
 
               {/* Agent chat (proof of concept): admins only */}
               {!isLoading && userRole === "admin" && (

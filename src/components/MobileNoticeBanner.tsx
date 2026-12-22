@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { AlertTriangle, X } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 
-export function MobileNoticeBanner() {
+export function MobileNoticeBanner({ inline = false }: { inline?: boolean } = {}) {
   const isMobile = useIsMobile();
   const [isDismissed, setIsDismissed] = useState(false);
 
@@ -23,7 +23,7 @@ export function MobileNoticeBanner() {
   }
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-50 bg-yellow-50 dark:bg-yellow-950 border-b border-yellow-200 dark:border-yellow-800 px-4 py-3">
+    <div className={`${inline ? "relative" : "fixed top-0 left-0 right-0 z-50"} bg-yellow-50 dark:bg-yellow-950 border-b border-yellow-200 dark:border-yellow-800 px-4 py-3`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-1">
           <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 flex-shrink-0" />
