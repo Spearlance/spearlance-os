@@ -69,6 +69,7 @@ import {
   Download,
   Layers,
   Bot,
+  Telescope,
 } from "lucide-react";
 import { ReportBugDialog } from "@/components/support/ReportBugDialog";
 import { Button } from "@/components/ui/button";
@@ -134,6 +135,7 @@ export function AppSidebar() {
   const { selectedClient, setSelectedClient, clients } = useClient();
   const navigate = useNavigate();
   const { isEnabled, isLoading: flagsLoading } = useFeatureFlags();
+  const [salesAccess, setSalesAccess] = useState(false);
   const [userRole, setUserRole] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
   const [brandContentOpen, setBrandContentOpen] = useState(false);
@@ -161,6 +163,11 @@ export function AppSidebar() {
           .eq("id", user.id)
           .maybeSingle();
         setUserRole(profile?.role || "");
+        if (profile?.role === "admin") {
+          const db = supabase as import("@supabase/supabase-js").SupabaseClient;
+          const { data } = await db.from("sales_reviewers").select("user_id").eq("user_id",user.id).maybeSingle();
+          setSalesAccess(Boolean(data));
+        }
         setIsLoading(false);
       }
     };
@@ -462,6 +469,17 @@ export function AppSidebar() {
                   )}
                 </SidebarMenuItem>
               </Collapsible>
+
+              {!isLoading && !flagsLoading && salesAccess && userRole === "admin" && isEnabled("outbound_sales") && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild>
+                    <NavLink to="/sales" className={getNavClass}>
+                      <Telescope className="h-4 w-4" />
+                      {!collapsed && <span>Sales</span>}
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
 
               {/* Agent chat (proof of concept): admins only */}
               {!isLoading && userRole === "admin" && (

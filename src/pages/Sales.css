@@ -1,0 +1,442 @@
+.sales-queue {
+  --line: hsl(var(--border, 214 23% 88%));
+  --dim: hsl(var(--muted-foreground, 215 15% 38%));
+  --surface: hsl(var(--card, 0 0% 100%));
+  --soft: hsl(var(--muted, 210 22% 96%));
+  --ink: hsl(var(--foreground, 220 22% 16%));
+  --green: #086149;
+  --wash: #eaf7f1;
+  margin: 0 auto;
+  max-width: 1240px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.dark .sales-queue {
+  --green: #7ee8c4;
+  --wash: #12352e;
+}
+.sales-queue * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.sales-queue p {
+  margin: 0;
+  color: var(--dim);
+}
+.sales-queue h2,
+.sales-queue h3 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.035em;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.sales-queue h3 {
+  margin-top: 18px;
+  font-size: 21px;
+}
+.sq-head,
+.sq-row,
+.sales-queue button,
+.sq-find,
+.sq-checked,
+.sq-badge,
+.sq-links a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sales-queue svg {
+  flex: none;
+}
+.sq-head,
+.sq-between {
+  justify-content: space-between;
+}
+.sq-head {
+  margin: 0 0 18px;
+}
+.sq-head p {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.sq-badge,
+.sq-checked {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green) !important;
+}
+.sq-badge {
+  border-radius: 24px;
+  background: var(--wash);
+  padding: 7px 12px;
+  white-space: nowrap;
+  gap: 6px;
+}
+.sq-layout {
+  display: grid;
+  grid-template-columns: minmax(325px, 35%) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.sq-layout > aside,
+.sq-layout > article {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 15px;
+  box-shadow: 0 2px 6px #172f4110;
+}
+.sq-layout > aside {
+  padding: 16px 14px 0;
+  overflow: hidden;
+  position: sticky;
+  top: 10px;
+}
+.sq-layout > article {
+  padding: 22px 26px;
+  overflow-wrap: anywhere;
+}
+.sales-queue button,
+.sales-queue select,
+.sq-find,
+.sales-queue textarea {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 9px 12px;
+  min-height: 40px;
+}
+.sales-queue button,
+.sales-queue select,
+.sales-queue summary {
+  cursor: pointer;
+}
+.sales-queue button {
+  justify-content: center;
+}
+.sales-queue button:disabled,
+.sales-queue select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sales-queue :is(button, select, textarea, summary, a):focus-visible,
+.sq-find:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.sales-queue button:hover:enabled {
+  background: var(--soft);
+}
+.sales-queue .sq-primary {
+  color: white;
+  background: #086149;
+  border-color: #086149;
+}
+.sales-queue .sq-primary:hover:enabled {
+  background: #074832;
+}
+.sq-between span,
+.sq-avatar,
+.sq-disclaimer {
+  font-size: 13px;
+  color: var(--dim);
+}
+.sq-stats {
+  margin: 12px 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.sq-stats button {
+  padding: 9px 0;
+  display: block;
+  color: var(--dim);
+  line-height: 1.25;
+  font-size: 11px;
+  font-weight: 500;
+}
+.sq-stats b {
+  display: block;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 650;
+  margin-bottom: 3px;
+}
+.sales-queue .sq-stats button[aria-pressed="true"],
+.sales-queue .sq-person[aria-pressed="true"] {
+  background: var(--wash);
+  border-color: var(--green);
+  color: var(--green);
+}
+.sq-stats button[aria-pressed="true"] b {
+  color: inherit;
+}
+.sq-find {
+  color: var(--dim);
+  font-weight: 400;
+}
+.sq-find input {
+  width: 100%;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  outline: none;
+}
+.sq-bulk {
+  margin: 12px 0;
+}
+.sq-bulk button {
+  flex: 1;
+  width: 100%;
+}
+.sq-bulk p {
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.sq-list {
+  margin: 12px -14px 0;
+  max-height: clamp(245px, calc(100dvh - 452px), 720px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sq-list > p,
+.sq-layout > aside > p {
+  padding: 28px 14px;
+  text-align: center;
+}
+.sales-queue .sq-person {
+  width: 100%;
+  gap: 10px;
+  text-align: left;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 13px 14px;
+  justify-content: flex-start;
+  font-weight: 400;
+}
+.sq-person:focus-visible {
+  outline-offset: -3px !important;
+}
+.sq-avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  background: var(--soft);
+  font-weight: 600;
+  flex: none;
+}
+.sq-copy {
+  flex: 1;
+}
+.sq-copy > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sq-copy strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.sq-copy small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.sales-queue .sq-empty {
+  min-height: 460px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.sq-empty svg {
+  color: var(--green);
+}
+.sq-empty p {
+  max-width: 350px;
+  margin-top: 10px;
+}
+.sq-email {
+  margin: 10px 0 3px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.sq-links {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 10px 0;
+}
+.sq-links a {
+  font-size: 13px;
+  gap: 4px;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sales-queue details {
+  margin: 10px 0;
+  color: var(--dim);
+  font-size: 13px;
+}
+.sales-queue details p {
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 8px;
+  margin-top: 6px;
+}
+.sq-message {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 16px 0;
+  overflow: hidden;
+}
+.sq-message > div {
+  padding: 18px 20px;
+  white-space: pre-wrap;
+  line-height: 1.62;
+}
+.sq-message > div:first-child {
+  padding: 12px 20px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+}
+.sq-message button {
+  flex: none;
+}
+.sales-queue textarea {
+  display: block;
+  width: 100%;
+  font-size: 16px;
+  line-height: 1.55;
+  min-height: 380px;
+  resize: vertical;
+  font-weight: 400;
+  margin: 14px 0;
+}
+.sq-actions {
+  margin-top: 14px;
+  justify-content: flex-end;
+}
+.sq-actions button {
+  min-height: 44px;
+  padding-inline: 22px;
+}
+.sales-queue .sq-warn,
+.sales-queue .sq-good {
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.sales-queue .sq-warn {
+  background: #fff3da;
+  color: #764013;
+}
+.sales-queue .sq-good {
+  background: var(--wash);
+  color: var(--green);
+}
+@media (min-width: 1000px) {
+  .sq-open .sq-status {
+    display: none;
+  }
+}
+@media (max-width: 999px) {
+  .sales-queue {
+    max-width: 680px;
+    padding: 14px;
+  }
+  .sq-layout {
+    display: block;
+  }
+  .sq-layout > aside {
+    position: static;
+  }
+  .sales-queue .sq-empty,
+  .sq-open aside {
+    display: none;
+  }
+  .sq-layout > article {
+    padding: 14px;
+  }
+  .sales-queue button,
+  .sales-queue select,
+  .sq-find {
+    min-height: 44px;
+  }
+  .sq-find input {
+    font-size: 16px;
+  }
+  .sq-head {
+    margin-bottom: 14px;
+  }
+  .sq-head h2 {
+    font-size: 21px;
+  }
+  .sq-head p {
+    font-size: 12px;
+  }
+  .sq-badge {
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+  .sq-list {
+    max-height: max(280px, calc(100dvh - 400px));
+  }
+  .sq-message > div,
+  .sq-message > div:first-child {
+    padding: 13px;
+  }
+  .sq-message > div:last-child {
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .sq-actions button {
+    flex: auto;
+  }
+  .sq-layout article > .sq-row:first-child {
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    padding: 5px 0;
+    z-index: 1;
+  }
+}
+@media (max-width: 390px) {
+  .sales-queue {
+    padding: 10px;
+  }
+  .sq-head p {
+    max-width: 135px;
+  }
+  .sq-head .sq-row,
+  .sq-layout .sq-row {
+    gap: 5px;
+  }
+  .sq-layout > aside,
+  .sq-layout > article {
+    padding-inline: 10px;
+  }
+  .sq-list {
+    margin-inline: -10px;
+  }
+  .sq-stats button {
+    font-size: 10px;
+  }
+  .sales-queue button:not(.sq-person) {
+    padding-inline: 6px;
+  }
+  .sales-queue button[aria-label] {
+    min-width: 40px;
+  }
+}

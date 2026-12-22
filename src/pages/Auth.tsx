@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,10 @@ const signinSchema = z.object({
 
 const Auth = () => {
   const navigate = useNavigate();
+  const { refresh: refreshFlags } = useFeatureFlags();
+  // Only the known Sales destination is allowed. Never navigate to a URL supplied by a query parameter.
+  const { search } = useLocation();
+  const afterSignIn = new URLSearchParams(search).get("after") === "instantly" ? "/sales?view=instantly" : "/";
   const [isSignUp, setIsSignUp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
@@ -56,7 +61,7 @@ const Auth = () => {
     // Check if user is already logged in
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
-        navigate("/");
+        navigate(afterSignIn, { replace: afterSignIn !== "/" });
       }
     });
 
@@ -66,7 +71,7 @@ const Auth = () => {
       setEmail(rememberedEmail);
       setRememberMe(true);
     }
-  }, [navigate]);
+  }, [navigate, afterSignIn]);
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,7 +175,10 @@ const Auth = () => {
         localStorage.removeItem('rememberedEmail');
       }
 
-      navigate("/");
+      // Public sessions cannot read flags. Refresh after login before opening protected routes.
+      const flags = refreshFlags();
+      if (afterSignIn !== "/") await flags;
+      navigate(afterSignIn, { replace: afterSignIn !== "/" });
     } catch (error: any) {
       toast.error("Error", { description: error.message || "Failed to sign in" });
     } finally {
