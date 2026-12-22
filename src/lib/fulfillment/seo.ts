@@ -1,5 +1,5 @@
 import type { Tables } from "@/integrations/supabase/types";
-import { compareValues, groupBy, humanize, labelFrom } from "@/lib/fulfillment/records";
+import { compareValues, groupBy, humanize, labelFrom, safeHttpUrl } from "@/lib/fulfillment/records";
 
 /**
  * Plain-language labels and pure rules for the SEO Workbook.
@@ -23,7 +23,7 @@ export type SnapshotRow = Pick<
   | "keyword_difficulty"
   | "cpc"
   | "data_source"
->;
+> & { locale?: string | null; serp_features?: string[] | null };
 export type CompetitorRow = Pick<
   Tables<"competitors">,
   | "id"
@@ -46,6 +46,10 @@ export type IssuePageRow = Pick<Tables<"technical_seo_issue_pages">, "issue_id" 
 export type ReportRow = Omit<Tables<"seo_reports">, "raw_extraction">;
 export type PageRef = Pick<Tables<"website_pages">, "id" | "page_title" | "url" | "page_path" | "page_type">;
 
+export type PageAreaLink = Pick<Tables<"website_page_service_areas">, "page_id" | "service_area_id" | "relation_state">;
+export type MarketArea = Pick<Tables<"service_areas">, "id" | "name">;
+export type OfficeCity = Pick<Tables<"client_locations">, "city" | "state">;
+
 export const REPORT_COLUMNS =
   "id, client_id, report_date, date_range_start, date_range_end, average_position, keywords_top_3, keywords_top_10, keywords_top_30, keywords_total, visibility_score, organic_clicks, organic_impressions, search_engine, target_market, measurement_scope, rankings_dataset_id, pdf_url, data_source, source_url, first_discovered_on, last_verified_at, verification_status, record_key, created_at, created_by";
 
@@ -60,6 +64,9 @@ export interface SeoWorkbookRaw {
   issuePages: IssuePageRow[];
   reports: ReportRow[];
   pages: PageRef[];
+  pageAreas?: PageAreaLink[];
+  serviceAreas?: MarketArea[];
+  offices?: OfficeCity[];
 }
 
 export const KEYWORD_STATUS_LABELS: Record<string, string> = {
@@ -173,6 +180,26 @@ export function positionBucket(position: number | null | undefined): PositionBuc
 export const positionLabel = (position: number | null | undefined) =>
   positionBucket(position) === "not_measured" ? NOT_MEASURED : String(position);
 
+/** A known search depth tells us what was checked, even when the domain did not appear. */
+export function readingLabel(s: SnapshotRow | null): string {
+  const label = positionLabel(s?.position);
+  if (label !== NOT_MEASURED) return label;
+  if (s?.data_source === "seo_sprint_not_page_one") return "Outside page one";
+  const depth = s?.data_source?.match(/(?:^|[_ -])top[_ -]?(\d+)(?:$|\D)/i)?.[1];
+  return depth ? `Outside top ${depth}` : NOT_MEASURED;
+}
+
+/** Presence of a local pack alone says nothing about the client's placement. */
+export function packLabel(s: SnapshotRow): string {
+  const features = s.serp_features ?? [];
+  const rank = features.find((item) => /^local_pack_rank_[1-3]$/.test(item));
+  if (rank) return "Position " + rank.slice(-1);
+  if (features.includes("local_pack_absent")) return "Not listed";
+  if (features.includes("local_pack_none")) return "No pack shown";
+  if (features.includes("local_pack")) return "Pack shown, rank unknown";
+  return "Not checked";
+}
+
 /** Places gained since the earlier reading: positive is better. Null when either reading is missing. */
 export function positionChange(latest: number | null | undefined, previous: number | null | undefined): number | null {
   if (positionBucket(latest) === "not_measured" || positionBucket(previous) === "not_measured") return null;
@@ -206,6 +233,7 @@ export interface KeywordView {
   previousPosition: number | null;
   change: number | null;
   targets: KeywordTarget[];
+  volumeReading?: SnapshotRow;
 }
 
 export interface CompetitorView {
@@ -248,6 +276,8 @@ export interface SeoWorkbookModel {
   gaps: KeywordGapRow[];
   issues: IssueView[];
   reports: ReportRow[];
+  markets: MarketOption[];
+  rankingPages: RankingPage[];
   overview: SeoOverviewStats;
   isEmpty: boolean;
 }
@@ -265,7 +295,9 @@ export function positionDistribution(keywords: KeywordView[]): BucketCount<Posit
   return POSITION_BUCKETS.map((key) => ({ key, label: POSITION_BUCKET_LABELS[key], count: counts[key] }));
 }
 
-export function openIssuesBySeverity(issues: Pick<IssueRow, "issue_state" | "seo_severity">[]): BucketCount<Severity>[] {
+export function openIssuesBySeverity(
+  issues: Pick<IssueRow, "issue_state" | "seo_severity">[],
+): BucketCount<Severity>[] {
   const counts = Object.fromEntries(SEVERITIES.map((s) => [s, 0])) as Record<Severity, number>;
   for (const issue of issues) {
     if (!isOpenIssue(issue)) continue;
@@ -276,7 +308,11 @@ export function openIssuesBySeverity(issues: Pick<IssueRow, "issue_state" | "seo
 
 export function buildSeoWorkbook(raw: SeoWorkbookRaw): SeoWorkbookModel {
   const pageById = new Map(raw.pages.map((p) => [p.id, p]));
-  const snapshots = [...raw.snapshots].sort(newestFirst);
+  // Volume lookups share this table but contain no search results.
+  const snapshots = raw.snapshots
+    .filter((s) => s.data_source !== "dataforseo_google_ads_search_volume")
+    .sort(newestFirst);
+  const volumes = groupBy(raw.snapshots.filter((s) => s.search_volume != null).sort(newestFirst), (s) => s.keyword_id);
   const historyByKeyword = groupBy(snapshots, (s) => s.keyword_id);
   const targetsByKeyword = groupBy(raw.keywordTargets, (t) => t.keyword_id);
 
@@ -296,6 +332,7 @@ export function buildSeoWorkbook(raw: SeoWorkbookRaw): SeoWorkbookModel {
       latestPosition,
       previousPosition,
       change: positionChange(latestPosition, previousPosition),
+      volumeReading: volumes.get(row.id)?.[0],
       targets: (targetsByKeyword.get(row.id) ?? []).map((t) => ({
         pageId: t.page_id,
         page: pageById.get(t.page_id) ?? null,
@@ -335,9 +372,12 @@ export function buildSeoWorkbook(raw: SeoWorkbookRaw): SeoWorkbookModel {
     openIssuesBySeverity: openIssuesBySeverity(raw.issues),
   };
 
+  const keywordById = new Map(keywords.map((k) => [k.id, k]));
   return {
     keywords,
-    keywordById: new Map(keywords.map((k) => [k.id, k])),
+    keywordById,
+    markets: marketOptions(raw.offices ?? [], keywordById, snapshots),
+    rankingPages: latestRankingPages(raw, keywordById, snapshots),
     snapshots,
     competitors,
     gaps: raw.gaps,
@@ -353,3 +393,129 @@ export function buildSeoWorkbook(raw: SeoWorkbookRaw): SeoWorkbookModel {
 /** A page in words: its title when there is one, otherwise its path or address. */
 export const pageName = (page: Pick<PageRef, "page_title" | "page_path" | "url">) =>
   page.page_title?.trim() || page.page_path || page.url || "Untitled page";
+
+/** A keyword's market is distinct from both the office address and the area a page covers. */
+export interface MarketOption {
+  key: string;
+  label: string;
+  value: string;
+}
+
+const marketKey = (v?: string | null) =>
+  (v ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[,\s]+/g, " ");
+const marketTitle = (v: string) =>
+  marketLabel(v.trim())
+    .replace(/\b[a-z]/g, (c) => c.toUpperCase())
+    .replace(/,\s*([a-z]{2})$/i, (_, state: string) => ", " + state.toUpperCase());
+
+export function snapshotMarket(s: SnapshotRow, keywords: Map<string, KeywordView>) {
+  const linked = s.keyword_id ? keywords.get(s.keyword_id) : undefined;
+  return linked ? (linked.row.target_market?.trim() ?? "") : (s.location?.trim() ?? "");
+}
+
+function marketOptions(offices: OfficeCity[], keywords: Map<string, KeywordView>, snapshots: SnapshotRow[]) {
+  const options = new Map<string, MarketOption>();
+  const add = (v: string | null) => {
+    const key = marketKey(v);
+    if (!options.has(key)) options.set(key, { key, label: marketTitle(v ?? ""), value: v?.trim() ?? "" });
+  };
+  for (const k of keywords.values()) add(k.row.target_market);
+  for (const s of snapshots) add(snapshotMarket(s, keywords));
+  for (const o of offices) if (o.city?.trim()) add([o.city.trim(), o.state?.trim()].filter(Boolean).join(", "));
+  return [...options.values()].sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** Preserve the account-level sections. Only organic search tabs display this filtered model. */
+export function scopeSeoMarket(model: SeoWorkbookModel, market: MarketOption | undefined): SeoWorkbookModel {
+  if (!market) return model;
+  const keywords = model.keywords.filter((k) => marketKey(k.row.target_market) === market.key);
+  const snapshots = model.snapshots.filter((s) => marketKey(snapshotMarket(s, model.keywordById)) === market.key);
+  return {
+    ...model,
+    keywords,
+    snapshots,
+    rankingPages: model.rankingPages.filter((p) => marketKey(p.market) === market.key),
+    overview: {
+      ...model.overview,
+      keywordsTotal: keywords.length,
+      keywordsTracked: keywords.filter((k) => k.row.status === "tracked").length,
+      positionDistribution: positionDistribution(keywords),
+      latestRankingDate: snapshots[0]?.snapshot_date ?? null,
+    },
+  };
+}
+
+export interface RankingPage {
+  id: string;
+  snapshot: SnapshotRow;
+  url: string;
+  position: number;
+  market: string;
+  pageType: string;
+  areas: { name: string; proposed: boolean }[];
+  targets: string[];
+  match: "Matches target" | "Different page" | "No target";
+}
+
+// Compare full hosts and paths. A similar path on an unrelated site must never inherit a client's service area.
+function pageKey(address: string) {
+  const url = safeHttpUrl(address);
+  if (!url) return null;
+  const { host, pathname, search } = new URL(url);
+  return host.replace(/^www\./, "") + pathname.replace(/\/+$/, "") + search;
+}
+
+/** Only the latest check for each search context counts. A later miss supersedes an earlier ranking. */
+function latestRankingPages(raw: SeoWorkbookRaw, keywords: Map<string, KeywordView>, snapshots: SnapshotRow[]) {
+  const areaById = new Map((raw.serviceAreas ?? []).map((a) => [a.id, a.name]));
+  const links = groupBy(raw.pageAreas ?? [], (l) => l.page_id);
+  const inventory = new Map<string, PageRef>();
+  for (const page of raw.pages) {
+    const key = page.url && pageKey(page.url);
+    if (key) inventory.set(key, page);
+  }
+  const seen = new Set<string>();
+  const rows: RankingPage[] = [];
+  for (const s of snapshots) {
+    const market = snapshotMarket(s, keywords);
+    const context = JSON.stringify([
+      s.keyword_id || s.keyword.toLowerCase(),
+      marketKey(market),
+      s.search_engine,
+      s.device ?? (s.keyword_id ? keywords.get(s.keyword_id)?.row.device : null),
+      s.locale,
+    ]);
+    if (seen.has(context)) continue;
+    seen.add(context);
+    if (s.position === null || positionBucket(s.position) === "not_measured" || !s.url) continue;
+    const key = pageKey(s.url);
+    if (!key) continue;
+    const page = inventory.get(key);
+    const areas = (page ? (links.get(page.id) ?? []) : []).flatMap((link) => {
+      const name = areaById.get(link.service_area_id);
+      return name ? [{ name, proposed: link.relation_state !== "verified" }] : [];
+    });
+    const kw = s.keyword_id ? keywords.get(s.keyword_id) : undefined;
+    const targets = (kw?.targets ?? []).flatMap((t) => (t.page ? [t.page.url || t.page.page_path] : []));
+    if (!kw?.targets.length && kw?.row.target_url_raw) targets.push(kw.row.target_url_raw);
+    const matches = targets.some((t) => {
+      if (t.startsWith("/") && !t.startsWith("//")) return !!page && page.page_path === t;
+      return pageKey(t) === key;
+    });
+    rows.push({
+      id: s.id,
+      snapshot: s,
+      url: s.url,
+      position: s.position,
+      market,
+      areas,
+      targets,
+      pageType: page?.page_type || "unknown",
+      match: !targets.length ? "No target" : matches ? "Matches target" : "Different page",
+    });
+  }
+  return rows;
+}

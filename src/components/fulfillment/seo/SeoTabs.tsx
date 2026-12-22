@@ -33,6 +33,9 @@ import {
   pageName,
   positionChangeLabel,
   positionLabel,
+  readingLabel,
+  packLabel,
+  snapshotMarket,
   relevanceLabel,
   severityLabel,
   type CompetitorView,
@@ -90,9 +93,9 @@ const KEYWORD_COLUMNS: Column<KeywordView>[] = [
     key: "position",
     label: "Latest position",
     numeric: true,
-    cell: (k) => position(k.latestPosition),
+    cell: (k) => k.latestPosition === null ? muted(readingLabel(k.latest)) : k.latestPosition,
     sort: (k) => k.latestPosition,
-    csv: (k) => k.latestPosition ?? NOT_MEASURED,
+    csv: (k) => k.latestPosition ?? readingLabel(k.latest),
   },
   {
     key: "change",
@@ -139,10 +142,20 @@ function KeywordDetail({ keyword, linked, onClose }: { keyword: KeywordView; lin
           <Field label="Language and region">{k.locale || NOT_RECORDED}</Field>
           <Field label="Intent">{intentLabel(k.keyword_intent)}</Field>
           <Field label="Status">{keywordStatusLabel(k.status)}</Field>
-          <Field label="Latest position">{position(keyword.latestPosition)}</Field>
+          <Field label="Latest position">{readingLabel(keyword.latest)}</Field>
+          {keyword.volumeReading && (
+            <Field label="Monthly searches" wide>
+              {number(keyword.volumeReading.search_volume)} · {marketLabel(keyword.volumeReading.location)} · {formatDate(keyword.volumeReading.snapshot_date)}
+            </Field>
+          )}
           <Field label="Change since the reading before">
             <PositionChange change={keyword.change} hasLatest={keyword.latestPosition !== null} />
           </Field>
+          {keyword.latestPosition !== null && keyword.latest?.url && (
+            <Field label="Latest ranking page" wide>
+              <ExternalAddress url={keyword.latest.url} />
+            </Field>
+          )}
           {k.target_url_raw && (
             <Field label="Target address as first written" wide>
               <span className="break-all">{k.target_url_raw}</span>
@@ -182,7 +195,7 @@ function KeywordDetail({ keyword, linked, onClose }: { keyword: KeywordView; lin
                 <span>{formatDate(reading.snapshot_date)}</span>
                 <span className="tabular-nums">
                   {positionLabel(reading.position) === NOT_MEASURED
-                    ? muted(NOT_MEASURED)
+                    ? muted(readingLabel(reading))
                     : `Position ${reading.position}`}
                 </span>
               </li>
@@ -198,11 +211,11 @@ function KeywordDetail({ keyword, linked, onClose }: { keyword: KeywordView; lin
   );
 }
 
-export function KeywordsTab({ model, linked }: { model: SeoWorkbookModel; linked: LinkedTasksState }) {
+export function KeywordsTab({ model, linked, defaultMarket }: { model: SeoWorkbookModel; linked: LinkedTasksState; defaultMarket?: string }) {
   const [adding, setAdding] = useState(false);
   return (
     <>
-    {adding && <KeywordForm onOpenChange={setAdding} />}
+    {adding && <KeywordForm onOpenChange={setAdding} defaultMarket={defaultMarket} />}
     <RecordTable
       name="Keywords"
       toolbar={<AddButton label="Add keyword" onClick={() => setAdding(true)} />}
@@ -224,7 +237,7 @@ export function KeywordsTab({ model, linked }: { model: SeoWorkbookModel; linked
         },
       ]}
       exportable
-      emptyText="No keywords recorded for this client yet."
+      emptyText="No keywords recorded for this selection yet."
       detailLabel="Keyword details"
       detail={(keyword, onClose) => <KeywordDetail keyword={keyword} linked={linked} onClose={onClose} />}
     />
@@ -243,9 +256,16 @@ const RANKING_COLUMNS: Column<SnapshotRow>[] = [
     key: "position",
     label: "Position",
     numeric: true,
-    cell: (s) => position(s.position),
+    cell: (s) => s.position === null ? muted(readingLabel(s)) : position(s.position),
     sort: (s) => (positionLabel(s.position) === NOT_MEASURED ? null : s.position),
-    csv: (s) => (positionLabel(s.position) === NOT_MEASURED ? NOT_MEASURED : s.position),
+    csv: (s) => (positionLabel(s.position) === NOT_MEASURED ? readingLabel(s) : s.position),
+  },
+  {
+    key: "pack",
+    label: "Google local pack",
+    cell: packLabel,
+    sort: packLabel,
+    csv: packLabel,
   },
   {
     key: "url",
@@ -274,11 +294,19 @@ export function RankingsTab({ model }: { model: SeoWorkbookModel }) {
       name="Rankings"
       rows={model.snapshots}
       getId={(s) => s.id}
-      columns={RANKING_COLUMNS}
-      searchText={(s) => `${s.keyword} ${s.url ?? ""} ${s.location ?? ""}`}
+      columns={[
+        ...RANKING_COLUMNS,
+        {
+          key: "market", label: "Keyword market",
+          cell: (s) => marketLabel(snapshotMarket(s, model.keywordById)),
+          sort: (s) => snapshotMarket(s, model.keywordById),
+        },
+        { key: "source", label: "Data source", cell: (s) => s.data_source || NOT_RECORDED, sort: (s) => s.data_source },
+      ]}
+      searchText={(s) => `${s.keyword} ${s.url ?? ""} ${s.location ?? ""} ${snapshotMarket(s, model.keywordById)}`}
       initialSort={{ key: "date", direction: "desc" }}
       exportable
-      emptyText="No rankings have been recorded for this client yet."
+      emptyText="No rankings have been recorded for this selection yet."
     />
   );
 }
@@ -592,6 +620,8 @@ function useReportColumns(): Column<ReportRow>[] {
   return useMemo(
     () => [
       { key: "date", label: "Report date", cell: (r) => formatDate(r.report_date), sort: (r) => r.report_date },
+      { key: "market", label: "Market", cell: (r) => r.target_market || NOT_RECORDED, sort: (r) => r.target_market },
+      { key: "scope", label: "Scope", cell: (r) => r.measurement_scope || NOT_RECORDED, sort: (r) => r.measurement_scope },
       { key: "period", label: "Period covered", cell: (r) => period(r), sort: (r) => r.date_range_start, csv: (r) => period(r) },
       { key: "engine", label: "Search engine", cell: (r) => engineLabel(r.search_engine), sort: (r) => r.search_engine },
       { key: "average", label: "Average position", numeric: true, cell: (r) => number(r.average_position, 1), sort: (r) => r.average_position },
@@ -616,8 +646,8 @@ function useReportColumns(): Column<ReportRow>[] {
       {
         key: "file",
         label: "Report file",
-        cell: (r) => (r.pdf_url ? <ExternalAddress url={r.pdf_url} label="Open report" /> : muted("No file")),
-        csv: (r) => r.pdf_url ?? "",
+        cell: (r) => (r.pdf_url ? <ExternalAddress url={r.pdf_url} label="Open report" /> : r.source_url ? <ExternalAddress url={r.source_url} label="Source" /> : muted("No file")),
+        csv: (r) => r.pdf_url ?? r.source_url ?? "",
       },
     ],
     [],
@@ -630,6 +660,8 @@ export function ReportsTab({ model }: { model: SeoWorkbookModel }) {
     <RecordTable
       name="Reports"
       rows={model.reports}
+      searchText={(r) => [r.target_market, r.measurement_scope, r.data_source].join(" ")}
+      searchLabel="Search markets or report scope"
       getId={(r) => r.id}
       columns={columns}
       initialSort={{ key: "date", direction: "desc" }}

@@ -63,7 +63,12 @@ function CountChart<K extends string>({
         ) : (
           <div aria-hidden="true">
             <ResponsiveContainer width="100%" height={data.length * 36 + 8}>
-              <BarChart data={data} layout="vertical" margin={{ top: 0, right: 32, bottom: 0, left: 0 }} barCategoryGap={8}>
+              <BarChart
+                data={data}
+                layout="vertical"
+                margin={{ top: 0, right: 32, bottom: 0, left: 0 }}
+                barCategoryGap={8}
+              >
                 <XAxis type="number" hide allowDecimals={false} domain={[0, "dataMax"]} />
                 <YAxis
                   type="category"
@@ -107,7 +112,7 @@ function CountChart<K extends string>({
 }
 
 /** Headline counts and two small charts. Every figure is counted from the rows in the other tabs. */
-export function SeoOverview({ stats }: { stats: SeoOverviewStats }) {
+export function SeoOverview({ stats, marketSelected }: { stats: SeoOverviewStats; marketSelected?: boolean }) {
   const urgent = [
     stats.openCritical > 0 ? `${stats.openCritical} critical` : null,
     stats.openHigh > 0 ? `${stats.openHigh} high` : null,
@@ -115,27 +120,34 @@ export function SeoOverview({ stats }: { stats: SeoOverviewStats }) {
 
   return (
     <div className="space-y-4">
-      <ul className="grid grid-cols-2 gap-2 lg:grid-cols-5" aria-label="Summary">
+      <ul
+        className={marketSelected ? "grid grid-cols-2 gap-2" : "grid grid-cols-2 gap-2 lg:grid-cols-5"}
+        aria-label="Summary"
+      >
         <Tile
           label="Keywords tracked"
           value={`${stats.keywordsTracked} of ${stats.keywordsTotal}`}
           note="Tracked keywords out of all keywords on record."
           testId="seo-stat-keywords"
         />
-        <Tile
-          label="Open technical issues"
-          value={String(stats.openIssues)}
-          note={
-            stats.openIssues === 0
-              ? "Nothing open."
-              : urgent.length > 0
-                ? `Includes ${urgent.join(" and ")}.`
-                : "None critical or high."
-          }
-          testId="seo-stat-issues"
-        />
-        <Tile label="Competitors" value={String(stats.competitors)} testId="seo-stat-competitors" />
-        <Tile label="Keyword gaps" value={String(stats.keywordGaps)} testId="seo-stat-gaps" />
+        {!marketSelected && (
+          <>
+            <Tile
+              label="Open technical issues"
+              value={String(stats.openIssues)}
+              note={
+                stats.openIssues === 0
+                  ? "Nothing open."
+                  : urgent.length > 0
+                    ? `Includes ${urgent.join(" and ")}.`
+                    : "None critical or high."
+              }
+              testId="seo-stat-issues"
+            />
+            <Tile label="Competitors" value={String(stats.competitors)} testId="seo-stat-competitors" />
+            <Tile label="Keyword gaps" value={String(stats.keywordGaps)} testId="seo-stat-gaps" />
+          </>
+        )}
         <Tile
           label="Latest ranking date"
           value={stats.latestRankingDate ? formatDate(stats.latestRankingDate) : "None yet"}
@@ -143,7 +155,7 @@ export function SeoOverview({ stats }: { stats: SeoOverviewStats }) {
         />
       </ul>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={marketSelected ? "grid" : "grid gap-4 lg:grid-cols-2"}>
         <CountChart
           title="Where tracked keywords rank"
           description="Tracked keywords by their latest measured position. Not measured means no position is on record; it is not counted as a poor position."
@@ -153,15 +165,17 @@ export function SeoOverview({ stats }: { stats: SeoOverviewStats }) {
           fill={(key) => (key === "not_measured" ? NEUTRAL_FILL : POSITION_FILL)}
           emptyText="No tracked keywords yet."
         />
-        <CountChart
-          title="Open issues by severity"
-          description="Technical issues that are open, in progress or came back."
-          categoryHeading="Severity"
-          countHeading="Open issues"
-          data={stats.openIssuesBySeverity}
-          fill={(key) => SEVERITY_FILLS[key] ?? NEUTRAL_FILL}
-          emptyText="No open technical issues."
-        />
+        {!marketSelected && (
+          <CountChart
+            title="Open issues by severity"
+            description="Technical issues that are open, in progress or came back."
+            categoryHeading="Severity"
+            countHeading="Open issues"
+            data={stats.openIssuesBySeverity}
+            fill={(key) => SEVERITY_FILLS[key] ?? NEUTRAL_FILL}
+            emptyText="No open technical issues."
+          />
+        )}
       </div>
     </div>
   );
