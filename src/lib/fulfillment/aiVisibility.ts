@@ -98,6 +98,8 @@ export interface AiTrackedQuestion {
 }
 
 export interface AiObservation {
+  target_market?: string | null;
+  data_source?: string | null;
   id: string;
   record_key: string;
   tracked_question_id: string | null;
@@ -234,3 +236,39 @@ export function pointChange(current: number | null, previous: number | null): nu
 
 export const changeLabel = (points: number | null): string =>
   points === null ? "No earlier figure to compare with" : points === 0 ? "No change from the previous period" : `${points > 0 ? "Up" : "Down"} ${Math.abs(points)} points from the previous period`;
+
+export interface AiMarketSummary {
+  market: string;
+  checks: AiObservation[];
+  answers: number;
+  mentions: number;
+  mentionRate: number | null;
+  citedAnswers: number;
+  citationEligible: number;
+}
+
+export const hasCitationData = (check: AiObservation) => check.data_source !== "duda_aeo";
+
+/** A market belongs to a check. Never infer it from the prompt or a client's office list. */
+export function summarizeAiMarkets(observations: AiObservation[]): AiMarketSummary[] {
+  const markets = new Map<string, AiMarketSummary>();
+  for (const check of observations) {
+    const market = check.target_market?.trim().replace(/\s+/g, " ") || "Unspecified";
+    const key = market.toLowerCase();
+    let row = markets.get(key);
+    if (!row) {
+      row = { market, checks: [], answers: 0, mentions: 0, mentionRate: null, citedAnswers: 0, citationEligible: 0 };
+      markets.set(key, row);
+    }
+    row.checks.push(check);
+    if (check.response_status !== "ok") continue;
+    row.answers++;
+    if (check.client_mention) row.mentions++;
+    row.mentionRate = row.mentions / row.answers;
+    if (hasCitationData(check)) {
+      row.citationEligible++;
+      if (check.cited_in_answer) row.citedAnswers++;
+    }
+  }
+  return Array.from(markets.values());
+}

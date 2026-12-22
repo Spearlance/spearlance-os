@@ -51,7 +51,7 @@ const KEYWORD_FIELDS: FieldSpec<KeywordValues>[] = [
     label: "Market",
     kind: "text",
     max: 120,
-    placeholder: "concord nh",
+    placeholder: "Concord, NH",
     description: "Leave empty when the keyword is not about one place.",
   },
   { name: "locale", label: "Language and region", kind: "text", max: 20, placeholder: "en-US" },
@@ -71,10 +71,11 @@ interface KeywordFormProps {
   onOpenChange: (open: boolean) => void;
   /** The keyword to edit. Left out to add one. */
   keyword?: KeywordRow;
+  defaultMarket?: string;
 }
 
 /** Adds a keyword or corrects one. Target pages are set in their own form. */
-export function KeywordForm({ onOpenChange, keyword }: KeywordFormProps) {
+export function KeywordForm({ onOpenChange, keyword, defaultMarket }: KeywordFormProps) {
   // The keyword as it was when the form was opened; changes are measured against it.
   const [opened] = useState(keyword);
   const [initial] = useState<KeywordValues>(() => ({
@@ -82,9 +83,9 @@ export function KeywordForm({ onOpenChange, keyword }: KeywordFormProps) {
     search_engine: keyword?.search_engine ?? "google",
     device: keyword?.device ?? "desktop",
     locale: keyword?.locale ?? "en-US",
-    target_market: keyword?.target_market ?? "",
+    target_market: keyword?.target_market ?? defaultMarket ?? "",
     keyword_intent: keyword?.keyword_intent ?? "",
-    status: keyword?.status ?? "",
+    status: keyword?.status ?? (defaultMarket ? "tracked" : ""),
   }));
 
   const toInput = (values: KeywordValues) => {

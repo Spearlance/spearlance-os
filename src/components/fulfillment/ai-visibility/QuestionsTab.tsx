@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, Minus, X } from "lucide-react";
 import { useObservationDetail, useQuestionObservations } from "@/hooks/useAiVisibility";
 import {
+  hasCitationData,
   PROMINENCE_LABELS,
   RESPONSE_STATUS_LABELS,
   SENTIMENT_LABELS,
@@ -47,8 +48,9 @@ export function ResultCell({ result }: { result: AiLatestResult | undefined }) {
   );
 }
 
-function ObservationDetail({ clientId, observation }: { clientId: string | undefined; observation: AiObservation }) {
-  const detail = useObservationDetail(clientId, observation.id);
+export function ObservationDetail({ clientId, observation }: { clientId: string | undefined; observation: AiObservation }) {
+  const supportsCitations = hasCitationData(observation);
+  const detail = useObservationDetail(clientId, observation.id, supportsCitations);
   return (
     <div className="space-y-3 rounded-md border p-3" data-testid="observation-detail">
       <p className="text-xs text-muted-foreground">
@@ -87,7 +89,9 @@ function ObservationDetail({ clientId, observation }: { clientId: string | undef
           </div>
           <div>
             <p className="text-xs font-medium">Links the answer cited</p>
-            {detail.data.citations.length === 0 ? (
+            {!supportsCitations ? (
+              <None>The Duda import does not include cited page URLs.</None>
+            ) : detail.data.citations.length === 0 ? (
               <None>None recorded.</None>
             ) : (
               <ul className="mt-1 space-y-0.5 text-sm">
@@ -169,7 +173,7 @@ function QuestionDetail({
                           o.client_mention ? "named" : "not named",
                           o.prominence ? PROMINENCE_LABELS[o.prominence] : null,
                           o.sentiment ? SENTIMENT_LABELS[o.sentiment] : null,
-                          `${o.client_citation_count} of ${o.total_citation_count} links the client's`,
+                          hasCitationData(o) ? `${o.client_citation_count} of ${o.total_citation_count} links the client's` : "citation data unavailable",
                         ]
                           .filter(Boolean)
                           .join(", ")}

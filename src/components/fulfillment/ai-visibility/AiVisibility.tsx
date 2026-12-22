@@ -7,11 +7,13 @@ import { todayISO } from "@/lib/fulfillment/modules";
 import { RecordsOnlyNotice, LoadErrorCard } from "../local-seo/common";
 import { EmptyCard, LoadingCard } from "../shared/states";
 import { CostNote, PlatformCard, ShareCard, SummaryTiles, TrendCard } from "./AiOverview";
+import { MarketsTab } from "./MarketsTab";
 import { QuestionsTab } from "./QuestionsTab";
 import { ReportsTab } from "./ReportsTab";
 
 const TABS = [
   ["overview", "Overview"],
+  ["markets", "By market"],
   ["questions", "Questions"],
   ["reports", "Monthly reports"],
 ] as const;
@@ -32,7 +34,7 @@ export function AiVisibility({ clientId }: { clientId: string | undefined }) {
   const [tab, setTab] = useState<string>("overview");
   const today = useMemo(() => todayISO(), []);
   const range = useMemo(() => periodRange(Number(days), today), [days, today]);
-  const { data, isLoading, isError, error, refetch, isFetching } = useAiVisibility(clientId, range, platform === "all" ? null : platform);
+  const { data, isLoading, isError, error, refetch, isFetching, isPlaceholderData } = useAiVisibility(clientId, range, platform === "all" ? null : platform);
 
   const moduleOff = error instanceof FulfillmentApiError && error.code === "MODULE_DISABLED";
   // Platforms to choose from: those seen on the tracked questions, plus any chosen already.
@@ -85,7 +87,9 @@ export function AiVisibility({ clientId }: { clientId: string | undefined }) {
             </span>
           </div>
 
-          {data.overview.summary.observations === 0 && data.questions.length === 0 && data.reports.length === 0 ? (
+          {isPlaceholderData ? (
+            <LoadingCard label="Loading the selected AI Visibility records" />
+          ) : data.overview.summary.observations === 0 && data.questions.length === 0 && data.reports.length === 0 ? (
             <EmptyCard>
               Nothing is recorded for AI Visibility yet. Once questions are tracked and answers are recorded, the summary,
               trend, share against competitors and monthly reports appear here.
@@ -111,6 +115,14 @@ export function AiVisibility({ clientId }: { clientId: string | undefined }) {
                   </>
                 )}
                 <CostNote overview={data.overview} />
+              </TabsContent>
+              <TabsContent value="markets" className="mt-0">
+                <MarketsTab
+                  key={JSON.stringify([clientId, range.from, range.to, platform])}
+                  clientId={clientId}
+                  range={range}
+                  platform={platform === "all" ? null : platform}
+                />
               </TabsContent>
               <TabsContent value="questions" className="mt-0">
                 <QuestionsTab clientId={clientId} questions={data.questions} range={range} />

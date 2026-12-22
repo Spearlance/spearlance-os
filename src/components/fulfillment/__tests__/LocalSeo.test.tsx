@@ -265,6 +265,68 @@ describe("Local SEO screen", () => {
     expect(within(runs).getByRole("button", { name: "roof repair concord nh" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("filters runs by exact location and keyword, clearing the selected map when no runs match", async () => {
+    seed({
+      profiles: [PROFILE, { ...PROFILE, id: "g2", city: "Dover", google_place_id: "other" }],
+      rank_runs: [
+        { ...RUN, keyword: "roofing", gbp_profile_id: "g1", data_source: "dataforseo_maps_top_10" },
+        { ...RUN_2, keyword: "Roofing", gbp_profile_id: "g2", data_source: "dataforseo_maps_top_20" },
+        { ...RUN_2, keyword: "painting", id: "r3", gbp_profile_id: "g2", data_source: "dataforseo_maps_top_100" },
+        { ...RUN_2, keyword: "painting", id: "r4", gbp_profile_id: null, points_recorded: 1 },
+      ],
+    });
+    await open();
+    openTab("Rankings");
+    const getRuns = () => screen.getByRole("table", { name: /Local rank grid runs/ });
+    const location = screen.getByRole("combobox", { name: "Location" });
+    const term = screen.getByRole("combobox", { name: "Grid keyword" });
+    expect(within(term).getAllByRole("option")).toHaveLength(3);
+    expect(within(location).getByRole("option", { name: /Concord, NH/ })).toHaveValue("profile:g1");
+    expect(within(location).getByRole("option", { name: /Dover, NH/ })).toHaveValue("profile:g2");
+    expect(await screen.findByText(/up to 10 Maps results/)).toBeInTheDocument();
+    expect(screen.getByText(/Google Search shows its local pack separately/)).toHaveTextContent("1 of 3");
+    fireEvent.click(within(getRuns()).getByRole("button", { name: "Roofing" }));
+    expect(await screen.findByText(/up to 20 Maps results/)).toBeInTheDocument();
+    fireEvent.change(location, { target: { value: "profile:g1" } });
+    expect(await screen.findByText(/up to 10 Maps results/)).toBeInTheDocument();
+    expect(within(getRuns()).getAllByRole("rowheader")).toHaveLength(1);
+    fireEvent.change(term, { target: { value: "painting" } });
+    expect(screen.getByText("No recorded grids match these filters.")).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: /Rank grid for/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /^Map:/ })).not.toBeInTheDocument();
+    fireEvent.change(location, { target: { value: "profile:g2" } });
+    expect(await screen.findByText(/up to 100 Maps results/)).toBeInTheDocument();
+    expect(within(getRuns()).getAllByRole("rowheader")).toHaveLength(1);
+    fireEvent.change(location, { target: { value: "unlinked" } });
+    expect(await screen.findByText(/Only one point was measured/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(within(getRuns()).getAllByRole("rowheader")).toHaveLength(4);
+    expect(within(getRuns()).getByRole("button", {name: "roofing"})).toHaveAttribute("aria-pressed", "true");
+    expect(callsTo("collect_local_rank_run")).toHaveLength(0);
+  });
+
+  it("keeps identically named profiles separate and groups the office's grid with its matching Place ID", async () => {
+    seed({
+      profiles: [PROFILE, { ...PROFILE, id: "g2", google_place_id: "zz-place-demo-0002" }],
+      rank_runs: [
+        { ...RUN, gbp_profile_id: "g1" },
+        { ...RUN_2, gbp_profile_id: "g2" },
+        { ...RUN_2, id: "r3", gbp_profile_id: null, grid_key: "dfs:5x5@43.12345,-71.12345/1600:1234abcd" },
+      ],
+    });
+    api.tables.client_locations = [
+      { id: "1234abcd-1", client_id: CLIENT, label: "North office", city: "Concord", google_place_id: "zz-place-demo-0001" },
+    ];
+    await open();
+    openTab("Rankings");
+    const location = screen.getByRole("combobox", { name: "Location" });
+    await waitFor(() => expect(within(location).getAllByRole("option")).toHaveLength(3));
+    expect(within(location).getByRole("option", { name: /Listing 1/ })).toHaveValue("profile:g1");
+    expect(within(location).getByRole("option", { name: /Listing 2/ })).toHaveValue("profile:g2");
+    fireEvent.change(location, { target: { value: "profile:g1" } });
+    expect(within(screen.getByRole("table", {name: /Local rank grid runs/})).getAllByRole("rowheader")).toHaveLength(2);
+  });
+
   async function openMeasureForm() {
     await open();
     openTab("Rankings");

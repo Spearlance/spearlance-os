@@ -22,6 +22,9 @@ import {
 } from "@/lib/fulfillment/seo";
 import { SeoWorkbook } from "../seo/SeoWorkbook";
 
+// The market picker scrolls its active option into view.
+HTMLElement.prototype.scrollIntoView ??= vi.fn();
+
 // The charts measure their box; jsdom has no layout, so give them a no-op observer.
 vi.stubGlobal(
   "ResizeObserver",
@@ -186,17 +189,35 @@ describe("SeoWorkbook", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("has all seven sections", () => {
+  it("has all eight sections", () => {
     setup({ model: buildSeoWorkbook(RAW) });
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "Overview",
       "Keywords",
       "Rankings",
+      "Ranking pages",
       "Competitors",
       "Keyword gaps",
       "Technical issues",
       "Reports",
     ]);
+  });
+
+  it("keeps the chosen market across sections, and resets when switching accounts", () => {
+    const { rerender } = setup({ model: buildSeoWorkbook(RAW) });
+    fireEvent.click(screen.getByRole("button", { name: /Keyword market/ }));
+    fireEvent.click(screen.getByRole("option", { name: /Manchester Nh/i }));
+    expect(screen.getByTestId("seo-stat-keywords")).toHaveTextContent("1 of 1");
+    expect(screen.queryByTestId("seo-stat-issues")).not.toBeInTheDocument();
+    openTab("Keywords");
+    expect(screen.queryByText("home addition contractor nh")).not.toBeInTheDocument();
+    openTab("Ranking pages");
+    const pages = screen.getByRole("table", { name: /Ranking pages/ });
+    expect(within(pages).getAllByRole("rowheader")).toHaveLength(1);
+    expect(within(pages).getByText("Matches target")).toBeInTheDocument();
+    expect(within(pages).getByText("/roof").closest("a")).toHaveAttribute("href", "https://example.invalid/roof");
+    rerender(<SeoWorkbook clientId="c2" />);
+    expect(screen.getByTestId("seo-stat-keywords")).toHaveTextContent("2 of 3");
   });
 
   it("keeps keywords with no position in their own Not measured bucket", () => {

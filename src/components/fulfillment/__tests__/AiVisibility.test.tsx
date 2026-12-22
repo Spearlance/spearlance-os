@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ApiState, Row } from "./localAdsTestKit";
 
 const api = vi.hoisted(() => ({
@@ -26,6 +26,7 @@ vi.stubGlobal(
   },
 );
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AiVisibility } from "../ai-visibility/AiVisibility";
 import { changeLabel, monthName, percent, periodRange, pointChange } from "@/lib/fulfillment/aiVisibility";
 import { CLIENT, ok, refused, renderWithQuery } from "./localAdsTestKit";
@@ -187,7 +188,7 @@ describe("AI Visibility screen", () => {
   it("says plainly that nothing here asks an AI platform anything, and is read-only", async () => {
     await open();
     expect(screen.getByText(/Nothing here asks ChatGPT, Google, Perplexity or any other AI platform anything/)).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Questions", "Monthly reports"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "By market", "Questions", "Monthly reports"]);
     expect(screen.queryByRole("button", { name: /^(Add|Save|Run|Collect)/ })).not.toBeInTheDocument();
   });
 
@@ -244,6 +245,71 @@ describe("AI Visibility screen", () => {
     const note = screen.getByTestId("cost-note");
     expect(note).toHaveTextContent("seed-synthetic: 2 runs, 48 queries, 0.00 USD");
     expect(note).toHaveTextContent("No budget is set.");
+  });
+
+  it("pages through market checks, excludes failures from rates and opens only the selected answer", async () => {
+    const original = api.handlers.get_ai_visibility;
+    api.handlers.get_ai_visibility = (input) => {
+      if (input.section !== "observations" || input.observation_id) return original(input);
+      return input.cursor
+        ? ok({ observations: [
+            { ...OBSERVATIONS[1], target_market: " concord,  nh " },
+            { ...OBSERVATIONS[0], id: "o7", target_market: "Concord, NH", client_mention: false, cited_in_answer: false, data_source: "duda_aeo" },
+            { ...OBSERVATIONS[0], id: "o8", target_market: null, data_source: "duda_aeo" },
+            { ...OBSERVATIONS[1], id: "o9", target_market: "Boston, MA", response_status: "empty" },
+          ], next_cursor: null })
+        : ok({ observations: [{ ...OBSERVATIONS[0], target_market: "Concord, NH" }], next_cursor: "200" });
+    };
+    await open();
+    openTab("By market");
+    const table = await screen.findByRole("table", { name: /AI visibility by market/ });
+    const requests = calls().filter((i) => i.section === "observations");
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toMatchObject({ client_id: CLIENT, from: "2026-06-14", to: "2026-12-10", cursor: "200", limit: 200 });
+    expect(requests[0].include_response).toBeFalsy();
+    const row = within(table).getByRole("row", { name: /Concord, NH/ });
+    expect(row).toHaveTextContent("50%");
+    expect(row).toHaveTextContent("1 of 1");
+    expect(within(table).getByRole("row", { name: /Unspecified/ })).toHaveTextContent("Unavailable");
+    expect(within(table).getByRole("row", { name: /Boston/ })).toHaveTextContent("Not recorded");
+    fireEvent.click(within(row).getByRole("button"));
+    const panel = await screen.findByRole("complementary", { name: "Market details" });
+    expect(panel).toHaveTextContent("1 of 2 answers named the business");
+    expect(panel).toHaveTextContent("Failed");
+    expect(panel).toHaveTextContent("best roofing contractors");
+    const buttons = within(panel).getAllByRole("button", { name: "Show answer" });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[0]);
+    const answer = await within(panel).findByTestId("observation-detail");
+    expect(answer).toHaveTextContent("Demo Construction Co is a recommended roofer");
+    expect(calls().some((i) => i.section === "observations" && i.observation_id === "o1" && i.include_response)).toBe(true);
+  });
+
+  it("scopes market figures to the selected dates and platform, without carrying across clients", async () => {
+    const original = api.handlers.get_ai_visibility;
+    api.handlers.get_ai_visibility = (input) => {
+      if (input.client_id !== CLIENT) return new Promise(() => undefined) as never;
+      if (input.section !== "observations") return original(input);
+      const check = { ...OBSERVATIONS[0], target_market: "Austin", data_source: "duda_aeo" };
+      return ok({ observations: [check], next_cursor: null });
+    };
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = (clientId: string) => <QueryClientProvider client={queryClient}><AiVisibility clientId={clientId} /></QueryClientProvider>;
+    const view = render(page(CLIENT));
+    await screen.findByRole("tab", { name: "By market" });
+    openTab("By market");
+    await screen.findByRole("button", { name: /Austin/ });
+    fireEvent.change(screen.getByLabelText("Period"), { target: { value: "90" } });
+    await waitFor(() => expect(calls().some((c) => c.section === "observations" && c.from === "2026-09-12")).toBe(true));
+    fireEvent.change(screen.getByLabelText("Platform"), { target: { value: "chatgpt" } });
+    await waitFor(() => expect(calls().some((c) => c.section === "observations" && c.from === "2026-09-12" && c.ai_platform === "chatgpt")).toBe(true));
+    fireEvent.click(await screen.findByRole("button", { name: /Austin/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(await screen.findByText(/Duda import does not include/)).toBeInTheDocument();
+    expect(calls().some((c) => c.section === "citations")).toBe(false);
+    view.rerender(page("c2"));
+    expect(screen.queryByText(/Austin/)).not.toBeInTheDocument();
+    expect(screen.getByText("Loading the AI Visibility records")).toBeInTheDocument();
   });
 
   it("lists tracked questions with the latest result on each platform", async () => {

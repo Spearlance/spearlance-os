@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLinkedTasks } from "@/hooks/useLinkedTasks";
 import { useSeoWorkbook } from "@/hooks/useSeoWorkbook";
 import { EditScopeProvider } from "../shared/edit/EditScope";
 import { AddButton } from "../shared/edit/RecordTools";
 import { EmptyCard, ErrorCard, LoadingCard } from "../shared/states";
+import { scopeSeoMarket } from "@/lib/fulfillment/seo";
+import { MarketPicker, RankingPagesTab } from "./SeoMarkets";
 import { KeywordForm } from "./KeywordForms";
 import { SeoOverview } from "./SeoOverview";
 import { CompetitorsTab, KeywordGapsTab, KeywordsTab, RankingsTab, ReportsTab, TechnicalIssuesTab } from "./SeoTabs";
@@ -15,6 +17,7 @@ const TABS = [
   ["overview", "Overview"],
   ["keywords", "Keywords"],
   ["rankings", "Rankings"],
+  ["pages", "Ranking pages"],
   ["competitors", "Competitors"],
   ["gaps", "Keyword gaps"],
   ["issues", "Technical issues"],
@@ -41,7 +44,7 @@ function EmptyWorkbook() {
 export function SeoWorkbook({ clientId }: { clientId: string | undefined }) {
   return (
     <EditScopeProvider clientId={clientId}>
-      <SeoWorkbookContent clientId={clientId} />
+      <SeoWorkbookContent key={clientId} clientId={clientId} />
     </EditScopeProvider>
   );
 }
@@ -51,8 +54,12 @@ function SeoWorkbookContent({ clientId }: { clientId: string | undefined }) {
   const linked = useLinkedTasks(clientId, LINKED_SOURCES);
   const [tab, setTab] = useState<string>("overview");
 
+  const [marketKey, setMarketKey] = useState<string | null>(null);
+  const market = model?.markets.find((m) => m.key === marketKey);
+  const scoped = useMemo(() => model && scopeSeoMarket(model, market), [model, market]);
+
   if (isLoading) return <LoadingCard label="Loading the SEO workbook" />;
-  if (isError || !model) {
+  if (isError || !model || !scoped) {
     return <ErrorCard title="The SEO workbook could not be loaded." onRetry={() => refetch()} retrying={isFetching} />;
   }
   if (model.isEmpty) return <EmptyWorkbook />;
@@ -66,14 +73,32 @@ function SeoWorkbookContent({ clientId }: { clientId: string | undefined }) {
           </TabsTrigger>
         ))}
       </TabsList>
+      {["overview", "keywords", "rankings", "pages"].includes(tab) && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/20 p-3">
+          <MarketPicker
+            label="Keyword market"
+            all="All markets"
+            options={model.markets}
+            value={market?.key ?? null}
+            onChange={setMarketKey}
+          />
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {scoped.overview.keywordsTracked} tracked · {scoped.snapshots.length} checks ·{" "}
+            {new Set(scoped.rankingPages.map((r) => r.url)).size} ranking pages
+          </p>
+        </div>
+      )}
       <TabsContent value="overview" className="mt-0">
-        <SeoOverview stats={model.overview} />
+        <SeoOverview stats={scoped.overview} marketSelected={!!market} />
       </TabsContent>
       <TabsContent value="keywords" className="mt-0">
-        <KeywordsTab model={model} linked={linked} />
+        <KeywordsTab model={scoped} linked={linked} defaultMarket={market?.value} />
       </TabsContent>
       <TabsContent value="rankings" className="mt-0">
-        <RankingsTab model={model} />
+        <RankingsTab model={scoped} />
+      </TabsContent>
+      <TabsContent value="pages" className="mt-0">
+        <RankingPagesTab key={market ? "market:" + market.key : "all"} pages={scoped.rankingPages} />
       </TabsContent>
       <TabsContent value="competitors" className="mt-0">
         <CompetitorsTab model={model} />

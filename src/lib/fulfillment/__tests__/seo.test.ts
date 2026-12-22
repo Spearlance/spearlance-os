@@ -4,6 +4,9 @@ import {
   SITE_WIDE,
   affectedUrlLabel,
   buildSeoWorkbook,
+  scopeSeoMarket,
+  readingLabel,
+  packLabel,
   isOpenIssue,
   isSiteWide,
   issueStateLabel,
@@ -152,13 +155,9 @@ describe("issue rules", () => {
   });
 
   it("counts open, in progress and came back as still open", () => {
-    expect(["open", "in_progress", "regressed", "resolved", "ignored"].map((s) => isOpenIssue({ issue_state: s }))).toEqual([
-      true,
-      true,
-      true,
-      false,
-      false,
-    ]);
+    expect(
+      ["open", "in_progress", "regressed", "resolved", "ignored"].map((s) => isOpenIssue({ issue_state: s })),
+    ).toEqual([true, true, true, false, false]);
   });
 
   it("names a regression differently from an ordinary open issue", () => {
@@ -222,7 +221,15 @@ describe("buildSeoWorkbook", () => {
       issue("i3", { issue_state: "resolved", resolved_on: "2026-12-06" }),
     ],
     issuePages: [{ issue_id: "i2", page_id: "p1" }],
-    pages: [{ id: "p1", page_title: "Roof Replacement", url: "https://example.invalid/roof", page_path: "/roof", page_type: "service" }],
+    pages: [
+      {
+        id: "p1",
+        page_title: "Roof Replacement",
+        url: "https://example.invalid/roof",
+        page_path: "/roof",
+        page_type: "service",
+      },
+    ],
   };
   const model = buildSeoWorkbook(raw);
 
@@ -270,5 +277,104 @@ describe("buildSeoWorkbook", () => {
   it("knows when there is nothing at all", () => {
     expect(buildSeoWorkbook(EMPTY).isEmpty).toBe(true);
     expect(model.isEmpty).toBe(false);
+  });
+});
+
+describe("location tracking", () => {
+  const raw: SeoWorkbookRaw = {
+    ...EMPTY,
+    keywords: [
+      keyword("az", "exterior painting", { target_market: "phoenix, az" }),
+      keyword("tx", "exterior painting", { target_market: "Dallas, TX" }),
+      keyword("us", "painting", { target_market: "united states" }),
+    ],
+    offices: [
+      { city: "Phoenix", state: "AZ" },
+      { city: "Austin", state: "TX" },
+    ],
+    snapshots: [
+      {
+        ...snapshot("a", "az", "2026-11-10", 7),
+        location: "Phoenix,Arizona,United States",
+        url: "https://example.invalid/a",
+      },
+      { ...snapshot("b", "az", "2026-12-10", null), data_source: "dataforseo_google_ads_search_volume" },
+      { ...snapshot("c", "tx", "2026-11-10", 4), url: "https://example.invalid/b" },
+      { ...snapshot("d", "tx", "2026-11-11", null), data_source: "organic_live_top_10" },
+      { ...snapshot("e", "us", "2026-11-10", 2), location: "United States", url: "https://www.example.invalid/a/" },
+    ],
+    pages: [
+      {
+        id: "p1",
+        url: "https://example.invalid/a",
+        page_path: "/a",
+        page_title: "Phoenix painting",
+        page_type: "service",
+      },
+      {
+        id: "p2",
+        url: "https://example.invalid/b",
+        page_path: "/b",
+        page_title: "Dallas painting",
+        page_type: "service",
+      },
+    ],
+    keywordTargets: [{ keyword_id: "us", page_id: "p2", relation_state: "verified" }],
+    pageAreas: [{ page_id: "p1", service_area_id: "city", relation_state: "proposed" }],
+    serviceAreas: [{ id: "city", name: "Phoenix, AZ" }],
+  };
+  const all = buildSeoWorkbook(raw);
+  const get = (label: string) =>
+    scopeSeoMarket(
+      all,
+      all.markets.find((m) => m.label === label),
+    );
+
+  it("isolates identical keywords by market and includes offices with no keywords", () => {
+    expect(all.markets.map((m) => m.label)).toEqual(["Austin, TX", "Dallas, TX", "Phoenix, AZ", "United States"]);
+    expect(get("Austin, TX").keywords).toHaveLength(0);
+    expect(get("Phoenix, AZ").keywords.map((k) => k.id)).toEqual(["az"]);
+    expect(get("Phoenix, AZ").snapshots.map((s) => s.id)).toEqual(["a"]);
+    expect(get("Phoenix, AZ").overview.latestRankingDate).toBe("2026-11-10");
+    expect(get("Phoenix, AZ").overview.positionDistribution[1].count).toBe(1);
+    expect(get("Dallas, TX").rankingPages).toHaveLength(0);
+    expect(readingLabel(get("Dallas, TX").keywords[0].latest)).toBe("Outside top 10");
+    expect(all.rankingPages).toHaveLength(2);
+  });
+
+  it("uses the observed URL to look up the page area separately from the US search market and target", () => {
+    expect(get("United States").rankingPages[0]).toMatchObject({
+      pageType: "service",
+      areas: [{ name: "Phoenix, AZ", proposed: true }],
+      market: "united states",
+      position: 2,
+      match: "Different page",
+      targets: ["https://example.invalid/b"],
+    });
+  });
+
+  it("keeps unlinked readings by location and excludes invalid URLs and unrelated inventory", () => {
+    const m = buildSeoWorkbook({
+      ...raw,
+      snapshots: [
+        { ...snapshot("a", null, "2026-11-10", 3), location: "Phoenix, AZ", url: "https://other.invalid/a" },
+        { ...snapshot("b", null, "2026-11-10", 2), location: "Dallas, TX", url: "https://example.invalid/a" },
+        { ...snapshot("c", null, "2026-11-10", 1), location: "Boston, MA", url: "javascript:alert(1)" },
+      ],
+    });
+    expect(m.rankingPages.map((r) => r.id)).toEqual(["a", "b"]);
+    expect(m.rankingPages[0].areas).toEqual([]);
+  });
+});
+
+describe("Google Search local pack", () => {
+  const base = snapshot("id", null, "2026-11-02", 1);
+  it("keeps pack position distinct from organic position", () => {
+    expect(packLabel(base)).toBe("Not checked");
+    expect(packLabel({ ...base, serp_features: ["local_pack"] })).toBe("Pack shown, rank unknown");
+    expect(packLabel({ ...base, serp_features: ["local_pack", "local_pack_absent"] })).toBe("Not listed");
+    expect(packLabel({ ...base, serp_features: ["local_pack_none"] })).toBe("No pack shown");
+    expect(packLabel({ ...base, serp_features: ["local_pack_rank_2"] })).toBe("Position 2");
+    expect(readingLabel({ ...base, position: null, data_source: "seo_sprint_not_page_one" })).toBe("Outside page one");
   });
 });
