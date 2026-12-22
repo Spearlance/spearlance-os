@@ -864,6 +864,18 @@ describe("Business Authority Map and the fulfillment_experts flag", () => {
     vi.mocked(useLinkedTasks).mockReturnValue({ tasksFor: () => [], isLoading: false, isError: false } as unknown as ReturnType<typeof useLinkedTasks>);
   });
 
+  it("shows required directory checks and separates award plans from licences", () => {
+    api.flag.on = false;
+    showScreen(<BusinessAuthorityMap clientId={CLIENT} />);
+    openTab(/Citations/);
+    expect(screen.getByText("Foursquare")).toBeInTheDocument();
+    expect(screen.getByText("Bing Places")).toBeInTheDocument();
+    openTab(/Awards/);
+    expect(screen.getByText("Award applications")).toBeInTheDocument();
+    expect(screen.getByText("Recorded awards")).toBeInTheDocument();
+    expect(screen.queryByText("Master Roofer Licence")).not.toBeInTheDocument();
+  });
+
   it("with the flag off, looks as it did: no views switcher, no Experts, no add or edit forms on the three tabs", () => {
     api.flag.on = false;
     showScreen(<BusinessAuthorityMap clientId={CLIENT} />);

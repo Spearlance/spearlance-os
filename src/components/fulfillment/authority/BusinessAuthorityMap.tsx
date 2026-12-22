@@ -64,7 +64,12 @@ function BusinessAuthorityMapContent({ clientId }: { clientId: string | undefine
     data.baselines.length +
     data.opportunities.length;
   if (recordCount === 0 && data.graph.nodes.length === 0) {
-    return <EmptyAuthorityMap />;
+    return (
+      <div className="space-y-6">
+        <EmptyAuthorityMap />
+        <AuthorityRecords key={clientId} data={data} linked={linked} expertForms={expertsEnabled} />
+      </div>
+    );
   }
 
   const overview = (
