@@ -123,18 +123,17 @@ describe("ExpertPortal: before sign-in", () => {
     expect(first.headers["x-expert-session"]).toBeUndefined();
   });
 
-  it("asks for the setup code and a new password on first visit, and checks the two match and the length", async () => {
+  it("asks for the setup code and a new password on first visit, and validates both before submitting", async () => {
     handlers.check = () => ({ status: 200, body: { ok: true, state: "setup_required" } });
     render(<ExpertPortal />);
-    expect(await screen.findByText(/Let's set up your page/)).toBeInTheDocument();
+    expect(await screen.findByText(/Welcome to Verified Expert/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Setup code"), { target: { value: "ABCDEFGHJK" } });
     fireEvent.change(screen.getByLabelText("Choose a password"), { target: { value: "short" } });
-    fireEvent.change(screen.getByLabelText("Type the password again"), { target: { value: "short" } });
-    fireEvent.click(screen.getByRole("button", { name: "Set password and continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open my expert page" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("at least 12 characters");
-    fireEvent.change(screen.getByLabelText("Choose a password"), { target: { value: "a good long passphrase" } });
-    fireEvent.click(screen.getByRole("button", { name: "Set password and continue" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("do not match");
+    fireEvent.change(screen.getByLabelText("Setup code"), { target: { value: "abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open my expert page" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("10-character code");
     expect(calls.map((c) => c.action)).toEqual(["check"]);
   });
 
@@ -143,10 +142,9 @@ describe("ExpertPortal: before sign-in", () => {
     handlers.set_password = () => ({ status: 200, body: { ok: true, session: SESSION, expires_at: "x" } });
     handlers.get_profile = () => ({ status: 200, body: { ok: true, profile: profile() } });
     render(<ExpertPortal />);
-    fireEvent.change(await screen.findByLabelText("Setup code"), { target: { value: "ABCDEFGHJK" } });
+    fireEvent.change(await screen.findByLabelText("Setup code"), { target: { value: " abcde-fghjk " } });
     fireEvent.change(screen.getByLabelText("Choose a password"), { target: { value: "a good long passphrase" } });
-    fireEvent.change(screen.getByLabelText("Type the password again"), { target: { value: "a good long passphrase" } });
-    fireEvent.click(screen.getByRole("button", { name: "Set password and continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open my expert page" }));
     await screen.findByRole("heading", { name: "Ann Expert" });
     const set = calls.find((c) => c.action === "set_password")!;
     expect(set.body).toEqual({ action: "set_password", setup_code: "ABCDEFGHJK", password: "a good long passphrase" });
@@ -275,6 +273,7 @@ describe("ExpertPortal: the header and the tabs", () => {
     expect(await screen.findByLabelText("Short bio")).toBeInTheDocument();
     openTab("Credentials");
     expect(await screen.findByText("Master Roofer")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View verified license" })).toHaveAttribute("href", "https://example.invalid/lic");
     expect(screen.getByText("Roofing Guild")).toBeInTheDocument();
     openTab(/^Links/);
     expect(await screen.findByText("LinkedIn")).toBeInTheDocument();
