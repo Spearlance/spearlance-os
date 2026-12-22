@@ -21,13 +21,16 @@ export function SalesWorkspace() {
   );
   const [researchMounted, mountResearch] = useState(false);
   return <>
-    <nav aria-label="Sales workspace" className="mx-auto flex max-w-7xl flex-wrap gap-2 px-4 pt-4 md:px-6">
+    <nav aria-label="Sales workspace" className="mx-auto grid max-w-7xl grid-cols-3 gap-2 px-4 pt-4 sm:flex sm:flex-wrap md:px-6">
       {([["preview", "Automation preview"], ["research", "Research tools"], ["instantly", "Instantly"]] as const)
         .map(([key, label]) => <Button key={key} size="sm" variant={tab === key ? "secondary" : "outline"}
-          aria-pressed={tab === key} onClick={() => {
+          aria-label={label} className="min-w-0 px-1 sm:px-3" aria-pressed={tab === key} onClick={() => {
             if (key === "research") mountResearch(true);
             setTab(key);
-          }}>{label}</Button>)}
+          }}>
+            <span className="sm:hidden">{key === "preview" ? "Preview" : key === "research" ? "Research" : label}</span>
+            <span className="hidden sm:inline">{label}</span>
+          </Button>)}
     </nav>
     <div hidden={tab !== "preview"}><AutomationPreview /></div>
     {researchMounted && <div hidden={tab !== "research"}><ResearchWorkspace /></div>}
