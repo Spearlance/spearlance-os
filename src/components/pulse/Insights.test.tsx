@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PulseData } from "@/lib/pulse/types";
 import { Authority, Performance, Questions } from "./Insights";
 import { Experts } from "./Experts";
+
+vi.mock("@/components/fulfillment/local-seo/RankMap", () => ({default: () => null}));
 
 const empty: PulseData = { questions: [], authority: [], ranks: [], experts: [], opportunities: [], metrics: [] };
 
@@ -67,4 +69,20 @@ describe("Pulse insights", () => {
     expect(screen.getByText(/Example · Due Oct 1, 2026/)).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
   });
+});
+
+it("offers only search terms with grids for the selected location", async () => {
+  const user = userEvent.setup();
+  const first = { location: "Bay", keyword: "therapy", channel: "Maps" as const, date: "2026-12-18",
+    current: 1, points: 2, grid: { rows: 1, cols: 2, cells: [[26,-80,1],[26,-79,4]] as [number,number,number][] } };
+  render(<Performance data={{ ...empty, ranks: [first, {...first, location: "West", keyword: "speech"},
+    {...first, keyword: "legacy", grid: undefined}] }} />);
+  expect(screen.getByText("50%")).toBeVisible();
+  const location = screen.getByRole("combobox", { name: "Location" });
+  await user.selectOptions(location,"West");
+  expect(screen.getByRole("option", { name: "speech" })).toBeVisible();
+  expect(screen.queryByRole("option", { name: "therapy" })).toBeNull();
+  expect(screen.queryByRole("option", { name: "legacy" })).toBeNull();
+  await user.click(screen.getByRole("button",{ name: "Plain grid" }));
+  expect(screen.getByRole("table",{name:/speech · West/})).toBeVisible();
 });

@@ -27,7 +27,10 @@ const reportSchema = z.object({
     graph: graph.optional(),
     authority: z.object({ group: text, name: text, verified: z.boolean(), url: text.optional() }).array(),
     ranks: z.object({ keyword: text, location: text, channel: z.enum(["Maps", "Search"]), date: text,
-      current: number, previous: number.optional(), previousDate: text.optional(), points: number.optional() }).array(),
+      current: number, previous: number.optional(), previousDate: text.optional(), points: number.optional(),
+      grid: z.object({ rows: number.int().min(1).max(15), cols: number.int().min(1).max(15),
+        cells: z.array(z.tuple([number.min(-85).max(85), number.min(-180).max(180), number.int().positive().nullable()])).max(225)
+      }).optional() }).array(),
     experts: z.object({ name: text, role: text.optional(), features: number }).array(),
     opportunities: z.object({ title: text, outlet: text.optional(), deadline: text.optional() }).array(),
     metrics: z.object({ label: text, period: text, value: number, previous: number.optional() }).array(),

@@ -1,3 +1,4 @@
+import { projectGrid } from "./grids";
 import { fetchAllRows } from "@/hooks/useBuyerQuestionMap";
 import { fetchFulfillment } from "@/hooks/useFulfillmentModules";
 import { supabase } from "@/integrations/supabase/client";
@@ -49,7 +50,8 @@ async function questions(id: string): Promise<PulseData["questions"]> {
 
 type Search = Pick<Tables<"serp_snapshots">, "keyword" | "location" | "device" | "search_engine" | "locale" | "position" | "snapshot_date" | "data_source">;
 type Run = Pick<Tables<"local_rank_runs">, "id" | "keyword" | "grid_key" | "grid_rows" | "grid_cols" | "points_recorded" | "gbp_profile_id" | "snapshot_date" | "collector">;
-type Point = Pick<Tables<"local_rank_grid_points">, "run_id" | "maps_position">;
+type Point = Pick<Tables<"local_rank_grid_points">, "run_id" | "maps_position">
+  & Partial<Pick<Tables<"local_rank_grid_points">, "row_index" | "col_index" | "lat" | "lng">>;
 type Rank = PulseData["ranks"][number];
 type Reading = Omit<Rank, "current"> & { current: number | null };
 
@@ -79,10 +81,11 @@ export function searchRanks(rows: Search[]): Rank[] {
   })));
 }
 
-export function mapRanks(runs: Run[], points: Point[], locations: Map<string, string>): Rank[] {
-  const counts = new Map<string, { total: number; top: number }>();
+export function mapRanks(runs: Run[], points: Point[], locations: Map<string, string>, mainlandUS = new Set<string>()): Rank[] {
+  const counts = new Map<string, { total: number; top: number; raw: Point[] }>();
   for (const p of points) {
-    const count = counts.get(p.run_id) ?? { total: 0, top: 0 };
+    const count = counts.get(p.run_id) ?? { total: 0, top: 0, raw: [] as Point[] };
+    count.raw.push(p);
     count.total++;
     if (p.maps_position !== null && p.maps_position >= 1 && p.maps_position <= 3) count.top++;
     counts.set(p.run_id, count);
@@ -92,10 +95,21 @@ export function mapRanks(runs: Run[], points: Point[], locations: Map<string, st
     if (!count || count.total !== r.points_recorded || count.total !== r.grid_rows * r.grid_cols) return [];
     // Same target suffix as runTargetLabel in the local SEO module.
     const tail = /:([0-9a-f]{8})$/.exec(r.grid_key)?.[1];
+    // A reversed longitude sign can put every check on another continent.
+    // Exclude such a run entirely, including from comparisons and summaries.
+    if (mainlandUS.has(r.gbp_profile_id || tail) && count.raw.some(p =>
+      (p.lng != null && (p.lng > -65 || p.lng < -126)) || (p.lat != null && (p.lat < 23 || p.lat > 50)))) return [];
+    const grid = projectGrid(r.grid_rows, r.grid_cols, count.raw, count.top);
+    if (!grid && count.raw.some(p => p.row_index != null || p.col_index != null)) {
+      const cells = new Set(count.raw.map(p => p.row_index + "," + p.col_index));
+      if (cells.size !== count.total || count.raw.some(p => !Number.isInteger(p.row_index) ||
+        !Number.isInteger(p.col_index) || p.row_index < 0 || p.row_index >= r.grid_rows ||
+        p.col_index < 0 || p.col_index >= r.grid_cols)) return [];
+    }
     const location = locations.get(r.gbp_profile_id) || locations.get(tail) || "Local grid";
     return [{
       key: JSON.stringify([clean(r.keyword).toLowerCase(), r.grid_key, r.gbp_profile_id, r.collector, count.total]),
-      rank: { keyword: clean(r.keyword), location, date: r.snapshot_date, channel: "Maps", current: count.top, points: count.total },
+      rank: { keyword: clean(r.keyword), location, date: r.snapshot_date, channel: "Maps", current: count.top, points: count.total, grid },
     }];
   }));
   // One target can be measured from multiple centers. Keep distinct readings
@@ -107,7 +121,14 @@ export function mapRanks(runs: Run[], points: Point[], locations: Map<string, st
     byTarget.get(key).push(row);
   }
   for (const group of byTarget.values()) {
-    if (group.length > 1) group.forEach((row, i) => { row.location += " · Grid " + (i + 1); });
+    if (group.length < 2) continue;
+    const longitude = (row: Rank) => row.grid
+      ? row.grid.cells.reduce((sum, p) => sum + p[1], 0) / row.grid.cells.length : 0;
+    group.sort((a,b) => longitude(a) - longitude(b));
+    const split = group.length === 2 && group.every(r => r.grid) && longitude(group[1]) - longitude(group[0]) > 0.02;
+    group.forEach((row, i) => {
+      row.location += split ? (i ? " · East grid" : " · West grid") : " · Grid " + (i + 1);
+    });
   }
   return rows;
 }
@@ -117,19 +138,29 @@ async function maps(id: string, today: string): Promise<Rank[]> {
     fetchAllRows<Run>((a, b) => supabase.from("local_rank_runs")
       .select("id,keyword,grid_key,grid_rows,grid_cols,points_recorded,gbp_profile_id,snapshot_date,collector")
       .eq("client_id", id).lte("snapshot_date", today).order("id").range(a, b)),
-    fetchAllRows<Point>((a, b) => supabase.from("local_rank_grid_points").select("run_id,maps_position")
+    fetchAllRows<Point>((a, b) => supabase.from("local_rank_grid_points").select("run_id,row_index,col_index,lat,lng,maps_position")
       .eq("client_id", id).order("id").range(a, b)),
-    supabase.from("gbp_profiles").select("id,city,business_name").eq("client_id", id),
-    supabase.from("client_locations").select("id,label,city").eq("client_id", id),
+    supabase.from("gbp_profiles").select("id,city,business_name,country,region").eq("client_id", id),
+    supabase.from("client_locations").select("id,label,city,state,country").eq("client_id", id),
   ]);
   if (profiles.error || locations.error) throw profiles.error || locations.error;
   const names = new Map<string, string>();
+  const mainland = new Set<string>();
+  const register = (key: string, country: string, region: string) => {
+    if (/^(US|USA|United States)$/i.test(country ?? "") &&
+      /^(AL|AZ|AR|CA|CO|CT|DE|DC|FL|Florida|GA|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)$/i.test(region ?? "")) mainland.add(key);
+  };
   for (const p of profiles.data) {
+    register(p.id, p.country, p.region);
+    register(p.id.slice(0, 8), p.country, p.region);
     names.set(p.id, p.city || p.business_name);
     names.set(p.id.slice(0, 8), p.city || p.business_name);
   }
-  for (const l of locations.data) names.set(l.id.slice(0, 8), l.label || l.city);
-  return mapRanks(runs, points, names);
+  for (const l of locations.data) {
+    register(l.id.slice(0, 8), l.country, l.state);
+    names.set(l.id.slice(0, 8), l.label || l.city);
+  }
+  return mapRanks(runs, points, names, mainland);
 }
 
 async function authority(id: string) {

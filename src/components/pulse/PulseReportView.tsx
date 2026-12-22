@@ -62,6 +62,7 @@ function NextStep({ requests, demo }: { requests: Request[]; demo?: ViewProps["d
 function Highlights({ report, open }: { report: PulseReport; open: (page: Page) => void }) {
   const { data, sections } = report;
   const metrics = sections.includes("Performance") ? data.metrics.slice(0, 2) : [];
+  const grids = sections.includes("Performance") ? data.ranks.filter(r => r.channel === "Maps" && r.grid).length : 0;
   const strategy = sections.includes("Strategy");
   const counts = [
     { title: "Buyer questions", total: data.questions.length, count: data.questions.filter(q => q.coverage === "adequate").length, label: "answered", target: "Questions", Icon: MessageCircleQuestion },
@@ -69,7 +70,7 @@ function Highlights({ report, open }: { report: PulseReport; open: (page: Page) 
   ] as const;
   const visible = counts.filter(row => strategy && row.total > 0);
   const samePeriod = metrics.length > 0 && metrics.every(m => m.period === metrics[0].period);
-  if (!metrics.length && !visible.length) return null;
+  if (!grids && !metrics.length && !visible.length) return null;
   return <div className="pl-panel">
     {metrics.length > 0 && <button className="pl-stats" type="button" onClick={() => open("Results")}>
       <span className="pl-section-title">{samePeriod && metrics[0].period ? metrics[0].period : "Latest"} results <ArrowUpRight size={19} aria-hidden /></span>
@@ -87,6 +88,10 @@ function Highlights({ report, open }: { report: PulseReport; open: (page: Page) 
           </span>;
         })}
       </span>
+    </button>}
+    {grids > 0 && <button type="button" className="pl-link" onClick={() => open("Results")}>
+      <MapPin size={19} aria-hidden /><span>Google Maps rankings</span>
+      <small>{grids} {grids === 1 ? "grid" : "grids"}</small><ChevronRight size={17} aria-hidden />
     </button>}
     {visible.map(({ title, count, total, label, target, Icon }) =>
       <button type="button" key={target} className="pl-link" onClick={() => open(target)}>

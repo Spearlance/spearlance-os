@@ -139,3 +139,66 @@
   .pl-app[data-screen="Authority"] .pl-heading p { display: none; }
   .pl-app[data-screen="Authority"] svg[role="group"] { max-height: max(390px, calc(100svh - 310px - env(safe-area-inset-bottom))); }
 }
+
+.pl-scan { display: grid; grid-template-columns: minmax(240px, 30%) minmax(0,1fr); gap: 26px; padding: 22px 22px 10px 26px; }
+.pl-choices { min-width: 0; padding-top: 5px; }
+.pl-choices .pl-section-title { line-height: 1.3; }
+.pl-scan-date, .pl-scan-note { font-size: 13px; line-height: 1.5; color: var(--pl-label); margin-top: 6px; }
+.pl-choices label { display: block; color: #455b52; font-size: 12px; font-weight: 600; margin-top: 17px; }
+.pl-choices select { display: block; width: 100%; background: #fff; padding: 9px 10px; border: 1px solid #cedbd3; color: var(--pl-ink); font-size: 14px; font-weight: 500; border-radius: 10px; min-height: 44px; margin-top: 5px; text-overflow: ellipsis; }
+.pl-top-three { margin: 22px 0 14px; padding: 16px; border-radius: 14px; background: #eff8f2; color: #07573c; font-size: 14px; font-weight: 600; }
+.pl-top-three strong { font-size: 30px; letter-spacing: -.04em; line-height: 1.15; margin-right: 3px; }
+.pl-top-three div { height: 6px; background: #d4e8db; border-radius: 10px; margin: 11px 0; }
+.pl-top-three div span { display: block; height: 100%; background: #068451; border-radius: 10px; }
+.pl-top-three p:last-child { font-size: 12px; color: #345647; font-weight: 500; }
+.pl-plot { min-width: 0; align-self: center; }
+.pl-plot .leaflet-container, .pl-grid-scroll { height: 448px; border-radius: 14px; border: 1px solid #d8e3db; isolation: isolate; background: #eff3f0; }
+.pl-plot .leaflet-control-attribution { font-size: 10px; color: #385447; max-width: 100%; }
+.pl-plot .leaflet-bottom.leaflet-right { max-width: 100%; }
+.pl-plot .pl-pin { display: flex; justify-content: center; align-items: center; color: white; width: 100%; height: 100%; border: 2px solid white; border-radius: 50%; font: 700 13px/1 Inter, sans-serif; box-shadow: 0 1px 5px #1026204a; }
+.pl-plot .pl-top3 { background: #087a4d; }
+.pl-plot .pl-top10 { background: #2661a4; }
+.pl-plot .pl-top20 { background: #ad5808; }
+.pl-plot .pl-beyond { background: #b83143; }
+.pl-plot .pl-not_found { background: #626e78; border-style: dashed; }
+.pl-legend, .pl-legend span, .pl-legend button { display: flex; align-items: center; gap: 6px; }
+.pl-legend { flex-wrap: wrap; column-gap: 14px; color: var(--pl-label); font-size: 12px; padding: 4px 0; }
+.pl-legend i { width: 10px; height: 10px; border-radius: 50%; }
+.pl-legend button { margin-left: auto; min-height: 40px; font-weight: 600; color: var(--pl-green); }
+.pl-grid-scroll { display: grid; align-items: center; overflow: auto; padding: 9px; }
+.pl-grid-scroll table { margin: auto; border-spacing: 3px; border-collapse: separate; }
+.pl-grid-scroll .pl-pin { width: 31px; height: 31px; border-width: 0; box-shadow: none; font-size: 12px; }
+@media (max-width: 830px) {
+  .pl-scan { grid-template-columns: minmax(0,1fr); gap: 12px; padding: 15px 14px 4px; }
+  .pl-choices { padding: 0; }
+  .pl-choices label { margin-top: 9px; }
+  .pl-choices select { margin-top: 2px; font-size: 16px; }
+  .pl-scan-date { margin-top: 3px; font-size: 12px; }
+  .pl-top-three { margin: 12px 0 0; padding: 10px 12px; }
+  .pl-top-three strong { font-size: 21px; }
+  .pl-top-three div { display: none; }
+  .pl-top-three p:last-child { margin-top: 2px; }
+  .pl-scan-note { font-size: 12px; line-height: 1.4; }
+  .pl-plot .leaflet-container, .pl-grid-scroll { height: clamp(300px, 95vw, 450px); }
+  .pl-legend { column-gap: 10px; font-size: 11px; }
+  .pl-grid-scroll .pl-pin { width: clamp(20px, 6.7vw, 31px); height: clamp(20px, 6.7vw, 31px); }
+  .pl-plot .leaflet-marker-icon .pl-pin { font-size: 11px; border-width: 1.5px; }
+}
+.pl-plot .leaflet-control-zoom { display: flex; border: 1px solid #cedbd3; overflow: hidden; border-radius: 9px; }
+.pl-plot .leaflet-control-zoom a { border: 0; color: var(--pl-ink); width: 32px; height: 32px; line-height: 32px; border-radius: 0; }
+.pl-plot .leaflet-control-zoom a + a { border-left: 1px solid #dfe6e2; }
+@media (max-width: 830px) {
+  .pl-app[data-screen="Results"] .pl-body { padding-top: 15px; }
+  .pl-app[data-screen="Results"] .pl-heading { margin-bottom: 12px; gap: 0; }
+  .pl-plot .leaflet-container, .pl-grid-scroll { height: clamp(320px, 94vw, 450px); }
+  .pl-top-three { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; justify-content: space-between; font-size: 12px; }
+  .pl-top-three p:last-child { font-size: 11px; }
+  .pl-scan-note { font-size: 11px; }
+  .pl-choices select { padding-block: 7px; }
+}
+@media (max-width: 540px) {
+  .pl-app[data-screen="Results"] .pl-heading { display: flex; align-items: center; gap: 10px; }
+  .pl-app[data-screen="Results"] .pl-heading h1 { font-size: 20px; }
+  .pl-app[data-screen="Results"] .pl-heading p { font-size: 11px; text-align: right; }
+  .pl-plot .leaflet-container, .pl-grid-scroll { height: clamp(316px, 87vw, 430px); }
+}

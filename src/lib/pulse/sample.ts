@@ -6,6 +6,13 @@ import type { PulseData } from "./types";
 const period = "November 2026";
 const dates = { date: "2026-11-30", previousDate: "2026-10-31" };
 
+// Fictional demo values on a regular 5 × 5 grid. No customer measurements.
+function exampleGrid(lat: number, lng: number, values: number[]): NonNullable<PulseData["ranks"][number]["grid"]> {
+  return { rows: 5, cols: 5, cells: values.map((position, i) => [
+    lat + (2 - Math.floor(i / 5)) * 0.014, lng + (i % 5 - 2) * 0.016, position,
+  ]) };
+}
+
 // Illustrative only. Opening the demo never loads an OS account or a contact.
 export const sampleData: PulseData = {
   questions: [
@@ -27,8 +34,10 @@ export const sampleData: PulseData = {
     { label: "Evaluations booked", value: 27, previous: 24, period },
   ],
   ranks: [
-    { keyword: "Pediatric speech therapy", location: "Boca Raton", channel: "Maps", current: 15, previous: 9, points: 25, ...dates },
-    { keyword: "Pediatric occupational therapy", location: "Delray Beach", channel: "Maps", current: 8, previous: 10, points: 25, ...dates },
+    { keyword: "Pediatric speech therapy", location: "Boca Raton", channel: "Maps", current: 15, previous: 9, points: 25,
+      grid: exampleGrid(26.36, -80.13, [9,6,4,5,8, 5,3,2,3,4, 3,2,1,1,2, 3,2,1,2,3, 7,3,2,4,5]), ...dates },
+    { keyword: "Pediatric occupational therapy", location: "Delray Beach", channel: "Maps", current: 8, previous: 10, points: 25,
+      grid: exampleGrid(26.46, -80.12, [14,12,9,7,8, 11,7,3,2,5, 9,3,1,1,3, 6,4,2,3,4, 7,6,4,5,5]), ...dates },
     { keyword: "Pediatric physical therapy", location: "Boca Raton", channel: "Search", current: 2, previous: 5, ...dates },
     { keyword: "Pediatric speech therapy", location: "Boca Raton", channel: "Search", current: 4, previous: 6, ...dates },
     { keyword: "Pediatric occupational therapy", location: "Delray Beach", channel: "Search", current: 7, previous: 7, ...dates },

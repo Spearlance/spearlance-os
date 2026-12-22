@@ -153,3 +153,18 @@ describe("Pulse authority snapshots", () => {
     expect(snapshot.data.authority).toEqual(legacy.authority);
   });
 });
+
+it("excludes a mirrored mainland grid and never treats it as a zero baseline", () => {
+  const base = { keyword: "therapy", collector: "maps", grid_key: "run:12345678", grid_rows: 2,
+    grid_cols: 2, points_recorded: 4, gbp_profile_id: null, snapshot_date: "2026-12-18" };
+  const pts = (run_id: string, west: boolean) => [1,3,5,null].map((maps_position,i) => ({
+    run_id, maps_position, row_index: Math.floor(i/2), col_index: i%2, lat:26.4 - Math.floor(i/2)*.01,
+    lng: (west ? -80 : 80) + i%2*.01,
+  }));
+  const rows = mapRanks([{...base,id:"valid"}, {...base,id:"bad", snapshot_date:"2026-12-16"}],
+    [...pts("bad",false),...pts("valid",true)], new Map([["12345678","Clinic"]]), new Set(["12345678"]));
+  expect(rows).toHaveLength(1);
+  expect(rows[0].previous).toBeUndefined();
+  expect(rows[0].current).toBe(2);
+  expect(rows[0].grid.cells.map(c => c[2])).toEqual([1,3,5,null]);
+});

@@ -1,3 +1,4 @@
+import { checkedGrid } from "./grids";
 import { defaultCadence, type PulseCadence } from "./cadence";
 import { authorityRows, displayLabel, publicUrl, pulseGraph } from "./graph";
 import type { PulseData } from "./types";
@@ -70,8 +71,9 @@ export function buildReport(name: string, source: PulseData, settings: Settings,
         ({group, name, verified, url: verified ? publicUrl(url) : undefined})) : [],
       metrics: has("Performance") ? source.metrics.map(({label, value, previous, period}) => ({label, value, previous, period})) : [],
       ai: has("Performance") && source.ai ? { checks: source.ai.checks, mentions: source.ai.mentions, period: source.ai.period } : undefined,
-      ranks: has("Performance") ? source.ranks.map(({keyword, location, channel, date, current, previous, previousDate, points}) =>
-        ({keyword, location, channel, date, current, previous, previousDate, points})) : [],
+      ranks: has("Performance") ? source.ranks.map(({keyword, location, channel, date, current, previous, previousDate, points, grid}) =>
+        ({keyword, location, channel, date, current, previous, previousDate, points,
+          grid: channel === "Maps" ? checkedGrid(grid, points, current) : undefined})) : [],
       experts,
       opportunities: has("Experts") ? feed.filter(e => e.category === "Opportunity").map(e => ({title: e.body})) : [],
     },

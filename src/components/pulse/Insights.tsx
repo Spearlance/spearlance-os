@@ -5,6 +5,8 @@ import { AuthorityMapSection } from "@/components/fulfillment/authority/Authorit
 import { publicUrl } from "@/lib/pulse/graph";
 import type { PulseData } from "@/lib/pulse/types";
 
+import { MapRankings } from "./MapRankings";
+
 type Props = { data: PulseData };
 const panel = "pl-panel min-w-0 space-y-4 p-4 text-sm sm:p-6";
 const heading = "pl-section-title";
@@ -112,6 +114,7 @@ function Rankings({ rows }: { rows: PulseData["ranks"] }) {
 export function Performance({ data }: Props) {
   const { metrics, ai } = data;
   return <div className="space-y-4">
+    <MapRankings ranks={data.ranks} />
     {metrics.length > 0 && <div className="pl-panel grid grid-cols-2 divide-x divide-[#e2e9e5] py-4 sm:py-6">
       {metrics.map((metric, i) => <section className="min-w-0 space-y-1.5 px-3.5 text-[13px] only:col-span-2 sm:px-6 sm:text-sm" key={i}>
         <h2 className="font-medium">{metric.label}</h2>

@@ -21,6 +21,7 @@ export interface PulseData {
     previousDate?: string;
     // Maps uses a count of top-three grid points, Search uses organic position.
     points?: number;
+    grid?: import("./grids").RankGrid;
   }[];
   experts: { name: string; role?: string; features: number }[];
   opportunities: { title: string; outlet?: string; deadline?: string }[];
