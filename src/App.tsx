@@ -64,6 +64,7 @@ const EmailTemplates = lazy(() => import("./pages/admin/EmailTemplates"));
 const PromptTemplates = lazy(() => import("./pages/admin/PromptTemplates"));
 const DesignerWorkload = lazy(() => import("./pages/admin/DesignerWorkload"));
 const UserActivity = lazy(() => import("./pages/admin/UserActivity"));
+const Research = lazy(() => import("./pages/admin/Research"));
 const ExportData = lazy(() => import("./pages/admin/ExportData"));
 const BlogWriter = lazy(() => import("./pages/BlogWriter"));
 const ClientSuccessHub = lazy(() => import("./pages/ClientSuccessHub"));
@@ -153,6 +154,7 @@ const App = () => (
                       <Route path="/admin/designer-workload" element={<MainLayout><DesignerWorkload /></MainLayout>} />
                       <Route path="/admin/2fa-setup" element={<MainLayout><Admin2FASetup /></MainLayout>} />
                       <Route path="/admin/user-activity" element={<MainLayout><UserActivity /></MainLayout>} />
+                      <Route path="/admin/research" element={<MainLayout><Research /></MainLayout>} />
                       <Route path="/admin/export-data" element={<MainLayout><ExportData /></MainLayout>} />
                       <Route path="/website/form-submissions" element={<MainLayout><WebsiteFormSubmissions /></MainLayout>} />
                       <Route path="/website/comments" element={<MainLayout><SiteComments /></MainLayout>} />

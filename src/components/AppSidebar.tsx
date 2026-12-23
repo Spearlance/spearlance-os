@@ -734,6 +734,14 @@ export function AppSidebar() {
                           </SidebarMenuSubItem>
                           <SidebarMenuSubItem>
                             <SidebarMenuSubButton asChild>
+                              <NavLink to="/admin/research" end className={getNavClass}>
+                                <Telescope className="h-4 w-4" />
+                                <span>Research</span>
+                              </NavLink>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                          <SidebarMenuSubItem>
+                            <SidebarMenuSubButton asChild>
                               <NavLink to="/admin/export-data" end className={getNavClass}>
                                 <Download className="h-4 w-4" />
                                 <span>Export Data</span>
