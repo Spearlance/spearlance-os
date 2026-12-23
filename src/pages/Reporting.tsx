@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Copy, ExternalLink, Link2, Loader2, RefreshCw } from "lucide-react";
 import { ReportingDashboard, type ReportPayload } from "@/components/reporting/ReportingDashboard";
 import { ManageData } from "@/components/reporting/ManageData";
+import { SearchPerformanceTab } from "@/components/reporting/SearchPerformanceTab";
 import { SearchConsoleTab } from "@/components/reporting/gsc/SearchConsoleTab";
 import { GoogleAdsTab } from "@/components/reporting/ads/GoogleAdsTab";
 import { fetchReport, fetchShareLink, shareUrl, upsertShareLink, type ShareLink } from "@/lib/reportingApi";
@@ -102,7 +103,7 @@ export default function Reporting() {
         <div>
           <h1 className="text-2xl font-bold">Reporting</h1>
           <p className="text-sm text-muted-foreground">
-            Lead funnel and channel performance{selectedClient ? ` — ${selectedClient.name}` : ""}
+            Lead funnel and channel performance{selectedClient ? ` · ${selectedClient.name}` : ""}
           </p>
         </div>
         <Tabs value={range} onValueChange={setRange}>
@@ -123,9 +124,10 @@ export default function Reporting() {
 
       {selectedClient && (
         <Tabs value={section} onValueChange={setSection}>
-          <TabsList>
+          <TabsList className="flex h-auto w-fit max-w-full flex-wrap">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="seo">SEO</TabsTrigger>
+            <TabsTrigger value="search-performance">AI &amp; Bing</TabsTrigger>
             <TabsTrigger value="google-ads">Google Ads</TabsTrigger>
           </TabsList>
 
@@ -152,6 +154,18 @@ export default function Reporting() {
               websiteUrl={selectedClient.website_url}
               from={RANGES[range]().from}
               to={RANGES[range]().to}
+              canEdit={canEdit}
+            />
+          </TabsContent>
+
+          <TabsContent value="search-performance" className="mt-4">
+            <SearchPerformanceTab
+              key={selectedClient.id}
+              clientId={selectedClient.id}
+              clientName={selectedClient.name}
+              from={RANGES[range]().from}
+              to={RANGES[range]().to}
+              isAdmin={isAdmin}
               canEdit={canEdit}
             />
           </TabsContent>
@@ -209,7 +223,7 @@ export default function Reporting() {
                       <ExternalLink className="h-3.5 w-3.5 mr-1" /> Open
                     </Button>
                     <Button size="sm" variant="ghost" disabled={shareBusy}
-                      onClick={() => mutateShare({ rotate: true }, "Link rotated — old URL is now invalid")}>
+                      onClick={() => mutateShare({ rotate: true }, "Link rotated · old URL is now invalid")}>
                       <RefreshCw className="h-3.5 w-3.5 mr-1" /> Rotate
                     </Button>
                   </>
@@ -218,7 +232,7 @@ export default function Reporting() {
             </div>
             {share?.enabled && (
               <p className="text-xs text-muted-foreground break-all">
-                {shareUrl(share.token)} — anyone with this link can view this client's dashboard
+                {shareUrl(share.token)} · anyone with this link can view this client's dashboard
                 (no login). Rotate to invalidate the old URL.
               </p>
             )}
