@@ -217,6 +217,10 @@ function Pilot({ data, reload, refreshing }: { data: Snapshot; reload: () => voi
           {rounds.map(r => <option key={r} value={r}>Round {r}</option>)}
         </select>
       </div>
+      <p className="rounded-md border bg-muted/40 p-3 text-sm">
+        <strong>Coverage of names.</strong> The rates below use the saved answer text. Round 1 omitted separate tables and local business cards,
+        so some mentions may be missing. Starting in round 2, the collector retains those sections for a separate count.
+      </p>
       <p className={field}>Five businesses in each metro share ten unbranded questions per platform per round. Each business has equal weight. Scores include complete sets of ten answers only.
         Scored counts show measured businesses out of all qualified businesses in each group.</p>
       <Comparisons rows={qualified} />
@@ -303,4 +307,3 @@ export default function Research() {
   if (!query.data) return <Navigate to="/" replace />;
   return <Pilot data={query.data} reload={() => query.refetch()} refreshing={query.isFetching} />;
 }
-

@@ -1,3 +1,4 @@
+import {capture} from "./capture.ts";
 import {inspectSite} from './site.ts';
 const env=(k:string)=>Deno.env.get(k)||"";
 const token=env('SUPABASE_SERVICE_ROLE_KEY');
@@ -40,11 +41,11 @@ async function processOne(j:any) {
  if(j.kind==='profile')info=items.length?slim(items[0]):{};
  if(j.kind==='organic')info={items:items.filter((v:any)=>v.type==='organic').map((v:any)=>({url:v.url,title:v.title,description:v.description}))};
  if(ai){
-  const body=items.filter((v:any)=>v.type?.endsWith('_text')||v.type==='text');
-  const text=body.map((v:any)=>v.markdown||v.text).filter(Boolean).join('\n')||result.markdown||result.answer||'';
+  const saved=capture(result);
+  const text=saved.text;
   const sources=[...new Set([...(result.sources||[]),...items.flatMap((v:any)=>v.sources||[])].map((s:any)=>s.url).filter(Boolean))];
-  if(!text) return end('failed',cost,{types:items.map((v:any)=>v.type),fields:Object.keys(result)},'Empty answer',t.id);
-  info={text,sources,model:result.model||null,observed_at:result.datetime||new Date().toISOString()};
+  if(!text) return end('failed',cost,{...saved,sources,fields:Object.keys(result)},'Empty answer',t.id);
+  info={...saved,sources,model:result.model||null,observed_at:result.datetime||new Date().toISOString()};
  }
  return end('ready',cost,info,null,t.id);
 }
@@ -66,4 +67,5 @@ Deno.serve(async(req:Request)=>{
  EdgeRuntime.waitUntil(task);
  return Response.json({claimed:jobs.length});
 });
+
 
