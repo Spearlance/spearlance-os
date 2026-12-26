@@ -5,6 +5,10 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 vi.mock("@/hooks/useUserRole", () => ({ useUserRole: () => ({ role: null }) }));
 vi.mock("@/hooks/useBuyerQuestionMap", () => ({ useBuyerQuestionMap: vi.fn() }));
 
+vi.mock("@/hooks/useCustomerFitMap", () => ({
+  useCustomerFitMap: () => ({ data: [], isLoading: false, isError: false }),
+}));
+
 import { useBuyerQuestionMap } from "@/hooks/useBuyerQuestionMap";
 import { buildBuyerQuestionMap, type BuyerQuestionMapRaw, type QuestionRow } from "@/lib/fulfillment/buyerQuestionMap";
 import { BuyerQuestionMap } from "../buyer-questions/BuyerQuestionMap";
@@ -185,6 +189,30 @@ describe("BuyerQuestionMap", () => {
     );
     expect(count("unknown")).toBe("0");
     expect(count("unanswered")).toBe("1");
+  });
+
+  it("keeps Customer fit available before any questions are added", () => {
+    setup({ model: buildBuyerQuestionMap({ ...RAW, questions: [] }) });
+    const tab = screen.getByRole("tab", { name: "Customer fit" });
+    fireEvent.mouseDown(tab);
+    fireEvent.click(tab);
+    expect(screen.getByRole("region", { name: "Customer Fit Map" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add situation" })).not.toBeInTheDocument();
+  });
+
+  it("prepares briefs for gaps and separates unevaluated comparisons", () => {
+    setup({ model: buildBuyerQuestionMap(RAW) });
+    const tab = screen.getByRole("tab", { name: "Content plan" });
+    fireEvent.mouseDown(tab);
+    fireEvent.click(tab);
+    const plan = screen.getByRole("region", { name: "Verified Answer Content Plan" });
+    expect(within(plan).getByText("1 open · 2 awaiting a coverage check")).toBeInTheDocument();
+    expect(within(plan).getByRole("combobox", { name: /Format for Is metal/ })).toHaveValue("Comparison");
+    expect(within(plan).getByRole("button", { name: "Download briefs (1)" })).toBeEnabled();
+    fireEvent.change(within(plan).getByRole("combobox", { name: "Filter by format" }), { target: { value: "Comparison" } });
+    expect(within(plan).getByRole("button", { name: "Download briefs (0)" })).toBeDisabled();
+    fireEvent.click(within(plan).getByRole("button", { name: "Is metal better than shingles?" }));
+    expect(screen.getByRole("complementary", { name: "Question details" })).toHaveTextContent("Is metal better");
   });
 
   it("offers no create, edit or delete controls", () => {

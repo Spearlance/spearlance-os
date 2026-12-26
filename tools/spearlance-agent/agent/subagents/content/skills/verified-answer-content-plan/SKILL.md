@@ -1,6 +1,6 @@
 ---
 name: "verified-answer-content-plan"
-description: "After a question coverage audit, research sourced answers for the open questions, check legal claims against case law, sort answers into FAQ, page update or new blog, draft the blogs, and keep client questions separate."
+description: "After a question coverage audit, research sourced answers for the open questions, check legal claims against case law, plan honest comparisons and decision guides for FAQs, existing pages or new articles, draft the blogs, and keep client questions separate."
 ---
 
 # Verified Answer Content Plan
@@ -67,6 +67,18 @@ Give each verified answer one placement and a task ID.
 
 Show the split as counts and as a table: service, question, placement, task.
 
+## Step 5a: Plan honest comparisons and decision guides
+
+Apply this step to buyer questions about alternatives, suitability, budgets, timing, exclusions or when to wait. Record one format for each question alongside the placement from Step 5. A format can live in an FAQ, an existing page or a new article. Prefer the strongest existing page and combine overlapping questions into a single task.
+
+1. Read the Customer Fit Map for this client and the relevant service and market. Use an explicit question link when available. Treat unlinked scenarios as prompts for research. Keep unanswered questions separate from those still waiting for a coverage check. If you cannot access the map, request the relevant record or owner confirmation.
+2. Choose **Comparison** when the buyer is weighing specific options. Apply the same criteria to each. Compare suitability, scope, realistic cost and what it includes, timing, limitations and who should consider each option. Say when the alternative wins. Disclose the publisher's interest. Avoid self-awarded rankings.
+3. Choose **Decision guide** when the buyer needs to decide whether, when or whom to hire. Start with the buyer's situation. Explain who qualifies, who should look elsewhere and why. Include at least one realistic alternative, such as a smaller service, another provider, doing it yourself or waiting. Give the buyer a concrete next step.
+4. Place a dated primary source beside each material claim about each option. Use the same scope, market, unit, currency and period when comparing prices. Verify named competitors on their own current pages. If facts are unavailable, identify the type of provider instead. Never infer a missing price, lack of capability or endorsement.
+5. Record the owner's confirmation of the client's fit, exclusions, fees, project minimums and limitations. Label opinions as judgment. Keep unconfirmed facts and disputed claims out of drafts and list the exact questions holding up the decision. Hold release until the owner and any required professional have reviewed the recommendation.
+
+For each task, include the buyer question, service and market, format, placement and URL, options, who benefits from each, evidence and check dates, open owner questions, review status and next step. Include counts for comparisons and decision guides separately from placement counts. Do not count a proposed brief as a verified answer.
+
 ## Step 6: Draft the new articles
 
 1. Write only from verified sources. Short and accurate beats long and padded.
@@ -78,7 +90,7 @@ Show the split as counts and as a table: service, question, placement, task.
 
 1. Ask the question and nothing else. Never mention what is wrong, missing or conflicting on the site.
 2. Find the answer yourself first. Only ask what the client alone can answer.
-3. Group by firm details, fees, timing and how they work.
+3. Group by firm details, fees, timing, how they work, exclusions and alternatives.
 4. When a question gets resolved by research, take it off the list and turn it into a site fix.
 
 ## Step 8: Report and log
