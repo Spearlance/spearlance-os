@@ -92,6 +92,14 @@ Use these 5 intent categories for service businesses. Fill in `[service]` and `[
 2. Business/domain appears as a numbered citation in the response
 3. Check "Sources" section for the full citation list — most transparent of all platforms
 
+### Recommendation review in SpearlanceOS
+
+Open AI Visibility, then Answer reviews. Keep the original answer intact. Record mentions, links to the client's site and endorsements separately. Only count a first choice when the answer explicitly favors the client as its main recommendation. Review conflicting labels against the answer text.
+
+For each recommended provider, record the stated reason or write "No reason given." Distinguish the answer's words from your interpretation. Check claims against current first-party evidence. Compare the request with owner-confirmed service limits, exclusions, budgets and alternatives. Save the evidence and any correction. Leave unverified grades open. Use Customer fit in Buyer Questions to capture missing owner details.
+
+For priority questions aim for three independent samples of the same wording, platform, model, locale and market within the authorized collection budget. Keep branded prompts separate from discovery prompts. Report counts when sample sizes are small. Avoid blending saved reviews into earlier finalized reports.
+
 ### Documentation Table
 
 Run the same queries across all platforms. Capture:
@@ -525,6 +533,10 @@ This is the fastest path to closing a citation gap — reverse-engineer what wor
 
 ```
 ## AI Visibility — [Month YYYY]
+
+### Recommendation quality
+
+Report how many valid answers named, cited, recommended or gave first choice to the client, each divided by all valid answers. Report correct answers per fact-checked answer and fitting recommendations per graded recommendation. Include each denominator. Show missing grades as unscored. List competing providers with their stated reasons and supporting sources.
 
 ### Citation Status
 | Query | ChatGPT | Claude | Gemini | Perplexity | Change |

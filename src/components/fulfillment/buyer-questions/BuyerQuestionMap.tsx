@@ -20,11 +20,13 @@ import { BuyerQuestionDetail } from "./BuyerQuestionDetail";
 import { BuyerQuestionFilters } from "./BuyerQuestionFilters";
 import { BuyerQuestionMapView } from "./BuyerQuestionMapView";
 import { BuyerQuestionTable } from "./BuyerQuestionTable";
+import { CustomerFitMap } from "./CustomerFitMap";
+import { VerifiedAnswerPlan } from "./VerifiedAnswerPlan";
 
-type View = "map" | "table";
+type View = "map" | "table" | "fit" | "plan";
 
 /**
- * Buyer Question Map for one client. One query, one model; the map, the table
+ * Buyer Question Map for one client. The map, the table, the plan
  * and the detail panel all read it. Filters and the selected question live
  * here so switching view keeps both. People on the team can add and correct
  * questions and record answer coverage.
@@ -32,7 +34,7 @@ type View = "map" | "table";
 export function BuyerQuestionMap({ clientId }: { clientId: string | undefined }) {
   return (
     <EditScopeProvider clientId={clientId}>
-      <BuyerQuestionMapContent clientId={clientId} />
+      <BuyerQuestionMapContent key={clientId} clientId={clientId} />
     </EditScopeProvider>
   );
 }
@@ -49,8 +51,14 @@ function BuyerQuestionMapContent({ clientId }: { clientId: string | undefined })
   const toggleSelected = useCallback((id: string) => setSelectedId((current) => (current === id ? null : id)), []);
   const clearSelected = useCallback(() => setSelectedId(null), []);
 
-  if (isLoading) {
-    return (
+  const selected = selectedId ? (model?.questionById.get(selectedId) ?? null) : null;
+  const selectedHidden = !!selected && !filtered.includes(selected);
+
+  let panel;
+  if (view === "fit") {
+    panel = <TabsContent value="fit"><CustomerFitMap clientId={clientId} model={model} /></TabsContent>;
+  } else if (isLoading) {
+    panel = (
       <Card>
         <CardContent className="flex items-center gap-2 pt-6 text-sm text-muted-foreground" aria-busy="true">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -58,10 +66,8 @@ function BuyerQuestionMapContent({ clientId }: { clientId: string | undefined })
         </CardContent>
       </Card>
     );
-  }
-
-  if (isError || !model) {
-    return (
+  } else if (isError || !model) {
+    panel = (
       <Card>
         <CardContent className="space-y-3 pt-6 text-sm" role="alert">
           <p className="flex items-center gap-2 font-medium">
@@ -75,55 +81,35 @@ function BuyerQuestionMapContent({ clientId }: { clientId: string | undefined })
         </CardContent>
       </Card>
     );
-  }
-
-  if (model.total === 0) {
-    return (
-      <div className="space-y-3">
-        <Card>
-          <CardContent className="pt-6 text-sm text-muted-foreground">
-            No buyer questions recorded for this client yet.
-          </CardContent>
-        </Card>
-        <AddButton label="Add question" onClick={() => setAdding(true)} />
-        {adding && <BuyerQuestionForm model={model} onOpenChange={setAdding} />}
-      </div>
+  } else if (model.total === 0 && view !== "plan") {
+    panel = (
+      <Card>
+        <CardContent className="pt-6 text-sm text-muted-foreground">
+          No buyer questions recorded for this client yet.
+        </CardContent>
+      </Card>
     );
-  }
-
-  const selected = selectedId ? (model.questionById.get(selectedId) ?? null) : null;
-  const selectedHidden = !!selected && !filtered.includes(selected);
-
-  return (
-    <div className="space-y-4">
-      <section aria-label="Coverage summary" className="space-y-2">
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          {COVERAGE_STATES.map((state) => (
-            <li key={state} className="rounded-md border bg-card p-3" title={COVERAGE_DESCRIPTIONS[state]}>
-              <p className="text-2xl font-semibold tabular-nums leading-none" data-testid={`coverage-count-${state}`}>
-                {counts[state]}
-              </p>
-              <CoverageBadge state={state} className="mt-2" />
-            </li>
-          ))}
-        </ul>
-        <p className="text-xs text-muted-foreground">
-          {filtered.length === model.total
-            ? `${model.total} questions.`
-            : `Showing ${filtered.length} of ${model.total} questions.`}{" "}
-          "Not evaluated" means no evaluation is recorded; it is not counted as unanswered.
-        </p>
-      </section>
-
-      <Tabs value={view} onValueChange={(v) => setView(v as View)} className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <TabsList aria-label="View">
-            <TabsTrigger value="map">Map</TabsTrigger>
-            <TabsTrigger value="table">Table</TabsTrigger>
-          </TabsList>
-          <AddButton label="Add question" onClick={() => setAdding(true)} />
-        </div>
-        {adding && <BuyerQuestionForm model={model} onOpenChange={setAdding} />}
+  } else {
+    panel = (
+      <>
+        <section aria-label="Coverage summary" className="space-y-2">
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {COVERAGE_STATES.map((state) => (
+              <li key={state} className="rounded-md border bg-card p-3" title={COVERAGE_DESCRIPTIONS[state]}>
+                <p className="text-2xl font-semibold tabular-nums leading-none" data-testid={`coverage-count-${state}`}>
+                  {counts[state]}
+                </p>
+                <CoverageBadge state={state} className="mt-2" />
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">
+            {filtered.length === model.total
+              ? `${model.total} questions.`
+              : `Showing ${filtered.length} of ${model.total} questions.`}{" "}
+            "Not evaluated" means no evaluation is recorded; it is not counted as unanswered.
+          </p>
+        </section>
 
         <BuyerQuestionFilters model={model} filters={filters} onChange={setFilters} />
 
@@ -131,6 +117,15 @@ function BuyerQuestionMapContent({ clientId }: { clientId: string | undefined })
           <div className="min-w-0">
             <TabsContent value="map" className="mt-0">
               <BuyerQuestionMapView
+                model={model}
+                questions={filtered}
+                selectedId={selectedId}
+                onSelect={toggleSelected}
+              />
+            </TabsContent>
+            <TabsContent value="plan" className="mt-0">
+              <VerifiedAnswerPlan
+                clientId={clientId}
                 model={model}
                 questions={filtered}
                 selectedId={selectedId}
@@ -155,7 +150,23 @@ function BuyerQuestionMapContent({ clientId }: { clientId: string | undefined })
             />
           </aside>
         </div>
-      </Tabs>
-    </div>
+      </>
+    );
+  }
+
+  return (
+    <Tabs value={view} onValueChange={(v) => setView(v as View)} className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <TabsList aria-label="View" className="h-auto flex-wrap">
+          <TabsTrigger value="map">Map</TabsTrigger>
+          <TabsTrigger value="table">Table</TabsTrigger>
+          <TabsTrigger value="fit">Customer fit</TabsTrigger>
+          <TabsTrigger value="plan">Content plan</TabsTrigger>
+        </TabsList>
+        {model && !isError && view !== "fit" && <AddButton label="Add question" onClick={() => setAdding(true)} />}
+      </div>
+      {adding && model && !isError && <BuyerQuestionForm model={model} onOpenChange={setAdding} />}
+      {panel}
+    </Tabs>
   );
 }
