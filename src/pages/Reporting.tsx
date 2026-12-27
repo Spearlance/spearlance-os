@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { PulseSearch } from "@/components/reporting/PulseSearch";
 import { useClient } from "@/contexts/ClientContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -34,7 +36,17 @@ const RANGES: Record<string, () => { from: string; to: string }> = {
 export default function Reporting() {
   const { selectedClient } = useClient();
   const [range, setRange] = useState<string>("90d");
-  const [section, setSection] = useState<string>("overview");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState("overview");
+  const section = location.hash === "#pulse" ? "pulse" : tab;
+  const setSection = (next: string) => {
+    if (next !== "pulse") setTab(next);
+    if (next === "pulse" || section === "pulse") {
+      navigate({ pathname: location.pathname, search: location.search, hash: next === "pulse" ? "#pulse" : "" },
+        { replace: true, preventScrollReset: true });
+    }
+  };
   const [report, setReport] = useState<ReportPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -126,6 +138,7 @@ export default function Reporting() {
         <Tabs value={section} onValueChange={setSection}>
           <TabsList className="flex h-auto w-fit max-w-full flex-wrap">
             <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="pulse">Pulse</TabsTrigger>
             <TabsTrigger value="seo">SEO</TabsTrigger>
             <TabsTrigger value="search-performance">AI &amp; Bing</TabsTrigger>
             <TabsTrigger value="google-ads">Google Ads</TabsTrigger>
@@ -146,6 +159,15 @@ export default function Reporting() {
                 onChanged={load}
               />
             )}
+          </TabsContent>
+
+          <TabsContent value="pulse" className="mt-4">
+            <PulseSearch
+              key={selectedClient.id + range}
+              clientId={selectedClient.id}
+              clientName={selectedClient.name}
+              {...RANGES[range]()}
+            />
           </TabsContent>
 
           <TabsContent value="seo" className="mt-4">
@@ -181,7 +203,7 @@ export default function Reporting() {
         </Tabs>
       )}
 
-      {selectedClient && isAdmin && (
+      {selectedClient && isAdmin && section !== "pulse" && (
         <Card>
           <CardContent className="pt-5 pb-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
