@@ -18,8 +18,8 @@ for (const width of [320, 390, 768, 1440]) {
       await expect(nav.getByRole("button", { name, exact: true })).toHaveAttribute("aria-current", "page");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
-    await page.getByRole("group", { name: "Choose a result" }).getByRole("button", { name: /Evaluations booked/i }).click();
-    await expect(page.getByRole("figure", { name: "Evaluations booked" })).toBeVisible();
+    await page.getByRole("group", { name: "Choose a result" }).getByRole("button", { name: /Form submissions/i }).click();
+    await expect(page.getByRole("figure", { name: "Form submissions" })).toBeVisible();
     await page.getByRole("button", { name: "Answer question" }).click();
     await page.getByRole("textbox").fill("Practice answer");
     await page.getByRole("button", { name: "Finish demo reply" }).click();

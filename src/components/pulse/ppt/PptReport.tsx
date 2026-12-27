@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import type { PulseReport } from "@/lib/pulse/model";
 import { Logo, Mark } from "./Marks";
-import { Overview, date, type History, type Page } from "./Overview";
+import { Overview, date, type Page } from "./Overview";
 import { Results } from "./Results";
 import { Authority, Experts, Questions } from "./Strategy";
+import type { Insights } from "./insights";
 import "./ppt.css";
 
 const views = { Results, Questions, Authority, Experts };
@@ -11,7 +12,7 @@ const titles = { Results: "Your results", Questions: "Buyer questions", Authorit
 
 // Only use the approved projection from buildReport. Simulation state is local
 // to this component and exists exclusively on the sample route.
-export function PptReport({ report, demoHistory }: { report: PulseReport; demoHistory?: History }) {
+export function PptReport({ report, insights, sample = false }: { report: PulseReport; insights: Insights; sample?: boolean }) {
   const [current, setCurrent] = useState<Page>("Home");
   const [done, setDone] = useState<PulseReport["feed"]>([]);
   const top = useRef<HTMLHeadingElement>(null);
@@ -23,11 +24,13 @@ export function PptReport({ report, demoHistory }: { report: PulseReport; demoHi
   if (sections.includes("Experts") && (data.experts.length || data.opportunities.length)) tabs.push("Experts");
   const page = tabs.includes(current) ? current : "Home";
   const View = page === "Home" ? null : views[page];
-  function open(next: Page) {
+  function open(next: Page, section?: "maps" | "answers") {
     setCurrent(next);
     requestAnimationFrame(() => {
-      top.current?.focus({ preventScroll: true });
-      top.current?.closest(".ppt-root")?.scrollIntoView({ block: "start" });
+      const root = top.current?.closest(".ppt-root");
+      const dest = section ? root?.querySelector<HTMLElement>(section === "maps" ? ".pr-map-head" : ".pr-ai h2") : null;
+      (dest || top.current)?.focus({ preventScroll: true });
+      (dest || root)?.scrollIntoView({ block: "start" });
     });
   }
   return <div className="sl-system ppt-root">
@@ -39,7 +42,7 @@ export function PptReport({ report, demoHistory }: { report: PulseReport; demoHi
             <Mark name={tab} size={19} />{tab}
           </button>)}
         </nav>
-        <div className="ppt-id">{demoHistory && <span>Sample data</span>}<b aria-hidden>PPT</b></div>
+        <div className="ppt-id"><span>{sample ? "Sample data" : "Private preview"}</span><b aria-hidden>PPT</b></div>
       </div>
     </header>
     <div className="ppt-wrap">
@@ -47,13 +50,13 @@ export function PptReport({ report, demoHistory }: { report: PulseReport; demoHi
         <h1 ref={top} tabIndex={-1}>{page === "Home" ? name : titles[page]}</h1>
         <p>{page === "Home" ? "Updated " + date(report.asOf) : name}</p>
       </div>
-      {View ? <View data={data} /> :
+      {View ? <View data={data} insights={insights} /> :
         <Overview report={{ ...report, feed: report.feed.filter(entry => !done.includes(entry)) }}
-          history={demoHistory} open={open} answered={done.length > 0}
-          complete={demoHistory ? entry => setDone(prev => [...prev, entry]) : undefined} />}
+          insights={insights} open={open} answered={done.length > 0}
+          complete={sample ? entry => setDone(prev => [...prev, entry]) : undefined} />}
       <footer className="ppt-footer">
         <span>Pulse by <strong>Spearlance</strong></span>
-        {demoHistory && <span>Sample data · No replies are sent</span>}
+        <span>{sample ? "Sample data · No replies are sent" : "Private snapshot · " + date(report.asOf)}</span>
       </footer>
     </div>
   </div>;

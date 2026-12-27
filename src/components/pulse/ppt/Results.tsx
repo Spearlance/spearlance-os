@@ -1,7 +1,9 @@
 import { useState, type KeyboardEvent } from "react";
 import { checkedGrid, type RankGrid } from "@/lib/pulse/grids";
 import type { PulseData } from "@/lib/pulse/types";
-import { Button, CountChange, Panel } from "@/design/Primitives";
+import { Button, Panel } from "@/design/Primitives";
+import { Answers, Outcomes, Pages, Ratings, Traffic } from "./Channels";
+import { pct, type Insights } from "./insights";
 import "./results.css";
 
 type Rank = PulseData["ranks"][number];
@@ -17,31 +19,6 @@ function RankChange({ amount }: { amount?: number }) {
     aria-label={(amount > 0 ? "Up " : "Down ") + format(Math.abs(amount))}>
     {amount > 0 ? "↑" : "↓"} {format(Math.abs(amount))}
   </strong>;
-}
-
-function Outcomes({ metrics, ai }: Pick<PulseData, "metrics" | "ai">) {
-  const share = ai && ai.checks > 0 ? Math.round(100 * ai.mentions / ai.checks) : null;
-  if (!metrics.length && share == null) return null;
-  return <Panel label="Performance summary" className="pr-outcomes">
-    {metrics.map(({ value, previous, label, period }, i) => <div key={i}>
-      <h2>{label}</h2>
-      <p className="pr-number">{format(value)}</p>
-      {previous != null && <p><CountChange value={value} previous={previous} /> from {format(previous)}</p>}
-      <small>{period}</small>
-    </div>)}
-    {ai && share != null && <div>
-      <h2>AI visibility</h2>
-      <p className="pr-number">{share}%
-        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 36 36" fill="none" strokeWidth="4">
-          <circle cx="18" cy="18" r="15" stroke="var(--sl-line)" />
-          <circle cx="18" cy="18" r="15" stroke="var(--sl-accent)" pathLength="100"
-            strokeDasharray={share + " 100"} transform="rotate(-90 18 18)" />
-        </svg>
-      </p>
-      <p>{format(ai.mentions)} of {format(ai.checks)} AI {ai.checks === 1 ? "answer" : "answers"} mentioned you</p>
-      <small>{ai.period}</small>
-    </div>}
-  </Panel>;
 }
 
 const bands = ["1–3", "4–10", "11–20", "21+", "Not found"];
@@ -66,8 +43,8 @@ function RankPoints({ grid }: { grid: RankGrid }) {
 
   return <div className="pr-chart">
     <div className="pr-scroller">
-      <div className="pr-dots" role="group" aria-label="Ranking points. Use arrow keys to inspect each point."
-        style={{ gridTemplateColumns: `repeat(${cols}, minmax(44px, 62px))`, minWidth: cols * 44 }}>
+      <div className="pr-dots" data-wide={cols>6} role="group" aria-label="Ranking points. Use arrow keys to inspect each point."
+        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: cols * 26, maxWidth: cols * 58 }}>
         {cells.map(([lat, lng, rank], i) => <button type="button" key={i}
           tabIndex={i === (selected ?? 0) ? 0 : -1} aria-pressed={i === selected}
           aria-label={`Point ${i + 1}, ${rankLabel(rank)}, ${lat}, ${lng}`}
@@ -93,9 +70,16 @@ function Maps({ rows }: { rows: Rank[] }) {
   const locations = [...new Set(rows.map(r => r.location))].sort();
   const terms = rows.filter(r => r.location === row.location);
   const grid = checkedGrid(row.grid, row.points, row.current);
-  return <Panel label="Google Maps rankings" className={"pr-maps" + (grid ? " pr-split" : "")}>
-    <div className="pr-controls">
+  const total = rows.reduce((n, r) => n + (r.points || 0), 0);
+  const hits = rows.reduce((n, r) => n + r.current, 0);
+  return <Panel label="Google Maps rankings" className="pr-maps">
+    <header className="pr-map-head" tabIndex={-1}>
       <h2 className="sl-title">Google Maps rankings</h2>
+      <p><b>{pct(hits, total)} in the top 3</b> · {hits} of {total} checks across {rows.length} grids</p>
+      <small>{date(rows[rows.length - 1].date)}{row && rows[0].date !== rows[rows.length - 1].date && " to " + date(rows[0].date)} · Each point counts once per scan. Larger grids carry more weight.</small>
+    </header>
+    <div className={grid ? "pr-split" : ""}>
+    <div className="pr-controls">
       <label>Location
         <select value={row.location} onChange={e => {
           const matches = rows.filter(r => r.location === e.target.value);
@@ -114,13 +98,14 @@ function Maps({ rows }: { rows: Rank[] }) {
       <div aria-live="polite" className="pr-share">
         <p className="pr-number">{Math.round(100 * row.current / row.points)}% <span>in the top 3</span></p>
         <p>You ranked in the top three at <b>{row.current} of {row.points}</b> points
-          {grid && <> and first at <b>{grid.cells.filter(c => c[2] === 1).length}</b></>}.</p>
+          {grid && <> and ranked first at <b>{grid.cells.filter(c => c[2] === 1).length}</b></>}.</p>
         <small>{date(row.date)}{row.previous != null && <> · Previously {row.previous} in the top 3
           {row.previousDate && " on " + date(row.previousDate)}</>}</small>
         {!grid && <p className="sl-note">Only a summary is available for this scan.</p>}
       </div>
     </div>
     {grid && <RankPoints grid={grid} key={rows.indexOf(row)} />}
+    </div>
   </Panel>;
 }
 
@@ -152,14 +137,21 @@ function Organic({ rows }: { rows: Rank[] }) {
   </Panel>;
 }
 
-export function Results({ data }: { data: PulseData }) {
+export function Results({ data, insights }: { data: PulseData; insights: Insights }) {
   const maps = data.ranks.filter(r => r.channel === "Maps" && r.points && r.points > 0).sort((a, b) =>
     b.date.localeCompare(a.date) || a.location.localeCompare(b.location) || a.keyword.localeCompare(b.keyword));
   const organic = data.ranks.filter(r => r.channel === "Search");
   return <div className="pr-results">
-    <Outcomes metrics={data.metrics} ai={data.ai} />
+    <Outcomes data={data} insights={insights} />
+    <Answers data={data} insights={insights} />
+    <Traffic insights={insights} />
     {maps.length > 0 && <Maps rows={maps} />}
     {organic.length > 0 && <Organic rows={organic} />}
-    {!maps.length && !organic.length && <p className="sl-note">No ranking checks are available yet.</p>}
+    <Ratings insights={insights} />
+    <Pages pages={insights.search?.pages} />
+    {!!insights.missing.length && <details className="sl-panel pr-missing"><summary>What’s missing from these results?</summary>
+      <p>We don’t have reliable data for the following measures in this snapshot.</p>
+      <ul>{insights.missing.map(item => <li key={item}>{item}</li>)}</ul>
+    </details>}
   </div>;
 }

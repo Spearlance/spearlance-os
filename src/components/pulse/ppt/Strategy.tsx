@@ -106,6 +106,10 @@ type Row = PulseData["authority"][number];
 function SourceDial({ rows }: { rows: Row[] }) {
   const total = rows.filter(r => r.verified).length;
   const size = rows.length;
+  if (total === size) return <div className="ps-verified">
+    <p className="ps-big">{total} <span>source checks</span></p>
+    <p className="sl-note">Showing verified records only. This list includes checks by AI.</p>
+  </div>;
   return <div className="ps-dial">
     <svg aria-hidden viewBox="0 0 200 200">
       <circle cx="100" cy="100" r="87" pathLength="100" fill="none" stroke="var(--sl-line)" strokeWidth="12" />
@@ -145,7 +149,7 @@ export function Authority({ data }: Props) {
           const items = rows.filter(r => r.group === name);
           return <button type="button" key={name} aria-pressed={name === group}
             onClick={() => { choose(name === group ? "" : name); show(pageSize); }}>
-            {name}<b>{items.filter(r => r.verified).length} / {items.length}</b>
+            {name}<b>{items.every(r => r.verified) ? items.length : items.filter(r => r.verified).length + " / " + items.length}</b>
           </button>;
         })}
       </div>
@@ -153,9 +157,9 @@ export function Authority({ data }: Props) {
     <section className="sl-panel ps-box" aria-label="Authority sources">
       <div className="ps-tools">
         <Search label="Search sources" value={search} change={v => { find(v); show(pageSize); }} />
-        <select aria-label="Verification" value={status} onChange={e => { filter(e.target.value); show(pageSize); }}>
+        {data.authority.some(r => !r.verified) && <select aria-label="Verification" value={status} onChange={e => { filter(e.target.value); show(pageSize); }}>
           <option value="">All statuses</option><option value="verified">Verified</option><option value="review">Needs review</option>
-        </select>
+        </select>}
       </div>
       <Count label="source" count={matches.length} clear={search || status || owner || group ? clear : undefined} />
       {matches.slice(0, limit).map((row, i) => <div className="ps-line" key={i}>

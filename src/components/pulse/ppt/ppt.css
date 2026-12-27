@@ -138,3 +138,46 @@
   .ppt-selector button { gap: 9px; font-size: 13px; }
   .ppt-selector b { margin-left: auto; }
 }
+.ppt-highlight .ppt-for { padding-right: 0; }
+.ppt-highlight h2 { font-size: clamp(40px, 4vw, 54px); line-height: 1; margin-bottom: 13px; letter-spacing: -.065em; }
+.ppt-highlight p { line-height: 1.6; font-size: 16px; text-wrap: pretty; }
+.ppt-proof { display: grid; place-items: center; background: #fbefdb; color: #91580c; height: 40px; width: 40px; border-radius: 50%; }
+.ppt-plot { grid-template-columns: minmax(0, .85fr) minmax(0, 1.18fr); padding-block: 4px 20px; }
+.ppt-value { font-size: clamp(45px, 4.8vw, 62px); gap: 10px; }
+.ppt-value[data-long=true] { font-size: clamp(39px, 4.2vw, 54px); }
+.ppt-weeks { min-width: 0; }
+.ppt-weeks .sl-trend { height: 117px; margin: 40px 24px 43px; }
+.ppt-weeks p { text-align: center; font-size: 12px; color: var(--sl-axis); }
+.ppt-weeks .sl-point small { font-size: 11px; }
+.ppt-selector { justify-content: space-between; gap: 6px; }
+.ppt-selector button { gap: 6px; }
+.ppt-selector b { font-size: 14px; }
+.ppt-outcome .sl-point strong { white-space: nowrap; }
+@media (min-width: 831px) and (max-width: 1110px), (max-width: 680px) {
+  .ppt-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .ppt-selector button { flex-wrap: wrap; align-content: center; justify-content: center; min-height: 66px; font-size: 12px; gap: 3px; }
+  .ppt-selector b { width: 100%; text-align: center; margin: 0; }
+  .ppt-selector i { display: none; }
+  .ppt-selector button[aria-pressed=true] { color: var(--sl-chart); }
+  .ppt-weeks .sl-point:nth-of-type(even) small { display: none; }
+  .ppt-weeks .sl-point:last-child small { display: block; }
+  .ppt-weeks .sl-point:nth-last-child(2) small { display: none; }
+  .ppt-value .sl-change { font-size: 12px; }
+}
+@media(max-width:545px) {
+  .ppt-plot { padding: 10px 0 12px; }
+  .ppt-weeks .sl-trend { height: 88px; margin: 26px 16px 36px; }
+  .ppt-plot br { display: none; }
+  .ppt-proof { width: 32px; height: 32px; }
+  .ppt-plot p { font-size: 12px; }
+  .ppt-selector button { text-align: center; }
+  .ppt-selector { align-items: start; }
+  .ppt-weeks .sl-point { width: 14%; }
+}
+.ppt-plot p { text-wrap: pretty; }
+.ppt-selector button span { line-height: 1.25; }
+.pr-map-head, .pr-ai h2 { scroll-margin-top: 28px; outline: none; }
+@media (min-width: 831px) and (max-width: 1110px), (max-width: 680px) {
+  .ppt-selector button span { width: 100%; min-height: 2.5em; display: grid; place-items: end center; }
+  .ppt-selector button { display: grid; grid-template-rows: 2.5em auto; }
+}

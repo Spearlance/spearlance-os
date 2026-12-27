@@ -36,7 +36,7 @@ export function Trend({ points, label }: { points: Observation[]; label: string 
         onFocus={() => setActive(i)} onBlur={() => setActive(null)}
         onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}
         onClick={() => setActive(i)} onKeyDown={e => { if (e.key === "Escape") setActive(null); }}>
-        <span style={{ top: y + "%" }}>{i === active && <strong>{value}</strong>}</span>
+        <span style={{ top: y + "%" }}>{i === active && <strong>{value.toLocaleString("en-US")}</strong>}</span>
         <small>{date}</small>
       </button>)}
   </figure>;

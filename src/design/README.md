@@ -22,6 +22,8 @@ Wrap a surface in `.sl-system` and import `@/design/system.css` (also imported b
 
 ## PPT pilot
 
-Open /pulse/demo in development or on a Vercel preview. It uses the PPT sample projection and a fictional six-month history. Replies stay in memory. The report consumes only buildReport output, with the same approved section choices as the pilot. Public reports, request links, client data collection, and delivery stay on the existing paths. The preview uses Inter from the current app font stack with a local Geist preference.
+Open /pulse/demo in development or on a Vercel preview. It uses the PPT sample projection and eight illustrative weeks of Google clicks, impressions and website form counts. Replies stay in memory. The report consumes only buildReport output, with the same approved section choices as the pilot. Public reports, request links, client data collection, and delivery stay on the existing paths. The preview uses Inter from the current app font stack with a local Geist preference.
+
+The home chart checks each four-week sum against its displayed total. Only show a comparison for complete adjacent periods. Keep the Google AI Search report separate from general search traffic. Use the client projection of measured answers, excluding empty or unreviewed results. Include referral coverage dates and distinguish requests by crawlers from human visits. The preview accepts aggregate Insights. Keep private snapshots out of the public source tree and demo bundle.
 
 The source list groups direct connections by owner. The ranking grid shows the measured cells with coordinates. The original geographic map and graph canvas remain available in the existing report. Compare the two treatments before adopting either across other clients.
