@@ -131,3 +131,10 @@
   .ppt-count { font-size: 17px; }
   .ppt-count span { display: block; font-size: 12px; }
 }
+.ppt-selector b, .ppt-count { white-space: nowrap; }
+.ppt-selector i { flex-shrink: 0; }
+@media (max-width: 374px) {
+  .ppt-selector { grid-template-columns: 1fr; gap: 0; padding-top: 4px; }
+  .ppt-selector button { gap: 9px; font-size: 13px; }
+  .ppt-selector b { margin-left: auto; }
+}
