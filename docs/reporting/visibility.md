@@ -18,3 +18,4 @@ Review search_tasks grouped by state, kind and last_error. Inspect search_charge
 
 Run node --experimental-strip-types --test supabase/functions/visibility-collector/extract.test.ts and the Pulse Vitest suite. The Eve SQL regression test is read only. A period without comparable observations is insufficient to infer a gain or loss.
 
+After the first run, a review of bare source domains, aliases and numbered recommendations produced corrected labels for the December 26 sample. The raw provider observations and original tags stay intact. Reporting reads pulse_private.measured_answers and pulse_private.measured_brands, which prefer reviewed_brands in task insights where present. Direct exports from the original tables still show the first-pass labels. Both views are private. A position in a numbered list counts as an endorsement only with supporting language.

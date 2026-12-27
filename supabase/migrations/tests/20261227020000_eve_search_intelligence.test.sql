@@ -22,11 +22,24 @@ begin
     raise exception 'Overview must both enforce access and include Eve results';
   end if;
 
+  if has_table_privilege('anon','pulse_private.measured_answers','select')
+     or has_table_privilege('authenticated','pulse_private.measured_answers','select')
+     or has_table_privilege('anon','pulse_private.measured_brands','select')
+     or has_table_privilege('authenticated','pulse_private.measured_brands','select') then
+    raise exception 'Private report views must stay internal';
+  end if;
+  if exists(select 1 from pulse_private.measured_answers o
+      where o.data_source='dataforseo_queue' and o.client_mention is distinct from
+        exists(select 1 from pulse_private.measured_brands b where b.client_id=o.client_id
+               and b.observation_id=o.id and b.client_mention)) then
+    raise exception 'Review labels and observation counts disagree';
+  end if;
+
   if public.eve_search_intelligence(null) is not null then
     raise exception 'No tenant supplied';
   end if;
   select o.client_id, max(o.snapshot_date) into target,window_end
-    from public.ai_query_observations o
+    from pulse_private.measured_answers o
     where public.has_fulfillment_module(o.client_id,'ai_visibility')
     group by o.client_id order by count(*) desc limit 1;
   if target is null then
@@ -44,7 +57,7 @@ begin
     raise exception 'Unexpected data outside the valid reporting period';
   end if;
   result:=public.eve_search_intelligence(target,window_end-179,window_end,'chatgpt');
-  select count(*) into records from public.ai_query_observations o
+  select count(*) into records from pulse_private.measured_answers o
     where o.client_id=target and o.ai_platform='chatgpt' and o.response_status='ok'
       and o.snapshot_date between window_end-179 and window_end and o.client_mention;
   select coalesce(sum((e->>'answers')::bigint),0) into classified
@@ -55,7 +68,7 @@ begin
   if exists (
     select 1 from jsonb_array_elements(result->'sources_in_answers_missing_client') e
     where not exists (
-      select 1 from public.ai_query_observations o
+      select 1 from pulse_private.measured_answers o
       where o.client_id=target and o.id=(e->>'observation_id')::uuid and not o.client_mention
         and o.ai_platform='chatgpt' and o.response_status='ok'
         and o.snapshot_date between window_end-179 and window_end
