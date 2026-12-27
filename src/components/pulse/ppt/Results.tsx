@@ -1,9 +1,10 @@
-import { useState, type KeyboardEvent } from "react";
-import { checkedGrid, type RankGrid } from "@/lib/pulse/grids";
+import { useState } from "react";
+import { checkedGrid } from "@/lib/pulse/grids";
 import type { PulseData } from "@/lib/pulse/types";
 import { Button, Panel } from "@/design/Primitives";
 import { Answers, Outcomes, Pages, Ratings, Traffic } from "./Channels";
 import { pct, type Insights } from "./insights";
+import { RankPoints } from "./StreetMap";
 import "./results.css";
 
 type Rank = PulseData["ranks"][number];
@@ -21,51 +22,9 @@ function RankChange({ amount }: { amount?: number }) {
   </strong>;
 }
 
-const bands = ["1–3", "4–10", "11–20", "21+", "Not found"];
-const band = (n: number | null) => n == null ? 4 : n <= 3 ? 0 : n <= 10 ? 1 : n <= 20 ? 2 : 3;
-const rankLabel = (n: number | null) => n == null ? "Not found" : "Rank #" + n;
-
-function RankPoints({ grid }: { grid: RankGrid }) {
-  const { cells, cols } = grid;
-  const [selected, select] = useState<number>();
-  const point = selected == null ? null : cells[selected];
-
-  // One tab stop, even for a 15 × 15 grid. Each move inspects the next point.
-  function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols };
-    if (!(event.key in step)) return;
-    event.preventDefault();
-    const next = index + step[event.key];
-    if (!cells[next]) return;
-    select(next);
-    (event.currentTarget.parentElement?.children[next] as HTMLButtonElement)?.focus();
-  }
-
-  return <div className="pr-chart">
-    <div className="pr-scroller">
-      <div className="pr-dots" data-wide={cols>6} role="group" aria-label="Ranking points. Use arrow keys to inspect each point."
-        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: cols * 26, maxWidth: cols * 58 }}>
-        {cells.map(([lat, lng, rank], i) => <button type="button" key={i}
-          tabIndex={i === (selected ?? 0) ? 0 : -1} aria-pressed={i === selected}
-          aria-label={`Point ${i + 1}, ${rankLabel(rank)}, ${lat}, ${lng}`}
-          onClick={() => select(i)} onKeyDown={e => move(e, i)}>
-          <span data-band={band(rank)}>{rank ?? "×"}</span>
-        </button>)}
-      </div>
-    </div>
-    <div className="pr-legend">
-      {bands.map((label, i) => cells.some(c => band(c[2]) === i) &&
-        <span key={i}><i data-band={i} />{label}</span>)}
-    </div>
-    <p aria-live="polite">{point
-      ? `${rankLabel(point[2])} · ${point[0].toFixed(3)}°, ${point[1].toFixed(3)}°`
-      : "Select a point to see its coordinates."}</p>
-  </div>;
-}
-
 function Maps({ rows }: { rows: Rank[] }) {
   const [choice, choose] = useState<Rank>();
-  const row = choice && rows.includes(choice) ? choice : rows[0];
+  const row = rows.find(r => r.keyword === choice?.keyword && r.location === choice?.location) || rows[0];
   if (!row?.points) return null;
   const locations = [...new Set(rows.map(r => r.location))].sort();
   const terms = rows.filter(r => r.location === row.location);
@@ -104,7 +63,7 @@ function Maps({ rows }: { rows: Rank[] }) {
         {!grid && <p className="sl-note">Only a summary is available for this scan.</p>}
       </div>
     </div>
-    {grid && <RankPoints grid={grid} key={rows.indexOf(row)} />}
+    {grid && <RankPoints grid={grid} name={row.location + " · " + row.keyword} key={rows.indexOf(row)} />}
     </div>
   </Panel>;
 }
@@ -150,7 +109,7 @@ export function Results({ data, insights }: { data: PulseData; insights: Insight
     <Ratings insights={insights} />
     <Pages pages={insights.search?.pages} />
     {!!insights.missing.length && <details className="sl-panel pr-missing"><summary>What’s missing from these results?</summary>
-      <p>We don’t have reliable data for the following measures in this snapshot.</p>
+      <p>These measures have limited or missing data.</p>
       <ul>{insights.missing.map(item => <li key={item}>{item}</li>)}</ul>
     </details>}
   </div>;

@@ -1,3 +1,6 @@
+import { useSearchParams } from "react-router-dom";
+import { PptReport } from "@/components/pulse/ppt/PptReport";
+import { fetchLivePulse } from "@/lib/pulse/live";
 import { useState } from "react";
 import { PulseSearch } from "@/components/reporting/PulseSearch";
 import { useQuery } from "@tanstack/react-query";
@@ -9,6 +12,45 @@ import { sampleData, sampleSettings } from "@/lib/pulse/sample";
 import { PulseStudio } from "@/components/pulse/PulseStudio";
 
 export default function Pulse() {
+  const { selectedClient: client, loading } = useClient();
+  const { isAdmin, isLoading } = useUserRole();
+  const [params] = useSearchParams();
+  if (loading || isLoading) return <p>Checking access…</p>;
+  if (!isAdmin) return <p>Only administrators can manage Pulse.</p>;
+  if (!client?.id || client.status !== "active" || client.access_locked) {
+    return <p>Select an active, unlocked client to open Pulse.</p>;
+  }
+  if (params.get("studio") === "1" || (client.name === "PPT4Kids · Pulse demo" && !client.website_url)) {
+    return <PilotStudio key={client.id} />;
+  }
+  return <LivePulse key={client.id} id={client.id} />;
+}
+
+function LivePulse({ id }: { id: string }) {
+  const query = useQuery({
+    queryKey: ["pulse-live", id], queryFn: () => fetchLivePulse(id),
+    staleTime: 0, gcTime: 0, retry: false, refetchOnMount: "always",
+    refetchOnWindowFocus: true, refetchInterval: 15 * 60 * 1000,
+  });
+  const refresh = <button type="button" className="font-medium underline underline-offset-4"
+    disabled={query.isFetching} onClick={() => query.refetch()}>
+    {query.isFetching ? "Checking…" : "Refresh"}
+  </button>;
+  if (query.isError) return <p role="alert">Couldn’t read this client’s active services. {refresh}</p>;
+  if (query.isPending) return <p role="status">Reading SpearlanceOS…</p>;
+  if (!query.data) return <p>Pulse is unavailable for this client. {refresh}</p>;
+  const { report, insights } = query.data;
+  return <section className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 text-sm">
+      <span>Admin preview · Read only · Checked {new Date(report.asOf).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
+      {refresh}
+    </div>
+    <PptReport report={report} insights={insights} live />
+  </section>;
+}
+
+// Snapshot approval and delivery stay separate from automatic client reads.
+function PilotStudio() {
   const [inspect, setInspect] = useState(false);
   const { selectedClient: client, loading } = useClient();
   const { isAdmin, isLoading } = useUserRole();

@@ -116,3 +116,5 @@
   .ps-box .ps-big { margin-top: 10px; font-size: 34px; }
 }
 @media (max-width: 365px) { .ps-menu { grid-template-columns: 1fr; } }
+.ps-sources { outline: none; scroll-margin-top: 18px; }
+.ps-sources h2.sl-title { margin-bottom: 14px; }

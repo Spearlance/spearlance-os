@@ -8,17 +8,17 @@ import type { Insights } from "./insights";
 import "./ppt.css";
 
 const views = { Results, Questions, Authority, Experts };
-const titles = { Results: "Your results", Questions: "Buyer questions", Authority: "Authority sources", Experts: "Your experts" };
+const titles = { Results: "Your results", Questions: "Buyer questions", Authority: "Business Authority Map", Experts: "Your experts" };
 
 // Only use the approved projection from buildReport. Simulation state is local
 // to this component and exists exclusively on the sample route.
-export function PptReport({ report, insights, sample = false }: { report: PulseReport; insights: Insights; sample?: boolean }) {
+export function PptReport({ report, insights, sample = false, live = false }: { report: PulseReport; insights: Insights; sample?: boolean; live?: boolean }) {
   const [current, setCurrent] = useState<Page>("Home");
   const [done, setDone] = useState<PulseReport["feed"]>([]);
   const top = useRef<HTMLHeadingElement>(null);
   const { data, sections, name } = report;
   const tabs: Page[] = ["Home"];
-  if (sections.includes("Performance") && (data.ranks.length || data.metrics.length || data.ai?.checks)) tabs.push("Results");
+  if (sections.includes("Performance") && (data.ranks.length || data.metrics.length || data.ai?.checks || insights.referrals || insights.reviews?.length)) tabs.push("Results");
   if (sections.includes("Strategy") && data.questions.length) tabs.push("Questions");
   if (sections.includes("Strategy") && (data.authority.length || data.graph?.nodes.length)) tabs.push("Authority");
   if (sections.includes("Experts") && (data.experts.length || data.opportunities.length)) tabs.push("Experts");
@@ -33,7 +33,7 @@ export function PptReport({ report, insights, sample = false }: { report: PulseR
       (dest || root)?.scrollIntoView({ block: "start" });
     });
   }
-  return <div className="sl-system ppt-root">
+  return <div className="sl-system ppt-root" data-live={live}>
     <header className="ppt-header">
       <div className="ppt-wrap ppt-bar">
         <button aria-label="Pulse home" onClick={() => open("Home")}><Logo /></button>
@@ -42,21 +42,21 @@ export function PptReport({ report, insights, sample = false }: { report: PulseR
             <Mark name={tab} size={19} />{tab}
           </button>)}
         </nav>
-        <div className="ppt-id"><span>{sample ? "Sample data" : "Private preview"}</span><b aria-hidden>PPT</b></div>
+        <div className="ppt-id"><span>{sample ? "Sample data" : live ? "SpearlanceOS" : "Private preview"}</span><b aria-hidden>{live ? name.trim().split(/\s+/).slice(0,3).map(w => w[0]).join("").toUpperCase() : "PPT"}</b></div>
       </div>
     </header>
     <div className="ppt-wrap">
       <div className="ppt-heading">
         <h1 ref={top} tabIndex={-1}>{page === "Home" ? name : titles[page]}</h1>
-        <p>{page === "Home" ? "Updated " + date(report.asOf) : name}</p>
+        <p>{page === "Home" ? (live ? "Checked " : "Updated ") + date(report.asOf) : name}</p>
       </div>
       {View ? <View data={data} insights={insights} /> :
         <Overview report={{ ...report, feed: report.feed.filter(entry => !done.includes(entry)) }}
-          insights={insights} open={open} answered={done.length > 0}
+          insights={insights} live={live} open={open} answered={done.length > 0}
           complete={sample ? entry => setDone(prev => [...prev, entry]) : undefined} />}
       <footer className="ppt-footer">
         <span>Pulse by <strong>Spearlance</strong></span>
-        <span>{sample ? "Sample data · No replies are sent" : "Private snapshot · " + date(report.asOf)}</span>
+        <span>{sample ? "Sample data · No replies are sent" : live ? "SpearlanceOS · Admin preview" : "Private snapshot · " + date(report.asOf)}</span>
       </footer>
     </div>
   </div>;

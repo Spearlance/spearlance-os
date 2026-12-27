@@ -88,7 +88,7 @@ function Request({ requests, complete, answered }: { requests: Entry[]; complete
   </section>;
 }
 
-function Discovery({ report, open }: { report: PulseReport; open: Navigate }) {
+function Discovery({ report, open, live }: { report: PulseReport; open: Navigate; live: boolean }) {
   const { ai, questions, authority, ranks } = report.data;
   const scans = ranks.filter(r => r.channel === "Maps" && r.points);
   const checks = scans.reduce((n, r) => n + (r.points || 0), 0);
@@ -96,7 +96,7 @@ function Discovery({ report, open }: { report: PulseReport; open: Navigate }) {
   const rows: { title: string; detail: string; count: number; total: number; page: Page; color: string }[] = [];
   if (checks) rows.push({ title: "Google Maps", detail: `Top 3 across ${scans.length} local ranking grids`,
     count: hits, total: checks, page: "Results", color: "#14865a" });
-  if (ai?.checks) rows.push({ title: "AI visibility", detail: "Answers that mentioned your practice",
+  if (ai?.checks) rows.push({ title: "AI visibility", detail: live ? "Answers that mentioned your business" : "Answers that mentioned your practice",
     count: ai.mentions, total: ai.checks, page: "Results", color: "#8061ce" });
   if (questions.length) rows.push({ title: "Buyer questions", detail: "Questions your website fully answers",
     count: questions.filter(q => q.coverage === "adequate").length, total: questions.length, page: "Questions", color: "#3675c5" });
@@ -104,7 +104,7 @@ function Discovery({ report, open }: { report: PulseReport; open: Navigate }) {
     count: authority.filter(a => a.verified).length, total: authority.length, page: "Authority", color: "#b27117" });
   if (!rows.length) return null;
   return <Panel className="ppt-discovery">
-    <h2 className="sl-title">How families find you</h2>
+    <h2 className="sl-title">{live ? "How people find you" : "How families find you"}</h2>
     {rows.map(({ title, detail, count, total, page, color }) =>
       <button key={title} onClick={() => open(page, title === "Google Maps" ? "maps" : title === "AI visibility" ? "answers" : undefined)}>
         {page === "Authority" ? <span className="ppt-proof"><Mark name="Authority" size={22} /></span> : <svg aria-hidden width="40" height="40" viewBox="0 0 40 40" fill="none" strokeWidth="5">
@@ -119,29 +119,37 @@ function Discovery({ report, open }: { report: PulseReport; open: Navigate }) {
   </Panel>;
 }
 
-export function Overview({ report, open, insights, complete, answered }: {
-  report: PulseReport; open: Navigate; insights: Insights; complete?: (entry: Entry) => void; answered: boolean;
+export function Overview({ report, open, insights, complete, answered, live }: {
+  live: boolean; report: PulseReport; open: Navigate; insights: Insights; complete?: (entry: Entry) => void; answered: boolean;
 }) {
   const updates = report.feed.filter(item => !needsReply(item));
   const metrics = report.data.metrics;
   const ai = report.data.ai;
   const citations = insights.platforms?.reduce((n, r) => n + r.citations, 0);
   return <div className="ppt-overview">
-    <div className="ppt-pair">
+    {(!live || metrics.length > 0 || !!ai?.checks) && <div className="ppt-pair">
       {!!metrics.length && <Outcome metrics={metrics} insights={insights} open={open} />}
       {!complete && !report.feed.some(needsReply) && ai?.checks ?
         <section className="ppt-ask ppt-highlight">
           <div className="ppt-for"><span />AI visibility · {ai.period}</div>
           <div><h2>{pct(ai.mentions, ai.checks)}</h2>
-            <p>Your practice appeared in <b>{num(ai.mentions)} of {num(ai.checks)}</b> AI answers.
+            <p>{live ? "Your business" : "Your practice"} appeared in <b>{num(ai.mentions)} of {num(ai.checks)}</b> AI answers.
               {citations != null && <> {num(citations)} cited your website.</>}</p></div>
           <Button onClick={() => open("Results", "answers")}>Compare platforms <Mark name="Arrow" /></Button>
         </section> :
-        <Request requests={report.feed.filter(needsReply)} complete={complete} answered={answered} />}
-    </div>
+        live ? null : <Request requests={report.feed.filter(needsReply)} complete={complete} answered={answered} />}
+    </div>}
     <div className="ppt-pair">
-      <Discovery report={report} open={open} />
-      <Panel className="ppt-updates">
+      <Discovery report={report} open={open} live={live} />
+      {live ? <Panel className="ppt-updates">
+        <h2 className="sl-title">Reporting coverage</h2>
+        <p className="sl-note">Pulse reads the latest records from active services.</p>
+        {insights.missing.length > 0 && <><h3 className="ppt-unavailable">Waiting for data</h3><ul className="ppt-pending">
+          {insights.missing.map(reason => <li key={reason}>{reason}</li>)}
+        </ul></>}
+        {(!metrics.length && !ai?.checks && (report.data.ranks.length > 0 || !!insights.reviews?.length || insights.referrals)) &&
+          <Button kind="quiet" onClick={() => open("Results")}>View results <Mark name="Open" /></Button>}
+      </Panel> : <Panel className="ppt-updates">
         <h2 className="sl-title">{complete ? "Latest updates" : "What changed"}</h2>
         {!updates.length && <p className="sl-note">No updates to share yet.</p>}
         <ol>{updates.map(({ category, body, date: stamp }, i) =>
@@ -151,7 +159,7 @@ export function Overview({ report, open, insights, complete, answered }: {
               <time dateTime={stamp}>{date(stamp, false)}</time></div>
               <p>{body}</p></div>
           </li>)}</ol>
-      </Panel>
+      </Panel>}
     </div>
   </div>;
 }

@@ -547,7 +547,7 @@ export function AppSidebar() {
                 {clientCommunicationSubItems
                   .filter((subItem) => {
                     if (subItem.url === "/pulse") {
-                      return userRole === "admin" && ["ppt4kids", "ppt4kids · pulse demo"].includes(selectedClient?.name.toLowerCase());
+                      return userRole === "admin" && selectedClient?.status === "active" && !selectedClient.access_locked;
                     }
                     // Filter by feature flags
                     if (subItem.url === '/meetings') {

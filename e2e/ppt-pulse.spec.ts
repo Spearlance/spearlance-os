@@ -43,3 +43,28 @@ test("inspect a different city and find an unanswered buyer question", async ({ 
   await page.locator("summary").click();
   await expect(page.getByText(/We couldn’t find an answer/)).toBeVisible();
 });
+
+test("the authority graph is navigable and linked to the source list", async ({ page }) => {
+  await page.goto("/pulse/demo");
+  await page.getByRole("navigation").getByRole("button", { name: "Authority" }).click();
+  const graph = page.getByRole("region", { name: "Business authority map" });
+  const sources = graph.getByRole("group", { name: /connections/ }).first().getByRole("button");
+  await sources.first().press("ArrowRight");
+  await expect(sources.nth(1)).toBeFocused();
+  await sources.nth(1).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Source details" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await graph.getByRole("button", { name: /Filter sources for/ }).first().click();
+  await graph.getByRole("button", { name: "Browse sources" }).click();
+  await expect(page.getByRole("combobox", { name: "Sources linked to" })).not.toHaveValue("");
+});
+
+test("rank points survive a street tile outage", async ({ page }) => {
+  await page.route("https://tile.openstreetmap.org/**", route => route.abort());
+  await page.goto("/pulse/demo");
+  await page.getByRole("button", { name: /Google Maps Top 3/ }).click();
+  await expect(page.getByRole("button", { name: "Retry map" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Point [0-9]+,/ })).toHaveCount(25);
+  await expect(page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", "true");
+});

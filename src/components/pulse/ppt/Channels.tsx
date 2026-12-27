@@ -7,12 +7,12 @@ type Props = { data: PulseData; insights: Insights };
 export function Outcomes({ data, insights }: Props) {
   const { search, comparison } = insights;
   const ctr = search && search.impressions ? search.clicks / search.impressions : null;
-  const prev = search && search.previousImpressions ? search.previousClicks / search.previousImpressions : null;
+  const prev = search?.previousClicks != null && search.previousImpressions ? search.previousClicks / search.previousImpressions : null;
   if (!data.metrics.length) return null;
   return <Panel label="Search and website activity" className="pr-period">
     <div className="pr-head">
       <h2 className="sl-title">{data.metrics[0].period}</h2>
-      <span className="sl-note">Compared with {comparison}</span>
+      {data.metrics.some(m => m.previous != null) && <span className="sl-note">Compared with {comparison}</span>}
     </div>
     <div className="pr-outcomes">
       {data.metrics.map(({ value, previous, label }, i) => <div key={i}>
@@ -22,7 +22,8 @@ export function Outcomes({ data, insights }: Props) {
       {ctr !== null && <div><h3>Click-through rate</h3><p className="pr-number">{pct(ctr, 1, 2)}</p>
         {prev != null && <p>Previously {pct(prev, 1, 2)}</p>}</div>}
     </div>
-    <p className="sl-note">Google Search Console measures clicks and impressions. Duda counts all contact form submissions, which may include repeats and spam.</p>
+    <p className="sl-note">{search && "Google Search Console measures clicks and impressions. "}
+      {data.metrics.some(m => m.label === "Form submissions") && "Duda counts contact form submissions, which may include repeats and spam."}</p>
   </Panel>;
 }
 
@@ -45,7 +46,7 @@ export function Answers({ data, insights }: Props) {
     <div className="pr-breakdown">
       <div aria-live="polite">
         <p className="pr-number">{pct(count, n)}</p>
-        <p>{count} of {n} answers {field === "mentions" ? "mentioned your practice." : field === "citations" ? "cited your website." : "were flagged as explicit recommendations."}</p>
+        <p>{count} of {n} answers {field === "mentions" ? "mentioned you." : field === "citations" ? "cited your website." : "were flagged as explicit recommendations."}</p>
       </div>
       <div>{platforms.map(p => <div key={p.name} className="pr-bar">
         <div><span>{p.name}</span><span>{p[field]} of {p.answers} · <b>{pct(p[field] ?? 0, p.answers, 0)}</b></span></div>
@@ -68,7 +69,7 @@ export function Traffic({ insights }: { insights: Insights }) {
     </div>}
     {ref && <div>
       <div><b>{ref.source} referrals</b><small>Microsoft Clarity · {ref.period}</small></div>
-      <div><strong>{num(ref.sessions)} sessions</strong>{ref.partial && <small>One day of data only</small>}</div>
+      <div><strong>{num(ref.sessions)} sessions</strong>{ref.partial && <small>Partial coverage</small>}</div>
     </div>}
     <p className="sl-note">Google AI clicks may overlap with Search totals. Referral sessions count visits from identifiable links. We keep these measures separate.</p>
   </Panel>;
@@ -93,7 +94,7 @@ export function Ratings({ insights }: { insights: Insights }) {
   return <Panel className="pr-traffic">
     <h2 className="sl-title">Google Business Profile reviews</h2>
     <small>{insights.profileMonth} · Recorded totals for each profile</small>
-    {insights.reviews.map(row => <div key={row.city}>
+    {insights.reviews.map((row, i) => <div key={row.city + i}>
       <b>{row.city}</b><span>{row.rating.toFixed(1)} out of 5</span><span>{num(row.count)} reviews</span>
     </div>)}
   </Panel>;

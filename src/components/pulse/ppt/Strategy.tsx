@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { nodeConnections, nodeGroupLabel, type GraphNode } from "@/lib/fulfillment/authority";
 import { publicUrl } from "@/lib/pulse/graph";
 import type { PulseData } from "@/lib/pulse/types";
+import { AuthorityNetwork } from "./AuthorityNetwork";
 import "./strategy.css";
 
 type Props = { data: PulseData };
 const pageSize = 12;
 const coverage = {
   adequate: ["Answered", "Your website answers this question in full."],
-  partial: ["Partial answer", "Your website covers part of this question. A more specific answer could help families decide what to do next."],
+  partial: ["Partial answer", "Your website covers part of this question. A more specific answer could help visitors decide what to do next."],
   unanswered: ["Unanswered", "We couldn’t find an answer on your website. This could be a good addition to your FAQs."],
   needs_review: ["Needs review", "We found a possible answer and still need to check it for accuracy."],
   unknown: ["Not evaluated", "We haven’t checked your website for this answer yet."],
@@ -106,6 +107,7 @@ type Row = PulseData["authority"][number];
 function SourceDial({ rows }: { rows: Row[] }) {
   const total = rows.filter(r => r.verified).length;
   const size = rows.length;
+  if (!size) return <p className="sl-note">No authority sources linked yet.</p>;
   if (total === size) return <div className="ps-verified">
     <p className="ps-big">{total} <span>source checks</span></p>
     <p className="sl-note">Showing verified records only. This list includes checks by AI.</p>
@@ -121,6 +123,7 @@ function SourceDial({ rows }: { rows: Row[] }) {
 }
 
 export function Authority({ data }: Props) {
+  const listRef = useRef<HTMLElement>(null);
   const [owner, select] = useState("");
   const [group, choose] = useState("");
   const [status, filter] = useState("");
@@ -135,12 +138,19 @@ export function Authority({ data }: Props) {
   const matches = rows.filter(r => (!group || group === r.group) && (!status || r.verified === (status === "verified"))
     && (r.name + " " + r.group).toLowerCase().includes(search.toLowerCase().trim()));
   const clear = () => { filter(""); choose(""); find(""); show(pageSize); select(""); };
-  return <div className="ps-split">
+  return <>
+    {data.graph && <AuthorityNetwork graph={data.graph} owner={owner} group={group}
+      setFilter={(id, category) => { clear(); select(id); choose(category); }}
+      browse={() => {
+        listRef.current?.focus({ preventScroll: true });
+        listRef.current?.scrollIntoView({ block: "start" });
+      }} />}
+    <div className="ps-split">
     <section className="sl-panel ps-box">
       <h2 className="sl-title">Source verification</h2>
       {owners.length > 0 && <select className="ps-select" aria-label="Sources linked to" value={owner}
         onChange={e => { clear(); select(e.target.value); }}>
-        <option value="">Clinic and experts</option>
+        <option value="">Business and experts</option>
         {owners.map(n => <option key={n.id} value={n.id}>{n.label}</option>)}
       </select>}
       <SourceDial rows={rows} />
@@ -154,7 +164,8 @@ export function Authority({ data }: Props) {
         })}
       </div>
     </section>
-    <section className="sl-panel ps-box" aria-label="Authority sources">
+    <section ref={listRef} tabIndex={-1} className="sl-panel ps-box ps-sources" aria-label="Authority sources">
+      <h2 className="sl-title">Source list</h2>
       <div className="ps-tools">
         <Search label="Search sources" value={search} change={v => { find(v); show(pageSize); }} />
         {data.authority.some(r => !r.verified) && <select aria-label="Verification" value={status} onChange={e => { filter(e.target.value); show(pageSize); }}>
@@ -168,7 +179,8 @@ export function Authority({ data }: Props) {
       </div>)}
       <More count={matches.length} limit={limit} more={() => show(limit + pageSize)} />
     </section>
-  </div>;
+    </div>
+  </>;
 }
 
 export function Experts({ data: { graph, experts, opportunities } }: Props) {

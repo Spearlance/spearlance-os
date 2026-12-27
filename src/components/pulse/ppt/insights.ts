@@ -6,7 +6,7 @@ export type Insights = {
   comparison: string;
   weekly: Record<string, Observation[]>;
   search?: {
-    clicks: number; impressions: number; previousClicks: number; previousImpressions: number;
+    clicks: number; impressions: number; previousClicks?: number; previousImpressions?: number;
     aiClicks?: number; aiImpressions?: number; previousAiClicks?: number; previousAiImpressions?: number;
     pages?: { path: string; clicks: number; impressions: number }[];
   };

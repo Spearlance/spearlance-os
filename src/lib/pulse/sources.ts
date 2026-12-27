@@ -233,12 +233,11 @@ export function metrics(rows: Funnel[], { from, to, start, period }: ReturnType<
   return [metric("Leads", "total_count"), ...(qualified.value || qualified.previous ? [qualified] : [])];
 }
 
-export async function fetchPulseSources(clientId: string): Promise<{ data: PulseData; unavailable: string[] }> {
+export async function fetchPulseSources(clientId: string, live?: { enabled: ReadonlySet<string>; now: Date }): Promise<{ data: PulseData; unavailable: string[] }> {
   const data: PulseData = { questions: [], authority: [], experts: [], opportunities: [], ranks: [], metrics: [] };
   const unavailable: string[] = [];
-  const now = new Date(), today = iso(now), range = periods(now);
-  const { modules } = await fetchFulfillment(clientId);
-  const enabled = new Set(modules.filter(m => m.entitled).map(m => m.key));
+  const now = live?.now ?? new Date(), today = iso(now), range = periods(now);
+  const enabled = live?.enabled ?? new Set((await fetchFulfillment(clientId)).modules.filter(m => m.entitled).map(m => m.key));
   const read = async (name: string, task: () => Promise<void>) => {
     try { await task(); } catch { unavailable.push(name); }
   };
@@ -251,7 +250,7 @@ export async function fetchPulseSources(clientId: string): Promise<{ data: Pulse
       data.experts = a.experts;
       if (a.missingChecks) unavailable.push("AI source checks");
     }),
-    enabled.has("authority") && read("Media opportunities", async () => {
+    !live && enabled.has("authority") && read("Media opportunities", async () => {
       const rows = await fetchAllRows<Opportunity>((a, b) => supabase.from("authority_opportunities")
         .select("title,outlet,opportunity_deadline,opportunity_stage,opportunity_kind,opportunity_type")
         .eq("client_id", clientId).order("opportunity_deadline").order("id").range(a, b));
@@ -264,7 +263,7 @@ export async function fetchPulseSources(clientId: string): Promise<{ data: Pulse
         .eq("client_id", clientId).ilike("search_engine", "google").lte("snapshot_date", today).order("id").range(a, b));
       data.ranks.push(...searchRanks(rows));
     }),
-    enabled.has("ai_visibility") && read("AI visibility", async () => {
+    !live && enabled.has("ai_visibility") && read("AI visibility", async () => {
       const { data: overview, error } = await supabase.rpc("fulfillment_ai_visibility_overview", {
         _client_id: clientId, _from: range.from, _to: range.to,
       });
@@ -275,7 +274,7 @@ export async function fetchPulseSources(clientId: string): Promise<{ data: Pulse
         checks: summary.valid_responses, mentions: summary.brand_mentions, period: range.period,
       };
     }),
-    read("Lead reporting", async () => {
+    !live && read("Lead reporting", async () => {
       const rows = await fetchAllRows<Funnel>((a, b) => reportingSchema().from("v_lead_funnel")
         .select("lead_date,total_count,reached_sql_count").eq("client_id", clientId)
         .gte("lead_date", range.start).lte("lead_date", range.to)
