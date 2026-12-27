@@ -667,6 +667,30 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
     return h.call(caller, "fulfillment_save_client_location", { _client_id: i.client_id, _values: i.values, _location_id: i.location_id ?? null });
   }
 
+  // The user-scoped caller has already passed the appropriate access checks.
+  // Book the worst case before the first provider request. Retain a reservation
+  // on uncertain timeouts or missing points, so retries cannot double-spend.
+  async function metered<T extends {cost: number; failed?: number}>(client: string, kind: string, cap: number, perform: () => Promise<T>): Promise<T> {
+    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const rpc = async (fn: string, input: Record<string,unknown>) => {
+      if (!key) throw new Error("Budget unavailable");
+      const r = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/" + fn, {
+        method:"POST", headers: {apikey:key, Authorization:"Bearer "+key,"Content-Type":"application/json"},
+        body:JSON.stringify(input), signal:AbortSignal.timeout(8000),
+      });
+      if (!r.ok) throw new Error("Budget unavailable");
+      return r.status === 204 ? null : r.json();
+    };
+    const id = await rpc("search_reserve", {p_client:client,p_kind:kind,p_max:cap}).catch(()=>null);
+    if (!id) h.fail("UPSTREAM_UNAVAILABLE","Search budget unavailable or exhausted. No provider call was made.");
+    const result = await perform();
+    if (!result.failed && result.cost > 0) await rpc("search_settle",{p_id:id,p_actual:result.cost}).catch(()=>null);
+    return result;
+  }
+  const rejectSearchOperators = (keyword:string) => {
+    if (/\b(?:site|inurl|intitle|allin\w+|intext|filetype|cache|related):/i.test(keyword)) h.fail("INVALID_INPUT","Use plain Maps search terms.");
+  };
+
   function providerCredentials() {
     const credentials = { login: Deno.env.get("DATAFORSEO_EMAIL") ?? "", password: Deno.env.get("DATAFORSEO_API_KEY") ?? "" };
     if (!credentials.login || !credentials.password) h.fail("UPSTREAM_UNAVAILABLE", "DataForSEO is not connected in this environment.");
@@ -683,7 +707,8 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
 
   async function findGoogleListing(caller: OpsCaller, i: In<"find_google_listing">) {
     refuseVerifier((await clientLocations(caller, i.client_id)).can_write);
-    const found = await findListings(providerCredentials(), i.query, i.country).catch(providerFailure);
+    rejectSearchOperators(i.query);
+    const found = await metered(i.client_id,"manual_listing",0.01,()=>findListings(providerCredentials(), i.query, i.country).catch(providerFailure));
     return {
       listings: found.listings.slice(0, 8).map((l) => ({
         google_place_id: l.place_id,
@@ -712,7 +737,7 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
     const existing = (await caller.db.from("gbp_profiles").select("record_key").eq("client_id", i.client_id).eq("google_place_id", placeId).limit(1)) as Query;
     if (existing.error) throw h.upstream("gbp_profiles", existing.error);
 
-    const { listing, cost } = await fetchListing(providerCredentials(), placeId).catch(providerFailure);
+    const { listing, cost } = await metered(i.client_id,"manual_profile",0.01,()=>fetchListing(providerCredentials(), placeId).catch(providerFailure));
     if (!listing?.title) h.fail("INVALID_INPUT", "The Google Place ID was not found on Google Maps. Check it on the client account.");
     const rating = listing.rating ?? {};
     const saved = await h.call(caller, "fulfillment_upsert_gbp_profile", {
@@ -838,7 +863,7 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
     let placeId = business.google_place_id;
     let cost = 0;
     if (!placeId || lat === undefined || lng === undefined) {
-      const located = await locateBusiness(credentials, business).catch(providerFailure);
+      const located = await metered(i.client_id,"manual_lookup",0.01,()=>locateBusiness(credentials, business).catch(providerFailure));
       cost += located.cost;
       if (located.matches.length > 1) {
         h.fail("INVALID_INPUT", "More than one Google listing matches this profile. Add its Google Place ID on the client account, then try again.");
@@ -858,7 +883,9 @@ export const localAdsOps: OpsFactory = (h: OpsHelpers) => {
     }
 
     const spots = gridSpots(i.grid_size, i.grid_spacing_m, lat, lng);
-    const measured = await measureGrid(credentials, i.keyword, placeId, spots);
+    rejectSearchOperators(i.keyword);
+    const gridPlaceId = placeId;
+    const measured = await metered(i.client_id,"manual_maps",spots.length*0.002,()=>measureGrid(credentials, i.keyword, gridPlaceId, spots));
     cost += measured.cost;
     if (!measured.points.length) {
       h.fail("UPSTREAM_UNAVAILABLE", `${measured.error?.message ?? "No point could be measured."} Nothing was saved.`);

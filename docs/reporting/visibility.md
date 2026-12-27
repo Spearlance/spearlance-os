@@ -1,0 +1,20 @@
+# Search collection in SpearlanceOS
+
+The signed-in Reporting page opens the Pulse tab at /reporting#pulse. Only admins see the portfolio spending summary. No saved share link contains this tab. The separate private Pulse studio can review the same data.
+
+## What runs
+
+* The database planner selects up to 25 active questions per enrolled account each week, first spreading across markets and then favoring questions linked to the Buyer Question Map. Every active eligible question also runs monthly. The first batch has 199 unique account questions. The full set has 1,343 active questions as of rollout. The initial cohort is fixed in search_plans. New clients require enrollment.
+* Each selected question uses DataForSEO standard queue ChatGPT with forced search, Gemini, and Google Organic with asynchronous AI Overviews. US, CA and AU country codes come from each question's locale. Cities are in the question text. A missing Overview is an empty check and does not enter the visibility denominator.
+* Monthly AI keyword estimates are batched by account and locale. Unavailable values stay null. The LLM Mentions lookup uses ChatGPT in the US and Google elsewhere to find co-cited domains. These estimates and sampled answers do not count private user conversations.
+* The scheduler runs once per minute, dispatching the JWT-protected worker only for due work. The worker requires the same DataForSEO and Supabase credentials as the existing research collector. The gateway must verify the service JWT. Status checks retry with backoff. A paid submission without a trustworthy response keeps its reservation and goes to review. A transient zero-cost rejection can be retried twice. Do not reset a task with ambiguous payment until reconciled.
+* The shared limit is $50 each New York calendar month for the new queue, automatic Maps scans and manual Maps requests via fulfillment-api and fulfillment-mcp. Reservations serialize on the month row. The initial $45 hold is a cushion for earlier December activity and is not a charge. The collector checks provider funds before submitting and leaves room for Maps when the balance is below $5. No automatic deposits. Existing provider dashboard, direct API use, the separately funded research study and conventional SEO work are outside this cap.
+* The ledger tracks the provider's reported submission cost. A later provider refund may leave it conservative. Successful scheduled grid attempts settle against actuals. Unclear failures retain holds. Costs presented in Pulse do not include manual external use.
+* Eve reads analysis under get_ai_visibility, section overview, search_intelligence. Match names and domains carefully. Labels, sentiment and recommendations are automated inferences. Staff should review them before making claims or contacting anyone. No automatic public posts or outreach.
+
+## Checks
+
+Review search_tasks grouped by state, kind and last_error. Inspect search_charges and search_spend_months to compare unclosed reservations and available spend. Disable an account's search_plans.enabled to stop new submissions. Existing paid tasks can still be collected. Pausing a Maps schedule remains separate. Review auth access and keep private aggregate tables inaccessible from client credentials.
+
+Run node --experimental-strip-types --test supabase/functions/visibility-collector/extract.test.ts and the Pulse Vitest suite. The Eve SQL regression test is read only. A period without comparable observations is insufficient to infer a gain or loss.
+

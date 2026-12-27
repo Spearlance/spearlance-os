@@ -84,7 +84,19 @@ export function PulseResults({ data, name }: { data: PulseSummary; name: string 
   const t = totals(data);
   const b = data.coverage;
   const repeat = data.repeat;
+  const budget = data.budget;
+  const usd = (value: number) => value.toLocaleString("en-US", {style:"currency", currency:"USD", maximumFractionDigits:3});
   return <div className="space-y-4">
+    {budget && <details className="rounded-lg border p-3 text-sm">
+      <summary className="cursor-pointer font-medium">Admin · Monthly search budget · {usd(budget.remaining)} available</summary>
+      <div className="mt-3 space-y-2">
+        <p>Across all accounts since {date(budget.month)}, {usd(budget.committed)} in charges and open reservations against a {usd(budget.cap)} cap.</p>
+        {budget.prior > 0 && <p>Includes a separate {usd(budget.prior)} hold for activity before tracking began.</p>}
+        <p>{name} has {usd(budget.client_reserved)} in charges and reservations, {budget.in_flight} unfinished tasks and {budget.exceptions} tasks needing review.</p>
+        {budget.weekly && <p>Next sample scheduled for {date(budget.weekly)}.</p>}
+        <p className={note}>The cap covers the SpearlanceOS queue and Maps tools. It resets on the first of each month in New York. The provider wallet is separate.</p>
+      </div>
+    </details>}
     {data.in_review > 0 && <p className="rounded-md border border-amber-400 bg-amber-50 p-3 text-amber-950">
       Staff view includes {count(data.in_review)} answers awaiting review. Clients cannot see those answers or their metrics.
     </p>}

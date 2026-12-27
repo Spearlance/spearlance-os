@@ -6,6 +6,7 @@ export type Scan = {
 };
 type Counts = { answers: number; mentions: number; recommendations: number; citations: number };
 export type PulseSummary = {
+  budget?: { month: string; cap: number; prior: number; remaining: number; committed: number; client_reserved: number; in_flight: number; exceptions: number; weekly: string | null } | null;
   client: string; from: string; to: string; checked: number; in_review: number;
   engines: (Counts & { platform: string })[];
   days: { platform: string; day: string; answers: number; mentions: number }[];
