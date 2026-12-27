@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { PulseSearch } from "@/components/reporting/PulseSearch";
 import { useQuery } from "@tanstack/react-query";
 import { useClient } from "@/contexts/ClientContext";
 import { useUserRole } from "@/hooks/useUserRole";
@@ -7,6 +9,7 @@ import { sampleData, sampleSettings } from "@/lib/pulse/sample";
 import { PulseStudio } from "@/components/pulse/PulseStudio";
 
 export default function Pulse() {
+  const [inspect, setInspect] = useState(false);
   const { selectedClient: client, loading } = useClient();
   const { isAdmin, isLoading } = useUserRole();
   const id = client?.id;
@@ -32,5 +35,23 @@ export default function Pulse() {
   if (pilot.isError) return <div role="alert">Couldn’t open Pulse. <button className="underline" onClick={() => pilot.refetch()}>Retry</button></div>;
   if (pilot.isFetching) return <p>Loading Pulse…</p>;
   if (!pilot.data) return <p>Pulse is in pilot. Select the enrolled PPT4Kids account in the sidebar.</p>;
-  return <PulseStudio key={id} client={id} name={pilot.data.sample ? "PPT4Kids · Sample data" : client.name} {...pilot.data} />;
+  const today = new Date();
+  return (
+    <>
+      {!pilot.data.sample && (
+        <section className="mb-5 space-y-4 rounded-2xl border p-4">
+          <button type="button" aria-expanded={inspect} className="text-sm font-semibold underline underline-offset-4"
+            onClick={() => setInspect((open) => !open)}>
+            {inspect ? "Close search review" : "Review search performance"} · Private, last 90 days
+          </button>
+          {inspect && (
+            <PulseSearch key={id} clientId={id} clientName={client.name}
+              from={new Date(today.getTime() - 89 * 86400_000).toISOString().slice(0,10)}
+              to={today.toISOString().slice(0,10)} />
+          )}
+        </section>
+      )}
+      <PulseStudio key={id} client={id} name={pilot.data.sample ? "PPT4Kids · Sample data" : client.name} {...pilot.data} />
+    </>
+  );
 }
