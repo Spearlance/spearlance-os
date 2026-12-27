@@ -1,0 +1,8 @@
+.sl-system .sl-trend { position: relative; height: 134px; color: var(--sl-chart, var(--sl-accent)); margin: 34px 22px 30px; }
+.sl-trend svg { width: 100%; height: 100%; overflow: visible; }
+.sl-trend .sl-point { position: absolute; width: min(20%, 46px); height: 100%; top: 0; transform: translateX(-50%); }
+.sl-point small, .sl-point span, .sl-point strong { position: absolute; left: 50%; transform: translateX(-50%); }
+.sl-point small { white-space: nowrap; top: calc(100% + 12px); color: var(--sl-axis, var(--sl-muted)); font-size: 12px; font-weight: 500; }
+.sl-point span { transform: translate(-50%, -50%); width: 9px; height: 9px; border: 2px solid currentColor; background: var(--sl-plot, var(--sl-surface)); border-radius: 50%; }
+.sl-point[data-active="true"] span { background: currentColor; box-shadow: 0 0 0 6px color-mix(in srgb, currentColor 18%, transparent); width: 11px; height: 11px; }
+.sl-point strong { bottom: 14px; font-size: 12px; font-weight: 600; line-height: 1.6; padding: 1px 7px; color: var(--sl-plot, var(--sl-surface)); background: var(--sl-chart, var(--sl-accent)); border-radius: 6px; }

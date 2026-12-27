@@ -1,0 +1,68 @@
+/* Opt in on a surface. Never change global Tailwind/shadcn tokens. */
+.sl-system {
+  --sl-canvas: hsl(150 16% 97%);
+  --sl-surface: white;
+  --sl-ink: hsl(161 41% 11%);
+  --sl-muted: hsl(162 10% 37%);
+  --sl-line: hsl(156 14% 87%);
+  --sl-accent: hsl(161 94% 22%);
+  --sl-tint: hsl(151 52% 93%);
+  --sl-inverse: hsl(163 63% 12%);
+  --sl-highlight: hsl(87 95% 75%);
+  --sl-warning: hsl(26 81% 33%);
+  --sl-critical: hsl(354 68% 38%);
+  --sl-focus: hsl(196 100% 35%);
+  --sl-radius: 18px;
+  --sl-gap: 20px;
+  --sl-pad: clamp(20px, 2.3vw, 30px);
+  --sl-control: 44px;
+  --sl-duration: 150ms;
+  --sl-mono: "Geist Mono", ui-monospace, monospace;
+  color-scheme: light;
+  color: var(--sl-ink);
+  background-color: var(--sl-canvas);
+  font: 400 15px/1.5 "Geist", Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: anywhere;
+}
+.sl-system[data-density="compact"] {
+  --sl-gap: 12px;
+  --sl-pad: 16px;
+  --sl-radius: 12px;
+  --sl-control: 36px;
+  font-size: 14px;
+}
+.sl-system *, .sl-system *::before, .sl-system *::after { box-sizing: border-box; }
+.sl-system :where(h1,h2,h3,h4,p,ul,ol,dl,dd,figure) { margin: 0; }
+.sl-system :where(ul,ol) { list-style: none; padding: 0; }
+.sl-system :where(input,button,textarea,select) { color: inherit; font: inherit; letter-spacing: inherit; }
+.sl-system :where(button) { border: 0; padding: 0; background: none; cursor: pointer; }
+.sl-system :where(button,a,input,textarea,select,summary):focus-visible {
+  outline: 3px solid var(--sl-focus); outline-offset: 3px;
+}
+.sl-system :where(button:disabled) { opacity: .55; cursor: default; }
+.sl-system :where(button,a) { touch-action: manipulation; transition: background-color var(--sl-duration), color var(--sl-duration); }
+.sl-system .sl-panel { background: var(--sl-surface); border: 1px solid var(--sl-line); border-radius: var(--sl-radius); min-width: 0; }
+.sl-system .sl-title { font-size: 18px; letter-spacing: -.035em; line-height: 1.32; font-weight: 600; }
+.sl-system .sl-note { color: var(--sl-muted); font-size: 14px; }
+.sl-system .sl-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: var(--sl-control); padding: 9px 17px; border-radius: 10px;
+  font-size: 14px; font-weight: 600; line-height: 1.4; color: white; background: var(--sl-inverse);
+}
+.sl-system .sl-btn:hover:enabled { background: var(--sl-accent); }
+.sl-system .sl-btn[data-kind="quiet"] { color: var(--sl-accent); background: transparent; padding-inline: 6px; }
+.sl-system .sl-btn[data-kind="quiet"]:enabled:hover { background: var(--sl-tint); }
+.sl-system .sl-change { font-size: 13px; font-weight: 600; color: var(--sl-accent); }
+.sl-system .sl-change[data-direction="down"] { color: var(--sl-critical); }
+.sl-system .sl-change[data-direction="flat"] { color: var(--sl-muted); }
+.sl-system .sl-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 680px) {
+  .sl-system { --sl-gap: 14px; --sl-pad: 18px; --sl-radius: 16px; }
+}
+@media (pointer: coarse) { .sl-system[data-density="compact"] { --sl-control: 44px; } }
+@media (prefers-reduced-motion: reduce) {
+  .sl-system { --sl-duration: 0ms; }
+  .sl-system *, .sl-system *::before, .sl-system *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
