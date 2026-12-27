@@ -12,7 +12,7 @@ const count = (n: number) => n.toLocaleString("en-US");
 const date = (day: string) => new Date(day + "T12:00:00Z").toLocaleDateString("en-US",
   { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const platforms: Record<string, string> = {
-  chatgpt: "ChatGPT", chat_gpt: "ChatGPT", gemini: "Gemini", google_ai: "Google AI",
+  chatgpt: "ChatGPT", chat_gpt: "ChatGPT", gemini: "Gemini", google_ai: "Google AI Overviews",
   google_ai_overview: "Google AI Overviews", perplexity: "Perplexity", claude: "Claude", copilot: "Copilot",
 };
 const platform = (id: string) => platforms[id] ?? id;
@@ -85,15 +85,37 @@ export function PulseResults({ data, name }: { data: PulseSummary; name: string 
   const b = data.coverage;
   const repeat = data.repeat;
   const budget = data.budget;
-  const usd = (value: number) => value.toLocaleString("en-US", {style:"currency", currency:"USD", maximumFractionDigits:3});
+  const usd = (value: number) => value.toLocaleString("en-US", {style:"currency", currency:"USD", maximumFractionDigits:2});
+  const checkedAt = (stamp: string) => new Date(stamp).toLocaleString("en-US", {
+    timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  }) + " ET";
+  const reserve = budget?.maps_reserve;
+  const balance = budget?.wallet_usd;
+  const fullCost = budget?.full_estimate;
+  const required = fullCost != null && reserve != null ? fullCost + reserve : null;
+  const shortfall = balance != null && required != null && balance < required;
+  const paused = (budget?.wallet_held ?? 0) > 0;
+  const unavailable = budget?.wallet_checked && balance == null;
   return <div className="space-y-4">
+    {budget && (paused || shortfall || unavailable) && <div role="status" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
+      <p className="font-semibold">{paused ? "Some AI checks are waiting for funds" :
+        unavailable ? "DataForSEO balance unavailable" : "The next full scan needs more prepaid credit"}</p>
+      {balance != null && required != null && reserve != null && <p>Last balance {usd(balance)}.
+        A full scan across all accounts needs about {usd(required)} including {usd(reserve)} set aside for Maps.</p>}
+      {paused && <p>{count(budget.wallet_held ?? 0)} pending across all accounts.
+        {budget.wallet_retry && " Next balance check " + checkedAt(budget.wallet_retry) + "."} Paid results still come in.</p>}
+      {budget.wallet_checked && <p className="text-xs">Last checked {checkedAt(budget.wallet_checked)}. The monthly cap is separate from prepaid credit.</p>}
+    </div>}
     {budget && <details className="rounded-lg border p-3 text-sm">
-      <summary className="cursor-pointer font-medium">Admin · Monthly search budget · {usd(budget.remaining)} available</summary>
+      <summary className="cursor-pointer font-medium">Admin · Monthly search budget · {usd(budget.remaining)} left under the cap</summary>
       <div className="mt-3 space-y-2">
         <p>Across all accounts since {date(budget.month)}, {usd(budget.committed)} in charges and open reservations against a {usd(budget.cap)} cap.</p>
         {budget.prior > 0 && <p>Includes a separate {usd(budget.prior)} hold for activity before tracking began.</p>}
         <p>{name} has {usd(budget.client_reserved)} in charges and reservations, {budget.in_flight} unfinished tasks and {budget.exceptions} tasks needing review.</p>
-        {budget.weekly && <p>Next sample scheduled for {date(budget.weekly)}.</p>}
+        {balance != null && budget.wallet_checked && <p>DataForSEO balance {usd(balance)} as of {checkedAt(budget.wallet_checked)}.</p>}
+        {budget.monthly && <p>Next full scan on {date(budget.monthly)}.{fullCost != null && " Estimated AI cost across all accounts " + usd(fullCost) + "."}</p>}
+        {budget.weekly && <p>Next weekly sample on {date(budget.weekly)}.</p>}
+        {!!budget.expired && <p>{count(budget.expired)} checks expired before submission this month.</p>}
         <p className={note}>The cap covers the SpearlanceOS queue and Maps tools. It resets on the first of each month in New York. The provider wallet is separate.</p>
       </div>
     </details>}
@@ -158,14 +180,14 @@ export function PulseResults({ data, name }: { data: PulseSummary; name: string 
           <Meter label="Answered on the site" value={b.adequate} total={b.total} />
           <Meter label="Partially answered" value={b.partial} total={b.total} />
           <Meter label="Unanswered" value={b.unanswered} total={b.total} />
-          <Meter label="Tested in AI" value={b.tested} total={b.total} />
-          <p className={note}>Content coverage reflects the current Buyer Question Map. AI coverage counts distinct linked questions tested in this period.</p>
+          <Meter label="Mapped questions tested in AI" value={b.tested} total={b.total} />
+          <p className={note}>Only searches linked to a question on the Buyer Question Map count here. Other searches still count toward AI visibility.</p>
         </> : <p>No active buyer questions available.</p>}
       </Panel>
       <Panel title="Referrals and inquiries">
         <div className="grid grid-cols-2 gap-2">
           <Metric title="AI referrals" value={t.referrals === null ? "N/A" : count(t.referrals)}
-            detail={data.referrals.days ? "Clarity sessions across " + count(data.referrals.days) + " days with source data" : "No Clarity source rows"} />
+            detail={data.referrals.days ? "Clarity sessions across " + count(data.referrals.days) + (data.referrals.days === 1 ? " day" : " days") + " with source data" : "No Clarity source rows"} />
           <Metric title="New inquiries" value={data.inquiries === null ? "N/A" : count(data.inquiries)}
             detail={data.inquiries === null ? "No lead history" : "All sources, excluding spam"} />
         </div>
@@ -197,7 +219,7 @@ export function PulseSearch({ clientId, clientName, from, to }: Props) {
         <h2 className="text-lg font-semibold">Pulse · {clientName}</h2>
         <p className={note}>{date(from)} to {date(to)} · Signed-in view only</p>
       </div>
-      <Button type="button" variant="outline" size="sm" disabled={report.isFetching} onClick={() => report.refetch()}>
+      <Button type="button" variant="outline" size="sm" className="hover:text-slate-950" disabled={report.isFetching} onClick={() => report.refetch()}>
         <RefreshCw className="mr-2 h-3.5 w-3.5" />Refresh
       </Button>
     </div>

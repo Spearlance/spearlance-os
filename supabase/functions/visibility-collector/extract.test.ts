@@ -5,7 +5,8 @@ const j={kind:"chatgpt",id:"test",locale:"en-US",prompt:"some A+B",names:["Examp
 test("standard collection with market and forced search",()=>{
  const {path,body}=requestFor(j);
  assert.equal(path,"ai_optimization/chat_gpt/llm_scraper/task_post");
- assert.equal(body?.keyword,"some A%2BB");assert.equal((body as any).force_web_search,true);
+ assert.ok(body && "keyword" in body && "force_web_search" in body);
+ assert.equal(body.keyword,"some A%2BB");assert.equal(body.force_web_search,true);
  assert.equal(requestFor({...j,kind:"gemini",locale:"en-CA"}).body?.location_code,2124);
  assert.equal(requestFor({...j,kind:"google_ai",locale:"en-AU"}).body?.location_code,2036);
  assert.throws(()=>requestFor({...j,locale:"bad"}));

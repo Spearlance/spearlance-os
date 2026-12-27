@@ -19,3 +19,9 @@ Review search_tasks grouped by state, kind and last_error. Inspect search_charge
 Run node --experimental-strip-types --test supabase/functions/visibility-collector/extract.test.ts and the Pulse Vitest suite. The Eve SQL regression test is read only. A period without comparable observations is insufficient to infer a gain or loss.
 
 After the first run, a review of bare source domains, aliases and numbered recommendations produced corrected labels for the December 26 sample. The raw provider observations and original tags stay intact. Reporting reads pulse_private.measured_answers and pulse_private.measured_brands, which prefer reviewed_brands in task insights where present. Direct exports from the original tables still show the first-pass labels. Both views are private. A position in a numbered list counts as an endorsement only with supporting language.
+
+## Prepaid credit
+
+Before claiming work, the collector saves the DataForSEO balance and lookup start time in a private table. Each paid AI reservation checks the latest snapshot, subtracting unsettled charges and charges settled since the lookup, and leaves $5 for Maps. The monthly ceiling still applies. Other API consumers can change the provider balance independently. A low, missing or stale balance defers unpaid work for an hour. Already paid results keep polling. Unsubmitted tasks expire after their scheduled New York date plus two calendar days to avoid backdating late results.
+
+The admin alert compares the most recent balance with the estimated cost of one full portfolio scan plus the reserve. The estimate uses recent submission costs, eligible questions and the latest completed discovery batch. It excludes weekly samples, Maps and unrelated API use. The signed-in Refresh button reloads reporting data. The collector updates the balance on a collection run or a service-only probe. A probe checks funding without claiming jobs. This does not make a deposit.

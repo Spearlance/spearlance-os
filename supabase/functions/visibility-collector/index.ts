@@ -51,14 +51,19 @@ function authorized(req:Request) {
 Deno.serve(async req=>{
  if(req.method!=="POST"||!token||!authorized(req))return new Response(null,{status:403});
  const input=await req.json().catch(()=>({}));
- let submit=false;
+ const started=new Date().toISOString();
+ let balance:number|null=null;
  try{
    if(env("DATAFORSEO_EMAIL")&&env("DATAFORSEO_API_KEY")){
     const account=(await provider("appendix/user_data",null)).tasks?.[0]?.result?.[0];
-    // Leave room for the monthly live Maps scans even if the provider wallet runs low.
-    submit=Number(account?.money?.balance)>=5;
+    const raw=account?.money?.balance;
+    if((typeof raw==="number" || (typeof raw==="string" && raw.trim())) && Number.isFinite(Number(raw)))
+      balance=Number(raw);
    }
- }catch{submit=false}
+ }catch{balance=null}
+ // A probe records the balance without claiming work. Database reservations
+ // check each estimated charge against this snapshot, including overlapping runs.
+ const submit=await rpc("search_wallet_update",{p_started:started,p_balance:balance})===true;
  if(input?.probe)return Response.json({can_submit:submit});
  const report:Record<string,number>={};
  const start=Date.now(),limit=Math.min(60,Math.max(1,Number(input?.limit)||60));
@@ -76,4 +81,3 @@ Deno.serve(async req=>{
  }
  return Response.json({worked,report,can_submit:submit});
 });
-
