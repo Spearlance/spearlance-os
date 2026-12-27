@@ -30,3 +30,23 @@ test("missing volume stays unknown and distinct domains survive",()=>{
  assert.deepEqual(m.domains,["foo.com"]);
 });
 
+test("bare hostnames are citations only, visible anchor text is a mention",()=>{
+ const job={...j,names:["Spearlance Media"]};
+ const a:any=extract(job,{answer:"See [www.spearlance.com] or user@spearlance.com."});
+ assert.equal(a.brands.length,0);
+ const b:any=extract(job,{answer:"## My top recommendations\n\n1\\. [Spearlance](https://spearlance.com)\n\n(Best overall match)"});
+ assert.equal(b.brands[0].recommended,true);assert.equal(b.brands[0].position,1);
+ assert.equal(b.brands[0].client,true);
+});
+test("numbered alternatives alone do not signal an endorsement",()=>{
+ for(const answer of ["### 2\\. Example & Co","1. I cannot recommend Example & Co.","Is Example & Co recommended?"]){
+   const result:any=extract(j,{answer});
+   assert.equal(result.brands[0].recommended,false);
+ }
+});
+test("ambiguous local name requires the right source",()=>{
+ const job={...j,names:["Invictus Northwest Group","Invictus Asphalt"]};
+ const answer="Invictus Asphalt";
+ assert.equal((extract(job,{answer}) as any).brands.length,0);
+ assert.equal((extract(job,{answer,sources:["https://www.invictusnorthwestgroup.com/"]}) as any).brands[0].client,true);
+});
