@@ -163,6 +163,7 @@ export default function Reporting() {
 
           <TabsContent value="pulse" className="mt-4">
             <PulseSearch
+              allowDraftPreview={isAdmin}
               key={selectedClient.id + range}
               clientId={selectedClient.id}
               clientName={selectedClient.name}
