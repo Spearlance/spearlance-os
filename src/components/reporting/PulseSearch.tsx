@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { percentage, requireScope, totals, type PulseRange, type PulseSummary, type Scan } from "@/lib/pulseSearch";
 
-type Props = PulseRange & { clientName: string };
+type Props = PulseRange & { clientName: string; allowDraftPreview?: boolean };
 const note = "text-xs leading-5 text-muted-foreground";
 const count = (n: number) => n.toLocaleString("en-US");
 const date = (day: string) => new Date(day + "T12:00:00Z").toLocaleDateString("en-US",
@@ -202,7 +202,7 @@ export function PulseResults({ data, name }: { data: PulseSummary; name: string 
   </div>;
 }
 
-export function PulseSearch({ clientId, clientName, from, to }: Props) {
+export function PulseSearch({ clientId, clientName, from, to, allowDraftPreview }: Props) {
   const report = useQuery({
     queryKey: ["pulse-search", clientId, from, to],
     gcTime: 0, staleTime: 0, refetchOnMount: "always", retry: false,
@@ -224,7 +224,7 @@ export function PulseSearch({ clientId, clientName, from, to }: Props) {
         <RefreshCw className="mr-2 h-3.5 w-3.5" />Refresh
       </Button>
     </div>
-    <PulseCustomerFit key={report.dataUpdatedAt} clientId={clientId} clientName={clientName} from={from} to={to} />
+    <PulseCustomerFit allowDraftPreview={allowDraftPreview} key={report.dataUpdatedAt} clientId={clientId} clientName={clientName} from={from} to={to} />
     {report.isFetching || report.isPending ? <p role="status" className="flex items-center gap-2 py-8">
       <Loader2 className="h-4 w-4 animate-spin" />Loading Pulse…</p> :
       report.isError ? <p role="alert">Pulse is unavailable for this account. Check access or refresh the report.</p> :
