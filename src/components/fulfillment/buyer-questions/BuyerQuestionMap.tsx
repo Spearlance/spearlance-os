@@ -31,18 +31,18 @@ type View = "map" | "table" | "fit" | "plan";
  * here so switching view keeps both. People on the team can add and correct
  * questions and record answer coverage.
  */
-export function BuyerQuestionMap({ clientId }: { clientId: string | undefined }) {
+export function BuyerQuestionMap({ clientId, businessName }: { clientId: string | undefined; businessName?: string }) {
   return (
     <EditScopeProvider clientId={clientId}>
-      <BuyerQuestionMapContent key={clientId} clientId={clientId} />
+      <BuyerQuestionMapContent key={clientId} clientId={clientId} businessName={businessName} />
     </EditScopeProvider>
   );
 }
 
-function BuyerQuestionMapContent({ clientId }: { clientId: string | undefined }) {
+function BuyerQuestionMapContent({ clientId, businessName }: { clientId: string | undefined; businessName?: string }) {
   const [adding, setAdding] = useState(false);
   const { model, isLoading, isError, refetch, isFetching } = useBuyerQuestionMap(clientId);
-  const [view, setView] = useState<View>("map");
+  const [view, setView] = useState<View>(() => window.location.hash === "#customer-fit" ? "fit" : "map");
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -56,7 +56,7 @@ function BuyerQuestionMapContent({ clientId }: { clientId: string | undefined })
 
   let panel;
   if (view === "fit") {
-    panel = <TabsContent value="fit"><CustomerFitMap clientId={clientId} model={model} /></TabsContent>;
+    panel = <TabsContent value="fit"><CustomerFitMap clientId={clientId} businessName={businessName} model={model} /></TabsContent>;
   } else if (isLoading) {
     panel = (
       <Card>
