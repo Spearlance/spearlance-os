@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { PptReport } from "@/components/pulse/ppt/PptReport";
 import { fetchLivePulse } from "@/lib/pulse/live";
 import { useState } from "react";
+import { PulseCustomerFit } from "@/components/reporting/PulseCustomerFit";
 import { PulseSearch } from "@/components/reporting/PulseSearch";
 import { useQuery } from "@tanstack/react-query";
 import { useClient } from "@/contexts/ClientContext";
@@ -40,12 +41,17 @@ function LivePulse({ id }: { id: string }) {
   if (query.isPending) return <p role="status">Reading SpearlanceOS…</p>;
   if (!query.data) return <p>Pulse is unavailable for this client. {refresh}</p>;
   const { report, insights } = query.data;
+  // Use the same 28 complete UTC days as the live referral report.
+  const ago = (days: number) => new Date(Date.parse(report.asOf) - days * 86400000).toISOString().slice(0, 10);
   return <section className="min-w-0">
     <div className="flex flex-wrap items-center justify-between gap-2 pb-3 text-sm">
       <span>Admin preview · Read only · Checked {new Date(report.asOf).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
       {refresh}
     </div>
-    <PptReport report={report} insights={insights} live />
+    <PptReport report={report} insights={insights} live customerFit={
+      <PulseCustomerFit key={report.asOf} clientId={id} clientName={report.name}
+        from={ago(28)} to={ago(1)} hideHeading />
+    } />
   </section>;
 }
 
