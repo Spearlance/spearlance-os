@@ -9,10 +9,12 @@ import { EmptyCard, LoadingCard } from "../shared/states";
 import { CostNote, PlatformCard, ShareCard, SummaryTiles, TrendCard } from "./AiOverview";
 import { QuestionsTab } from "./QuestionsTab";
 import { ReportsTab } from "./ReportsTab";
+import { AnswerReviews } from "./AnswerReviews";
 
 const TABS = [
   ["overview", "Overview"],
   ["questions", "Questions"],
+  ["reviews", "Answer reviews"],
   ["reports", "Monthly reports"],
 ] as const;
 
@@ -22,9 +24,7 @@ const selectClass =
 /**
  * AI Visibility for one client: how often AI assistants name the business and
  * cite its pages, over time and against competitors. Stored records only:
- * nothing on this screen asks an AI platform anything. Read-only: records are
- * added through the Fulfillment API by a person or an agent, and a monthly
- * report is reviewed there too.
+ * nothing on this screen asks an AI platform anything. Staff assessments are saved separately from the original answers.
  */
 export function AiVisibility({ clientId }: { clientId: string | undefined }) {
   const [days, setDays] = useState("180");
@@ -47,7 +47,7 @@ export function AiVisibility({ clientId }: { clientId: string | undefined }) {
     <div className="space-y-4">
       <RecordsOnlyNotice>
         Records only. Nothing here asks ChatGPT, Google, Perplexity or any other AI platform anything, and no collection is
-        scheduled. The figures are worked out from answers that were recorded.
+        scheduled here. Use Answer reviews to check why a provider was recommended and record any errors.
       </RecordsOnlyNotice>
 
       {isLoading ? (
@@ -105,6 +105,7 @@ export function AiVisibility({ clientId }: { clientId: string | undefined }) {
                 ) : (
                   <>
                     <SummaryTiles overview={data.overview} />
+                    {clientId && <AnswerReviews clientId={clientId} range={range} platform={platform} />}
                     <TrendCard points={data.trend} />
                     <ShareCard shares={data.overview.shares} />
                     <PlatformCard overview={data.overview} />
@@ -115,8 +116,11 @@ export function AiVisibility({ clientId }: { clientId: string | undefined }) {
               <TabsContent value="questions" className="mt-0">
                 <QuestionsTab clientId={clientId} questions={data.questions} range={range} />
               </TabsContent>
+              <TabsContent value="reviews" className="mt-0">
+                {clientId && <AnswerReviews key={clientId} clientId={clientId} range={range} platform={platform} table />}
+              </TabsContent>
               <TabsContent value="reports" className="mt-0">
-                <ReportsTab reports={data.reports} />
+                <ReportsTab reports={data.reports} clientId={clientId} />
               </TabsContent>
             </Tabs>
           )}

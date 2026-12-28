@@ -1,3 +1,5 @@
+import { AnswerReviews } from "./AnswerReviews";
+import { DetailPanel } from "../shared/DetailPanel";
 import { REPORT_STATUS_LABELS, monthName, percent, platformLabel, whole, type AiReport } from "@/lib/fulfillment/aiVisibility";
 import { formatDate } from "@/lib/fulfillment/records";
 import { TonePill } from "../shared/badges";
@@ -5,7 +7,7 @@ import { RecordTable, type Column } from "../shared/RecordTable";
 import { EmptyCard } from "../shared/states";
 
 /** The monthly reports. Their figures are worked out from the recorded answers; a person reviews them in the app. */
-export function ReportsTab({ reports }: { reports: AiReport[] }) {
+export function ReportsTab({ reports, clientId }: { reports: AiReport[]; clientId?: string }) {
   if (reports.length === 0) {
     return (
       <EmptyCard>
@@ -49,6 +51,17 @@ export function ReportsTab({ reports }: { reports: AiReport[] }) {
       exportable
       initialSort={{ key: "month", direction: "desc" }}
       emptyText="No report matches."
+      detailLabel="Monthly answer reviews"
+      detail={clientId ? (r, close) => {
+        const from = r.reporting_month.slice(0, 7) + "-01";
+        const end = new Date(from + "T00:00:00Z");
+        end.setUTCMonth(end.getUTCMonth() + 1, 0);
+        const range = { from, to: end.toISOString().slice(0, 10) };
+        return <DetailPanel eyebrow={platformLabel(r.ai_platform)} title={monthName(from)} onClose={close}>
+          <p className="text-sm">Current reviews for this month and platform. The saved report remains unchanged.</p>
+          <AnswerReviews clientId={clientId} range={range} platform={r.ai_platform} />
+        </DetailPanel>;
+      } : undefined}
     />
   );
 }

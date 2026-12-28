@@ -9,6 +9,9 @@ const api = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
 })) as ApiState & { toastSuccess: ReturnType<typeof vi.fn> };
 
+vi.mock("@/hooks/useAnswerReviews", () => ({
+  useAnswerReviews: () => ({ data: [] }),
+}));
 vi.mock("sonner", () => ({ toast: { success: api.toastSuccess, error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", async () => (await import("./localAdsTestKit")).supabaseMock(api));
 vi.mock("@/lib/fulfillment/modules", async (importOriginal) => ({
@@ -187,7 +190,7 @@ describe("AI Visibility screen", () => {
   it("says plainly that nothing here asks an AI platform anything, and is read-only", async () => {
     await open();
     expect(screen.getByText(/Nothing here asks ChatGPT, Google, Perplexity or any other AI platform anything/)).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Questions", "Monthly reports"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Questions", "Answer reviews", "Monthly reports"]);
     expect(screen.queryByRole("button", { name: /^(Add|Save|Run|Collect)/ })).not.toBeInTheDocument();
   });
 

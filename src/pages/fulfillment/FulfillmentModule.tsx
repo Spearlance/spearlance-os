@@ -23,10 +23,10 @@ import NotFound from "@/pages/NotFound";
 /** Modules with working screens. Their tables need the full width of the page. */
 const BUILT_MODULES: readonly FulfillmentModuleKey[] = ["aeo", "seo", "authority", "website", "ai_visibility", "local_seo", "google_ads"];
 
-function ModuleScreen({ definition, clientId }: { definition: ModuleDefinition; clientId: string | undefined }) {
+function ModuleScreen({ definition, clientId, businessName }: { definition: ModuleDefinition; clientId: string | undefined; businessName?: string }) {
   switch (definition.key) {
     case "aeo":
-      return <BuyerQuestionMap clientId={clientId} />;
+      return <BuyerQuestionMap clientId={clientId} businessName={businessName} />;
     case "seo":
       return <SeoWorkbook clientId={clientId} />;
     case "authority":
@@ -92,7 +92,7 @@ function ModuleContent({ definition }: { definition: ModuleDefinition }) {
         )}
       </div>
 
-      <ModuleScreen definition={definition} clientId={selectedClient?.id} />
+      <ModuleScreen definition={definition} clientId={selectedClient?.id} businessName={selectedClient?.name} />
 
       <WorkPanel
         key={`${selectedClient?.id}:${definition.key}`}

@@ -44,7 +44,7 @@ export function useAiVisibility(clientId: string | undefined, range: Range, plat
     staleTime: 60 * 1000,
     retry: false,
     // Changing the period or platform keeps the last figures on screen until the new ones arrive.
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) => query?.queryKey[1] === clientId ? keepPreviousData(previous) : undefined,
   });
 }
 

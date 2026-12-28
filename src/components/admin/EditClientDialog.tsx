@@ -1,3 +1,5 @@
+import { CustomerFitMap } from "@/components/fulfillment/buyer-questions/CustomerFitMap";
+import { EditScopeProvider } from "@/components/fulfillment/shared/edit/EditScope";
 import { useState, useEffect } from "react";
 import { PRICING } from "@/lib/pricing";
 import { useForm } from "react-hook-form";
@@ -611,6 +613,28 @@ export function EditClientDialog({ client, assignedUsers, onClientUpdated }: Edi
               <>
                 <Separator />
                 <FulfillmentModulesSection clientId={client.id} />
+                <div className="space-y-2 rounded-md border p-3">
+                  <h3 className="text-sm font-medium">Customer fit during onboarding</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Record a real inquiry for each core service. New services start with private draft questions.
+                    Review them with the owner before confirming fit. Pulse requires AEO and explicit sharing.
+                  </p>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button type="button" variant="outline" size="sm">Open Customer Fit Map</Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-h-[90dvh] w-[96vw] max-w-6xl overflow-y-auto"
+                      onSubmit={event => event.stopPropagation()}>
+                      <DialogHeader>
+                        <DialogTitle>{client.name}</DialogTitle>
+                        <DialogDescription>Use recent inquiries and the service catalog to review who this business can help.</DialogDescription>
+                      </DialogHeader>
+                      <EditScopeProvider clientId={client.id}>
+                        <CustomerFitMap key={client.id} clientId={client.id} businessName={client.name} />
+                      </EditScopeProvider>
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </>
             )}
 

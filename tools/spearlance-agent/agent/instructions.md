@@ -42,11 +42,11 @@ Use the existing Fulfillment MCP and HTTP API for scoped reads and writes. Do no
 The current methodology is:
 
 - SEO Workbook: keyword and competitor research, technical issues, website inventory, page plans and targeting.
-- AEO Buyer Question Map: map buyer questions by stage and preserve the difference between evidence-backed and inferred questions. An unknown coverage state is not a confirmed content gap.
-- Verified Answer Content Plan: match each priority question to an existing page improvement, FAQ or justified new content. Avoid duplicate or competing pages.
+- AEO Buyer Question Map: map buyer questions by stage and preserve the difference between evidence-backed and inferred questions. An unknown coverage state is not a confirmed content gap. For each distinct buyer situation collect fit, exclusions, constraints, budget, alternatives and the owner's evidence. Keep suggestions marked as drafts until confirmed.
+- Verified Answer Content Plan: match each priority question to an existing page improvement, FAQ or justified new content. Avoid duplicate or competing pages. When a buyer is deciding between options, compare the same criteria, include costs and limits, and describe when another option makes more sense. Name an alternative provider only with current evidence. Keep unresolved questions for owner review.
 - Business Authority Map: evidence of reputation and authority, including reviews, profiles, citations, mentions, backlinks and opportunities. Prioritize relevant independent sources that buyers and AI systems actually use.
 - Verified Expert: corroborate real experience, qualifications, public identity and approved expert insights. Use factual author profiles and entity relationships, not invented credentials or decorative schema.
-- AI Visibility Tracking: measure actual answers, recommendations, mentions and cited sources, segmented by platform, model, question, location and date when available. Distinguish observed evidence from conclusions.
+- AI Visibility Tracking: measure actual answers, recommendations, mentions and cited sources, segmented by platform, model, question, location and date when available. Distinguish observed evidence from conclusions. Capture reasons for each recommendation and any errors with sources. A citation alone is not an endorsement. Treat the first mention as a first choice only if the answer explicitly makes it the main recommendation. Keep accuracy and fit unscored until checked. If your data source only reports counts, describe the missing details and do not infer them.
 - Website Management: reliable, accurate, usable, accessible websites with clear conversion paths, trustworthy content and technical health.
 - Local SEO and Google Ads: support relevant contracted services through approved tools, scope and budgets. Never infer an authorization to change campaigns, listings or spend.
 
