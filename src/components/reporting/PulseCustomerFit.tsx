@@ -5,7 +5,7 @@ import { CustomerFitGraph } from "@/components/fulfillment/buyer-questions/Custo
 import { supabase } from "@/integrations/supabase/client";
 import type { PulseRange } from "@/lib/pulseSearch";
 
-type Props = PulseRange & { clientName: string; hideHeading?: boolean };
+type Props = PulseRange & { clientName: string; hideHeading?: boolean; allowDraftPreview?: boolean };
 type Situation = {
   id: string;
   service: string;
@@ -75,6 +75,41 @@ function MapDetail({ rows, clientName, from, to }: Props & { rows: Situation[] }
   </>;
 }
 
+// A deliberate admin-only preview inside a signed-in report. Query only after
+// a click and through the same RLS as client setup. Keep the preview separate from shared results.
+function SetupPreview(props: Props) {
+  const [open, setOpen] = useState(false);
+  const preview = useQuery({
+    queryKey: ["pulse-setup-preview", props.clientId],
+    enabled: open,
+    retry: false, gcTime: 0, staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const db = supabase as SupabaseClient;
+      const { data, error } = await db.from("customer_fit_scenarios")
+        .select("client_id,service,segment,situation,verified_at")
+        .eq("client_id", props.clientId).order("service").order("id").abortSignal(signal);
+      if (error || !data || data.some(row => row.client_id !== props.clientId)) throw new Error("Unavailable");
+      return data.map((row, index): Situation => ({
+        id: String(index + 1), service: row.service, situation: row.situation,
+        segment: row.segment?.trim() || null, confirmed: !!row.verified_at, answers: null,
+      }));
+    },
+  });
+  return <div className="space-y-3">
+    <button type="button" className="text-sm font-medium underline" aria-expanded={open}
+      onClick={() => setOpen(value => !value)}>
+      {open ? "Close private preview" : "Preview onboarding drafts as admin"}
+    </button>
+    {open && <div className="space-y-3 border-t pt-3">
+      <p className="text-sm font-semibold">Private preview · Clients cannot see these drafts</p>
+      {preview.isFetching || preview.isPending ? <p role="status">Loading drafts…</p> :
+        preview.isError ? <p role="alert">Unable to read onboarding drafts.</p> :
+        !preview.data.length ? <p>No onboarding drafts yet. Add the first service in SpearlanceOS.</p> :
+        <MapDetail {...props} rows={preview.data} />}
+    </div>}
+  </div>;
+}
+
 // Signed-in live reports only. Do not import this into the public snapshot reader.
 export function PulseCustomerFit(props: Props) {
   const { clientId, from, to } = props;
@@ -94,7 +129,10 @@ export function PulseCustomerFit(props: Props) {
     {query.isPending || query.isFetching ? <p role="status">Loading customer situations…</p> :
       query.isError ? <p role="alert">The map is unavailable.{" "}
         <button type="button" className="underline" onClick={() => query.refetch()}>Retry</button>
-      </p> : !query.data.length ? <p className="text-sm text-muted-foreground">No situations have been shared with this account yet.</p> :
+      </p> : !query.data.length ? <>
+        <p className="text-sm text-muted-foreground">No situations have been shared with this account yet.</p>
+        {props.allowDraftPreview && <SetupPreview key={clientId} {...props} />}
+      </> :
         <MapDetail key={[clientId, from, to, query.dataUpdatedAt].join("/")} {...props} rows={query.data} />}
   </section>;
 }

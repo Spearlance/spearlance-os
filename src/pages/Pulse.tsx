@@ -50,7 +50,7 @@ function LivePulse({ id }: { id: string }) {
     </div>
     <PptReport report={report} insights={insights} live customerFit={
       <PulseCustomerFit key={report.asOf} clientId={id} clientName={report.name}
-        from={ago(28)} to={ago(1)} hideHeading />
+        from={ago(28)} to={ago(1)} allowDraftPreview hideHeading />
     } />
   </section>;
 }
