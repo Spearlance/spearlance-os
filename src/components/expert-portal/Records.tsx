@@ -150,26 +150,26 @@ function LinkForm({ initial, call, onProfile, onClose }: { initial: PortalProfil
   );
 }
 
-function ItemCard({ icon: Icon, title, detail, review, href, onEdit, editLabel }: {
-  icon: typeof Award; title: string; detail: string; review: "confirmed" | "awaiting_review"; href?: string; onEdit: () => void; editLabel: string;
+function ItemCard({ icon: Icon, title, detail, review, href, linkLabel = "View profile", onEdit, editLabel }: {
+  icon: typeof Award; title: string; detail: string; review: "confirmed" | "awaiting_review"; href?: string; linkLabel?: string; onEdit: () => void; editLabel: string;
 }) {
   return (
-    <li className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white p-4">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-xl border border-stone-200 bg-white p-4">
       <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#0a7d3b]" aria-hidden="true">
         <Icon className="h-5 w-5" />
       </span>
-      <div className="min-w-0 flex-1 space-y-1.5">
+      <div className="col-span-3 row-start-2 min-w-0 space-y-2 sm:col-span-1 sm:col-start-2 sm:row-start-1">
         <p className="break-words text-base font-medium text-stone-900">{title}</p>
         <p className="break-words text-sm text-stone-600">{detail}</p>
         {href && (
-          <a className="inline-flex max-w-full items-center gap-1 break-all text-sm font-medium text-[#0a6a32] underline underline-offset-2" href={href} target="_blank" rel="noopener noreferrer nofollow">
-            <span className="min-w-0 break-all">{href}</span>
+          <a className="flex min-h-11 w-fit max-w-full items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-[#0a6a32] hover:bg-emerald-100" href={href} target="_blank" rel="noopener noreferrer nofollow">
+            <span>{linkLabel}</span>
             <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </a>
         )}
         <ReviewBadge review={review} />
       </div>
-      <Button type="button" size="sm" variant="outline" className="h-10 shrink-0 border-stone-300 bg-white" onClick={onEdit} aria-label={editLabel}>
+      <Button type="button" size="sm" variant="outline" className="col-start-3 row-start-1 h-10 shrink-0 border-stone-300 bg-white" onClick={onEdit} aria-label={editLabel}>
         <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
         Edit
       </Button>
@@ -210,8 +210,9 @@ export function CredentialsList({ profile, call, onProfile }: { profile: PortalP
       dialogTitle={(c) => (c ? "Edit credential" : "Add a credential")}
       dialogText="Your Spearlance team checks what you add before it is used."
       render={(c, edit) => (
-        <ItemCard icon={Award} title={c.credential_name} review={c.review} href={safeHref(c.evidence_url)} onEdit={edit} editLabel={`Edit ${c.credential_name}`}
-          detail={`${labelOf(CREDENTIAL_TYPES, c.credential_type)} from ${c.issuer}. ${labelOf(CREDENTIAL_STATUSES, c.credential_status)}${c.expiry_date ? `, expires ${c.expiry_date}` : ""}.`} />
+        <ItemCard icon={Award} title={c.credential_name} review={c.review} href={safeHref(c.evidence_url)}
+          linkLabel={c.credential_type === "licence" ? (c.review === "confirmed" ? "View verified license" : "View license") : "View supporting document"} onEdit={edit} editLabel={`Edit ${c.credential_name}`}
+          detail={`${c.credential_type === "licence" ? "License" : labelOf(CREDENTIAL_TYPES, c.credential_type)}${c.credential_number ? ` #${c.credential_number}` : ""} from ${c.issuer}. ${labelOf(CREDENTIAL_STATUSES, c.credential_status)}${c.expiry_date ? `, expires ${new Date(c.expiry_date + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}` : ""}.`} />
       )}
       form={(initial, close) => <CredentialForm key={initial?.id ?? "new"} initial={initial} call={call} onProfile={onProfile} onClose={close} />} />
   );

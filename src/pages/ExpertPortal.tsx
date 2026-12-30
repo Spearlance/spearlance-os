@@ -69,7 +69,7 @@ function GoneScreen() {
 function SignInScreen({ mode, onDone, token }: { mode: "setup" | "signin"; token: string; onDone: (s: PortalSession) => void }) {
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  const [again, setAgain] = useState("");
+  const setupCode = code.replace(/[\s-]/g, "").toUpperCase();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
@@ -79,14 +79,14 @@ function SignInScreen({ mode, onDone, token }: { mode: "setup" | "signin"; token
     e.preventDefault();
     setError(null);
     if (setup) {
+      if (!/^[A-Z0-9]{10}$/.test(setupCode)) return setError("Enter the 10-character code Spearlance sent you.");
       if (password.length < PASSWORD_MIN) return setError(`Choose a password of at least ${PASSWORD_MIN} characters.`);
       if (password.length > PASSWORD_MAX) return setError(`Choose a password of at most ${PASSWORD_MAX} characters.`);
-      if (password !== again) return setError("The two passwords do not match.");
     }
     setBusy(true);
     try {
       const out = setup
-        ? await portalCall<PortalSession>("set_password", { setup_code: code.trim(), password }, token)
+        ? await portalCall<PortalSession>("set_password", { setup_code: setupCode, password }, token)
         : await portalCall<PortalSession>("sign_in", { password }, token);
       onDone(out);
     } catch (err) {
@@ -110,13 +110,14 @@ function SignInScreen({ mode, onDone, token }: { mode: "setup" | "signin"; token
         <div className="space-y-6">
           <div className="space-y-2">
             <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
-              {setup ? "Welcome. Let's set up your page" : "Sign in to your expert page"}
+              {setup ? "Welcome to Verified Expert" : "Sign in to your expert page"}
             </h1>
             <p className="text-[0.95rem] leading-relaxed text-stone-600">
               {setup
-                ? "Enter the setup code your Spearlance contact sent you, then choose a password. You will use this password each time you open this page."
+                ? "Review your bio and credentials so we can help customers find you on Google and in AI search. We’ll also match you with reporters who need your expertise."
                 : "Enter your password to open your page. For your security you will be asked for your password each visit."}
             </p>
+            {setup && <p className="text-sm font-medium text-[#0a6a32]">You decide which quotes we can share in your name.</p>}
           </div>
           {locked && (
             <div role="alert" className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
@@ -129,28 +130,23 @@ function SignInScreen({ mode, onDone, token }: { mode: "setup" | "signin"; token
           )}
           <form onSubmit={submit} className="space-y-5" noValidate>
             {setup && (
-              <Field id="setup-code" label="Setup code" hint="Ten letters and numbers. It can be used once.">
-                <Input id="setup-code" className={`${fieldClass} font-mono tracking-wider`} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} required aria-describedby="setup-code-hint" />
+              <Field id="setup-code" label="Setup code" hint="Paste the one-time code Spearlance sent you.">
+                <Input id="setup-code" className={`${fieldClass} font-mono tracking-wider`} autoComplete="one-time-code" spellCheck={false} autoCapitalize="characters" placeholder="10-character code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} required aria-describedby="setup-code-hint" />
               </Field>
             )}
-            <Field id="password" label={setup ? "Choose a password" : "Password"} hint={setup ? `At least ${PASSWORD_MIN} characters. A few words in a row works well.` : undefined}>
+            <Field id="password" label={setup ? "Choose a password" : "Password"} hint={setup ? `Use at least ${PASSWORD_MIN} characters. Leave out your name and setup code.` : undefined}>
               <PasswordInput id="password" autoComplete={setup ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} maxLength={PASSWORD_MAX} required aria-describedby={setup ? "password-hint" : undefined} />
             </Field>
-            {setup && (
-              <Field id="password-again" label="Type the password again">
-                <PasswordInput id="password-again" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} maxLength={PASSWORD_MAX} required />
-              </Field>
-            )}
-            <div aria-live="polite" className="min-h-5">{error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}</div>
+            <div aria-live="polite" className="empty:hidden">{error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}</div>
             <Button type="submit" className={`${primaryButton} w-full text-base`} disabled={busy || locked}>
-              {busy ? "One moment..." : setup ? "Set password and continue" : "Sign in"}
+              {busy ? "One moment..." : setup ? "Open my expert page" : "Sign in"}
             </Button>
           </form>
         </div>
       </Panel>
       <p className="flex items-start justify-center gap-2 px-2 text-center text-sm text-stone-600">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0a7d3b]" aria-hidden="true" />
-        <span>This page is private to you. Never share the link, the setup code or your password.</span>
+        <span>Keep your link and password private. Only you and the Spearlance team can see your profile.</span>
       </p>
     </Frame>
   );
@@ -266,7 +262,7 @@ function AppScreen({ profile, call, onProfile, onSignOut }: { profile: PortalPro
               </Panel>
             </TabsContent>
             <TabsContent value="credentials" className="mt-0 space-y-6 focus-visible:ring-0">
-              <Panel title="Credentials" description="Licences, certifications, awards and accreditations."><CredentialsList profile={profile} call={call} onProfile={onProfile} /></Panel>
+              <Panel title="Credentials" description="Licenses, certifications, awards and accreditations."><CredentialsList profile={profile} call={call} onProfile={onProfile} /></Panel>
               <Panel title="Memberships" description="Associations, chambers and partnerships."><MembershipsList profile={profile} call={call} onProfile={onProfile} /></Panel>
             </TabsContent>
             <TabsContent value="links" className="mt-0 space-y-6 focus-visible:ring-0">
