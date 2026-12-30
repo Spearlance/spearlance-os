@@ -13,7 +13,7 @@ const client = "dd8d349a-e726-454a-b86a-d1e15d8bf8de";
 const login = "?after=pulse&client=" + client;
 function Login() { return <p>{useLocation().search}</p>; }
 
-function open({ signedIn = true, allowed = true, internal = false, reporting = true, mismatch = false } = {}) {
+function open({ signedIn = true, allowed = true, internal = false, reporting = true, mismatch = false, path = "", wrongSlug = false } = {}) {
   Element.prototype.scrollIntoView = vi.fn();
   onAuthStateChange.mockImplementation(callback => {
     callback("INITIAL_SESSION", signedIn ? { user: { id: "viewer" } } : null);
@@ -23,6 +23,7 @@ function open({ signedIn = true, allowed = true, internal = false, reporting = t
   rpc.mockImplementation((name, args) => {
     const scope = { client, from: args.p_from, to: args.p_to };
     const results: Record<string, unknown> = {
+      pulse_portal_directory: allowed ? [{ client, name: "Sample Company", slug: wrongSlug ? "other" : "demo" }] : [],
       pulse_client_account: allowed ? { client, name: "Sample Company" } : null,
       pulse_client_dashboard: {
         client, from: "2026-10-02", to: "2026-12-30", asOf: "2026-12-30T11:00:00Z",
@@ -42,7 +43,9 @@ function open({ signedIn = true, allowed = true, internal = false, reporting = t
     };
     return { abortSignal: async () => ({ data: results[name] }) };
   });
-  render(<MemoryRouter initialEntries={["/pulse/" + client]}><Routes>
+  render(<MemoryRouter initialEntries={[path || "/pulse/" + client]}><Routes>
+    <Route path="/" element={<ClientPulse branded />} />
+    <Route path="/:clientId" element={<ClientPulse branded />} />
     <Route path="/pulse/:clientId" element={<ClientPulse />} />
     <Route path="/auth" element={<Login />} />
   </Routes></MemoryRouter>);
@@ -51,6 +54,28 @@ function open({ signedIn = true, allowed = true, internal = false, reporting = t
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 describe("Client Pulse link", () => {
+  it("shows the branded sign-in before disclosing whether a short address exists", async () => {
+    open({ path: "/demo", signedIn: false });
+    await screen.findByText("Sign in to Pulse");
+    expect(screen.queryByText("Sample Company")).toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it.each(["/demo", "/DEMO", "/pulse/demo", "/"])("opens the verified client at %s and clears it on sign-out", async path => {
+    open({ path });
+    await screen.findByText("Sample Company");
+    expect(rpc).toHaveBeenCalledWith("pulse_portal_directory", { p_slug: "demo" });
+    expect(rpc).toHaveBeenCalledWith("pulse_client_account", { p_client_id: client });
+    expect(screen.queryByRole("switch")).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name: /sign out/i}));
+    await screen.findByText("Sign in to Pulse");
+    expect(screen.queryByText("Sample Company")).toBeNull();
+  });
+  it.each([{allowed: false}, {wrongSlug: true}])("fails closed on unassigned and mismatched names", async settings => {
+    open({ path: "/demo", ...settings });
+    await screen.findByRole("alert");
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Sample Company")).toBeNull();
+  });
   it("only returns to known routes after login", () => {
     expect(afterLogin(login)).toBe("/pulse/" + client);
     expect(afterLogin("?after=instantly")).toBe("/sales?view=instantly");

@@ -91,7 +91,20 @@ const queryClient = new QueryClient({
   },
 });
 
-const App = () => (
+// The branded host has no staff workspace, signup, or public snapshot routes.
+const App = () => window.location.hostname === "pulse.spearlance.co" ? (
+  <BrowserRouter>
+    <ErrorBoundary>
+      <Suspense fallback={<p role="status" className="p-8 text-center">Opening Pulse…</p>}>
+        <Routes>
+          <Route path="/" element={<ClientPulse branded />} />
+          <Route path="/:clientId" element={<ClientPulse branded />} />
+          <Route path="*" element={<p className="p-8 text-center"><a href="/">Open Pulse</a></p>} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
+  </BrowserRouter>
+) : (
   <QueryClientProvider client={queryClient}>
     <HelmetProvider>
       <TooltipProvider>

@@ -26,6 +26,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      input: { index: path.resolve(__dirname, "index.html"), pulse: path.resolve(__dirname, "pulse.html") },
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return;

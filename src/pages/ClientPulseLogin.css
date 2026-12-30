@@ -1,0 +1,20 @@
+.pulse-entry {
+  min-height: 100vh; min-height: 100svh; display: grid; place-items: center;
+  padding: 32px 18px; background: radial-gradient(ellipse at 50% 8%, #e0f3e9, transparent 65%), var(--sl-canvas);
+}
+.pulse-entry-wrap { width: min(100%, 432px); min-width: 0; }
+.pulse-entry-brand { display: flex; justify-content: center; margin-bottom: 26px; }
+.pulse-entry-brand .ppt-logo { font-size: 30px; color: var(--sl-inverse); }
+.pulse-entry-panel { padding: clamp(22px, 6vw, 36px) clamp(22px, 6vw, 36px) 22px; box-shadow: 0 15px 45px #123c2910; }
+.pulse-entry h1 { font-size: 26px; letter-spacing: -.04em; font-weight: 650; line-height: 1.28; margin-bottom: 8px; }
+.pulse-entry form { margin-top: 24px; }
+.pulse-entry label { display: block; margin: 17px 0 6px; font-size: 14px; font-weight: 550; }
+.pulse-entry input { width: 100%; border: 1px solid #bfcfc8; border-radius: 9px; color: var(--sl-ink); background: #fff; padding: 10px 12px; font-size: 16px; min-height: 48px; }
+.pulse-entry .pulse-password { position: relative; }
+.pulse-entry .pulse-password input { padding-right: 48px; }
+.pulse-password button { position: absolute; inset: 0 0 0 auto; width: 46px; display: grid; place-items: center; color: var(--sl-muted); }
+.pulse-entry .sl-btn { margin-top: 22px; width: 100%; justify-content: center; min-height: 48px; font-size: 15px; }
+.pulse-entry [role=alert] { margin-top: 14px; color: var(--sl-critical); font-size: 14px; }
+.pulse-entry .pulse-entry-link, .pulse-entry .pulse-account { display: block; margin: 9px auto 0; min-height: 44px; padding: 12px 4px; font-size: 14px; font-weight: 550; text-align: center; color: var(--sl-accent); }
+.pulse-entry .pulse-entry-link:hover, .pulse-entry .pulse-account:hover { text-decoration: underline; }
+.pulse-entry-footer { text-align: center; font-size: 13px; color: var(--sl-muted); margin-top: 24px; }

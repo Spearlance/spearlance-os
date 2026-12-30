@@ -11,3 +11,8 @@ export function afterLogin(search: string) {
   const id = pulseAccountId(params.get("client"));
   return params.get("after") === "pulse" && id ? "/pulse/" + id : "/";
 }
+
+export function pulseSlug(value?: string | null) {
+  if (!value || !/^[a-z][a-z0-9-]{1,47}$/i.test(value) || pulseAccountId(value)) return null;
+  return value.toLowerCase();
+}
