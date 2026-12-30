@@ -232,6 +232,41 @@ const defineTab = <T,>(tab: RecordTab<T>) => ({
   render: () => <RecordTabContent tab={tab} />,
 });
 
+const directories = [
+  ["Google Business Profile", "google", "google maps", "gbp", "google my business"],
+  ["Apple Maps", "apple business connect", "apple business"],
+  ["Bing Places", "bing", "bing maps", "bing places for business"],
+  ["Foursquare", "four square"], ["Yelp"], ["Better Business Bureau", "bbb"],
+  ["Nextdoor"], ["Yellow Pages", "yp", "yellowpages.com"], ["Manta"],
+] as const;
+
+const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function isAwardApplication(row: OpportunityRow) {
+  return row.opportunity_type === "credential" && /\bawards?\b/i.test(row.title);
+}
+
+function RequiredCitations({ data }: { data: AuthorityMapRaw }) {
+  return <section className="space-y-3">
+    <h3 className="font-semibold">Required citation checks</h3>
+    <p className="text-sm text-muted-foreground">Based on citation records across this client. Check each location separately before planning work. An unrecorded listing may already exist.</p>
+    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {directories.map((names) => {
+        const aliases = names.map(normalize);
+        const matches = data.citations.filter((row) => aliases.includes(normalize(row.directory_platform ?? "")));
+        return <li key={names[0]} className="rounded-lg border p-3 text-sm">
+          <strong>{names[0]}</strong>
+          {!matches.length && <p className="text-muted-foreground">Not recorded</p>}
+          {matches.map((row) => <div key={row.id} className="mt-1 break-words">
+            <div>{row.listed_address || row.listed_business_name}</div>
+            <div>{labelFrom(LISTING_STATUS_LABELS, row.listing_status)} · {labelFrom(NAP_STATUS_LABELS, row.nap_status)}</div>
+          </div>)}
+        </li>;
+      })}
+    </ul>
+  </section>;
+}
+
 const entries = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }));
 
 /**
@@ -261,6 +296,191 @@ export function AuthorityRecords({
       cell: (row) => owner(row.entity_id),
       sort: (row) => owner(row.entity_id),
     };
+
+    const credential: RecordTab<CredentialRow> = {
+      value: "credentials",
+      label: "Credentials",
+      noun: "credential",
+      rows: data.credentials,
+      getId: (r) => r.id,
+      title: (r) => r.credential_name,
+      searchText: (r) => `${r.credential_name} ${r.issuer} ${owner(r.entity_id)}`,
+      columns: [
+        { key: "name", label: "Credential", className: "min-w-[14rem]", cell: (r) => r.credential_name, sort: (r) => r.credential_name },
+        OWNER,
+        { key: "type", label: "Type", cell: (r) => humanize(r.credential_type), sort: (r) => r.credential_type },
+        { key: "issuer", label: "Issued by", cell: (r) => r.issuer, sort: (r) => r.issuer },
+        { key: "status", label: "Status", cell: (r) => labelFrom(CREDENTIAL_STATUS_LABELS, r.credential_status), sort: (r) => r.credential_status },
+        { key: "expiry", label: "Expires", cell: (r) => (r.expiry_date ? formatDate(r.expiry_date) : muted("No expiry recorded")), sort: (r) => r.expiry_date },
+        VERIFICATION,
+      ],
+      fields: (r) => [
+        ["Belongs to", owner(r.entity_id)],
+        ["Type", humanize(r.credential_type)],
+        ["Issued by", r.issuer],
+        ["Status", labelFrom(CREDENTIAL_STATUS_LABELS, r.credential_status)],
+        ["Issued", formatDate(r.issued_date)],
+        ["Expires", r.expiry_date ? formatDate(r.expiry_date) : "No expiry recorded"],
+        ["Credential number", r.credential_id],
+        ...(expertForms
+          ? [["Evidence", r.evidence_url ? <ExternalAddress key="ev" url={r.evidence_url} /> : null, true] as [string, ReactNode, boolean]]
+          : []),
+      ],
+      provenance: (r) => r,
+      emptyText: "No awards, licences or certifications have been recorded yet.",
+      recordType: "authority_credential",
+      ...(expertForms
+        ? {
+            addLabel: "Add credential",
+            add: (close: (open: boolean) => void) => <CredentialForm entities={data.entities} onOpenChange={close} />,
+            edit: (r: CredentialRow, close: (open: boolean) => void) => (
+              <CredentialForm credential={r} entities={data.entities} onOpenChange={close} />
+            ),
+          }
+        : {}),
+    };
+
+    const citation: RecordTab<CitationRow> = {
+      value: "citations",
+      label: "Citations",
+      noun: "citation",
+      rows: data.citations,
+      getId: (r) => r.id,
+      title: (r) => r.directory_platform,
+      searchText: (r) => `${r.directory_platform} ${r.listed_business_name ?? ""} ${r.listing_url ?? ""}`,
+      filters: [
+        { key: "status", label: "Filter by listing status", allLabel: "All listing statuses", value: (r) => r.listing_status, options: entries(LISTING_STATUS_LABELS) },
+      ],
+      columns: [
+        { key: "directory", label: "Directory", className: "min-w-[12rem]", cell: (r) => r.directory_platform, sort: (r) => r.directory_platform },
+        { key: "status", label: "Listing", cell: (r) => labelFrom(LISTING_STATUS_LABELS, r.listing_status), sort: (r) => r.listing_status },
+        { key: "nap", label: "Name, address and phone", cell: (r) => labelFrom(NAP_STATUS_LABELS, r.nap_status), sort: (r) => r.nap_status },
+        { key: "name", label: "Listed name", cell: (r) => orMuted(r.listed_business_name), sort: (r) => r.listed_business_name },
+        { key: "phone", label: "Listed phone", cell: (r) => orMuted(r.listed_phone), sort: (r) => r.listed_phone },
+        VERIFICATION,
+      ],
+      fields: (r) => [
+        ["Belongs to", owner(r.entity_id)],
+        ["Listing", labelFrom(LISTING_STATUS_LABELS, r.listing_status)],
+        ["Name, address and phone", labelFrom(NAP_STATUS_LABELS, r.nap_status)],
+        ["Listed name", r.listed_business_name],
+        ["Listed phone", r.listed_phone],
+        ["Listed address", r.listed_address],
+        ["Listed website", r.listed_website],
+        ["Listing address", r.listing_url ? <ExternalAddress key="u" url={r.listing_url} /> : null, true],
+      ],
+      provenance: (r) => r,
+      emptyText: "No directory listings have been recorded yet.",
+      recordType: "business_citation",
+      intro: "Directory listings of the business, and whether the name, address and phone shown there match.",
+    };
+
+    const opportunity: RecordTab<OpportunityRow> = {
+      value: "opportunities",
+      label: "Opportunities",
+      noun: "opportunity",
+      rows: data.opportunities,
+      getId: (r) => r.id,
+      title: (r) => r.title,
+      searchText: (r) => `${r.title} ${r.organization ?? ""} ${r.opportunity_rationale ?? ""}`,
+      filters: [
+        {
+          key: "stage",
+          label: "Filter by stage",
+          allLabel: "All stages",
+          value: (r) => r.opportunity_stage,
+          options: optionsFrom(OPPORTUNITY_STAGES, (v) => OPPORTUNITY_STAGE_LABELS[v]),
+        },
+        ...(expertForms
+          ? [{
+              key: "provider",
+              label: "Filter by provider",
+              allLabel: "All providers",
+              value: (r: OpportunityRow) => r.provider,
+              options: optionsFrom(PROVIDERS, (v) => PROVIDER_LABELS[v]),
+            }]
+          : []),
+      ],
+      columns: [
+        { key: "title", label: "Opportunity", className: "min-w-[16rem]", cell: (r) => r.title, sort: (r) => r.title },
+        ...(expertForms
+          ? [
+              { key: "provider", label: "Provider", cell: (r: OpportunityRow) => labelFrom(PROVIDER_LABELS, r.provider), sort: (r: OpportunityRow) => r.provider },
+              { key: "outlet", label: "Outlet", cell: (r: OpportunityRow) => orMuted(r.outlet), sort: (r: OpportunityRow) => r.outlet },
+            ]
+          : []),
+        { key: "type", label: "Type", cell: (r) => labelFrom(OPPORTUNITY_TYPE_LABELS, r.opportunity_type), sort: (r) => r.opportunity_type },
+        {
+          key: "stage",
+          label: "Stage",
+          cell: (r) => <OpportunityStageBadge stage={r.opportunity_stage} />,
+          sort: (r) => (OPPORTUNITY_STAGES as readonly string[]).indexOf(r.opportunity_stage),
+          csv: (r) => labelFrom(OPPORTUNITY_STAGE_LABELS, r.opportunity_stage),
+        },
+        { key: "organization", label: "Organization", cell: (r) => orMuted(r.organization), sort: (r) => r.organization },
+        OWNER,
+        { key: "deadline", label: "Deadline", cell: (r) => (r.opportunity_deadline ? formatDate(r.opportunity_deadline) : muted("No deadline")), sort: (r) => r.opportunity_deadline },
+        { key: "tasks", label: "Linked tasks", numeric: true, cell: (r) => linked.tasksFor("authority_opportunity", r.id).length, sort: (r) => linked.tasksFor("authority_opportunity", r.id).length },
+        VERIFICATION,
+      ],
+      badges: (r) => <OpportunityStageBadge stage={r.opportunity_stage} />,
+      note: (r) =>
+        r.opportunity_stage === "won" ? null : (
+          <p className="rounded-md border border-dotted border-muted-foreground/60 p-2 text-sm text-muted-foreground">
+            This is an opportunity, not a fact. Nothing here exists until it is won.
+          </p>
+        ),
+      fields: (r) => [
+        ["Type", labelFrom(OPPORTUNITY_TYPE_LABELS, r.opportunity_type)],
+        ["Stage", labelFrom(OPPORTUNITY_STAGE_LABELS, r.opportunity_stage)],
+        ["Organization", r.organization],
+        ...(expertForms
+          ? ([
+              ["Provider", labelFrom(PROVIDER_LABELS, r.provider)],
+              ["Outlet", r.outlet],
+              ["Kind", r.opportunity_kind ? labelFrom(KIND_LABELS, r.opportunity_kind) : null],
+            ] as [string, ReactNode][])
+          : []),
+        ["For", owner(r.entity_id)],
+        ["Deadline", r.opportunity_deadline ? formatDate(r.opportunity_deadline) : "No deadline"],
+        ["Why it is worth pursuing", r.opportunity_rationale, true],
+        ["Where to act", r.opportunity_target ? <ExternalAddress key="u" url={r.opportunity_target} /> : null, true],
+        ...(expertForms
+          ? ([
+              ["What is being asked (shown to the expert)", r.request_summary, true],
+              ["Learn more (shown to the expert)", r.source_link ? <ExternalAddress key="sl" url={r.source_link} /> : null, true],
+              ["Internal notes (staff and agents only)", r.internal_notes, true],
+            ] as [string, ReactNode, boolean][])
+          : []),
+      ],
+      after: (r) => <LinkedTasks linked={linked} sourceType="authority_opportunity" sourceId={r.id} />,
+      provenance: (r) => r,
+      emptyText: "No opportunities have been recorded yet.",
+      recordType: "authority_opportunity",
+      addLabel: "Add opportunity",
+      add: (close) => <OpportunityForm entities={data.entities} onOpenChange={close} pitchFields={expertForms} />,
+      edit: (r, close) => <OpportunityForm opportunity={r} entities={data.entities} onOpenChange={close} pitchFields={expertForms} />,
+      intro: "Things that could be earned: a link, a listing, a feature, a membership. Each one is a proposal until it is won.",
+    };
+
+    const applications = opportunity.rows.filter(isAwardApplication);
+    const awards = credential.rows.filter((row) => row.credential_type === "award");
+    const listingWork = opportunity.rows.filter((row) => row.opportunity_type === "citation");
+    const workTable = (kind: "citation" | "credential", rows: OpportunityRow[]) => (
+      <RecordTabContent<OpportunityRow> tab={{
+        ...opportunity,
+        rows,
+        initialSort: { key: "deadline", direction: "asc" },
+        label: kind === "citation" ? "Citation work" : "Award applications",
+        intro: kind === "citation"
+          ? "Track listing work here. Saving an opportunity does not publish or verify a listing."
+          : "Keep “award” in the title when editing. Track deadlines here and record the submission date and receipt in the rationale. Add confirmed awards in Credentials.",
+        addLabel: kind === "citation" ? "Plan citation" : "Plan award application",
+        add: (close) => <OpportunityForm entities={data.entities} onOpenChange={close} pitchFields={expertForms}
+          preset={kind} />,
+        emptyText: kind === "citation" ? "No listing work planned." : "No award applications planned.",
+      }} />
+    );
 
     return [
       defineTab<EntityRow>({
@@ -358,82 +578,29 @@ export function AuthorityRecords({
             }
           : {}),
       }),
-      defineTab<CredentialRow>({
-        value: "credentials",
-        label: "Credentials",
-        noun: "credential",
-        rows: data.credentials,
-        getId: (r) => r.id,
-        title: (r) => r.credential_name,
-        searchText: (r) => `${r.credential_name} ${r.issuer} ${owner(r.entity_id)}`,
-        columns: [
-          { key: "name", label: "Credential", className: "min-w-[14rem]", cell: (r) => r.credential_name, sort: (r) => r.credential_name },
-          OWNER,
-          { key: "type", label: "Type", cell: (r) => humanize(r.credential_type), sort: (r) => r.credential_type },
-          { key: "issuer", label: "Issued by", cell: (r) => r.issuer, sort: (r) => r.issuer },
-          { key: "status", label: "Status", cell: (r) => labelFrom(CREDENTIAL_STATUS_LABELS, r.credential_status), sort: (r) => r.credential_status },
-          { key: "expiry", label: "Expires", cell: (r) => (r.expiry_date ? formatDate(r.expiry_date) : muted("No expiry recorded")), sort: (r) => r.expiry_date },
-          VERIFICATION,
-        ],
-        fields: (r) => [
-          ["Belongs to", owner(r.entity_id)],
-          ["Type", humanize(r.credential_type)],
-          ["Issued by", r.issuer],
-          ["Status", labelFrom(CREDENTIAL_STATUS_LABELS, r.credential_status)],
-          ["Issued", formatDate(r.issued_date)],
-          ["Expires", r.expiry_date ? formatDate(r.expiry_date) : "No expiry recorded"],
-          ["Credential number", r.credential_id],
-          ...(expertForms
-            ? [["Evidence", r.evidence_url ? <ExternalAddress key="ev" url={r.evidence_url} /> : null, true] as [string, ReactNode, boolean]]
-            : []),
-        ],
-        provenance: (r) => r,
-        emptyText: "No awards, licences or certifications have been recorded yet.",
-        recordType: "authority_credential",
-        ...(expertForms
-          ? {
-              addLabel: "Add credential",
-              add: (close: (open: boolean) => void) => <CredentialForm entities={data.entities} onOpenChange={close} />,
-              edit: (r: CredentialRow, close: (open: boolean) => void) => (
-                <CredentialForm credential={r} entities={data.entities} onOpenChange={close} />
-              ),
-            }
-          : {}),
-      }),
-      defineTab<CitationRow>({
-        value: "citations",
-        label: "Citations",
-        noun: "citation",
-        rows: data.citations,
-        getId: (r) => r.id,
-        title: (r) => r.directory_platform,
-        searchText: (r) => `${r.directory_platform} ${r.listed_business_name ?? ""} ${r.listing_url ?? ""}`,
-        filters: [
-          { key: "status", label: "Filter by listing status", allLabel: "All listing statuses", value: (r) => r.listing_status, options: entries(LISTING_STATUS_LABELS) },
-        ],
-        columns: [
-          { key: "directory", label: "Directory", className: "min-w-[12rem]", cell: (r) => r.directory_platform, sort: (r) => r.directory_platform },
-          { key: "status", label: "Listing", cell: (r) => labelFrom(LISTING_STATUS_LABELS, r.listing_status), sort: (r) => r.listing_status },
-          { key: "nap", label: "Name, address and phone", cell: (r) => labelFrom(NAP_STATUS_LABELS, r.nap_status), sort: (r) => r.nap_status },
-          { key: "name", label: "Listed name", cell: (r) => orMuted(r.listed_business_name), sort: (r) => r.listed_business_name },
-          { key: "phone", label: "Listed phone", cell: (r) => orMuted(r.listed_phone), sort: (r) => r.listed_phone },
-          VERIFICATION,
-        ],
-        fields: (r) => [
-          ["Belongs to", owner(r.entity_id)],
-          ["Listing", labelFrom(LISTING_STATUS_LABELS, r.listing_status)],
-          ["Name, address and phone", labelFrom(NAP_STATUS_LABELS, r.nap_status)],
-          ["Listed name", r.listed_business_name],
-          ["Listed phone", r.listed_phone],
-          ["Listed address", r.listed_address],
-          ["Listed website", r.listed_website],
-          ["Listing address", r.listing_url ? <ExternalAddress key="u" url={r.listing_url} /> : null, true],
-        ],
-        provenance: (r) => r,
-        emptyText: "No directory listings have been recorded yet.",
-        recordType: "business_citation",
-        intro: "Directory listings of the business, and whether the name, address and phone shown there match.",
-      }),
+      defineTab(credential),
+      {
+        value: "citations", label: "Citations", count: citation.rows.length,
+        render: () => <div className="space-y-6">
+          <RequiredCitations data={data} />
+          {workTable("citation", listingWork)}
+          <h3 className="font-semibold">Recorded listings</h3>
+          <RecordTabContent tab={citation} />
+        </div>,
+      },
+      {
+        value: "awards", label: "Awards", count: applications.length + awards.length,
+        render: () => <div className="space-y-6">
+          <h3 className="font-semibold">Award applications</h3>
+          {workTable("credential", applications)}
+          <h3 className="font-semibold">Recorded awards</h3>
+          <RecordTabContent<CredentialRow> tab={{
+            ...credential, rows: awards, label: "Award records",
+            emptyText: "No awards recorded. Add an award in Credentials when the issuer confirms it.",
+            add: undefined, addLabel: undefined,
+          }} />
+        </div>,
+      },
       defineTab<MapsListingRow>({
         value: "maps",
         label: "Maps listings",
@@ -649,93 +816,7 @@ export function AuthorityRecords({
         emptyText: "No monthly baselines have been recorded yet.",
         intro: "Monthly starting figures, kept so progress can be measured against them.",
       }),
-      defineTab<OpportunityRow>({
-        value: "opportunities",
-        label: "Opportunities",
-        noun: "opportunity",
-        rows: data.opportunities,
-        getId: (r) => r.id,
-        title: (r) => r.title,
-        searchText: (r) => `${r.title} ${r.organization ?? ""} ${r.opportunity_rationale ?? ""}`,
-        filters: [
-          {
-            key: "stage",
-            label: "Filter by stage",
-            allLabel: "All stages",
-            value: (r) => r.opportunity_stage,
-            options: optionsFrom(OPPORTUNITY_STAGES, (v) => OPPORTUNITY_STAGE_LABELS[v]),
-          },
-          ...(expertForms
-            ? [{
-                key: "provider",
-                label: "Filter by provider",
-                allLabel: "All providers",
-                value: (r: OpportunityRow) => r.provider,
-                options: optionsFrom(PROVIDERS, (v) => PROVIDER_LABELS[v]),
-              }]
-            : []),
-        ],
-        columns: [
-          { key: "title", label: "Opportunity", className: "min-w-[16rem]", cell: (r) => r.title, sort: (r) => r.title },
-          ...(expertForms
-            ? [
-                { key: "provider", label: "Provider", cell: (r: OpportunityRow) => labelFrom(PROVIDER_LABELS, r.provider), sort: (r: OpportunityRow) => r.provider },
-                { key: "outlet", label: "Outlet", cell: (r: OpportunityRow) => orMuted(r.outlet), sort: (r: OpportunityRow) => r.outlet },
-              ]
-            : []),
-          { key: "type", label: "Type", cell: (r) => labelFrom(OPPORTUNITY_TYPE_LABELS, r.opportunity_type), sort: (r) => r.opportunity_type },
-          {
-            key: "stage",
-            label: "Stage",
-            cell: (r) => <OpportunityStageBadge stage={r.opportunity_stage} />,
-            sort: (r) => (OPPORTUNITY_STAGES as readonly string[]).indexOf(r.opportunity_stage),
-            csv: (r) => labelFrom(OPPORTUNITY_STAGE_LABELS, r.opportunity_stage),
-          },
-          { key: "organization", label: "Organization", cell: (r) => orMuted(r.organization), sort: (r) => r.organization },
-          OWNER,
-          { key: "deadline", label: "Deadline", cell: (r) => (r.opportunity_deadline ? formatDate(r.opportunity_deadline) : muted("No deadline")), sort: (r) => r.opportunity_deadline },
-          { key: "tasks", label: "Linked tasks", numeric: true, cell: (r) => linked.tasksFor("authority_opportunity", r.id).length, sort: (r) => linked.tasksFor("authority_opportunity", r.id).length },
-          VERIFICATION,
-        ],
-        badges: (r) => <OpportunityStageBadge stage={r.opportunity_stage} />,
-        note: (r) =>
-          r.opportunity_stage === "won" ? null : (
-            <p className="rounded-md border border-dotted border-muted-foreground/60 p-2 text-sm text-muted-foreground">
-              This is an opportunity, not a fact. Nothing here exists until it is won.
-            </p>
-          ),
-        fields: (r) => [
-          ["Type", labelFrom(OPPORTUNITY_TYPE_LABELS, r.opportunity_type)],
-          ["Stage", labelFrom(OPPORTUNITY_STAGE_LABELS, r.opportunity_stage)],
-          ["Organization", r.organization],
-          ...(expertForms
-            ? ([
-                ["Provider", labelFrom(PROVIDER_LABELS, r.provider)],
-                ["Outlet", r.outlet],
-                ["Kind", r.opportunity_kind ? labelFrom(KIND_LABELS, r.opportunity_kind) : null],
-              ] as [string, ReactNode][])
-            : []),
-          ["For", owner(r.entity_id)],
-          ["Deadline", r.opportunity_deadline ? formatDate(r.opportunity_deadline) : "No deadline"],
-          ["Why it is worth pursuing", r.opportunity_rationale, true],
-          ["Where to act", r.opportunity_target ? <ExternalAddress key="u" url={r.opportunity_target} /> : null, true],
-          ...(expertForms
-            ? ([
-                ["What is being asked (shown to the expert)", r.request_summary, true],
-                ["Learn more (shown to the expert)", r.source_link ? <ExternalAddress key="sl" url={r.source_link} /> : null, true],
-                ["Internal notes (staff and agents only)", r.internal_notes, true],
-              ] as [string, ReactNode, boolean][])
-            : []),
-        ],
-        after: (r) => <LinkedTasks linked={linked} sourceType="authority_opportunity" sourceId={r.id} />,
-        provenance: (r) => r,
-        emptyText: "No opportunities have been recorded yet.",
-        recordType: "authority_opportunity",
-        addLabel: "Add opportunity",
-        add: (close) => <OpportunityForm entities={data.entities} onOpenChange={close} pitchFields={expertForms} />,
-        edit: (r, close) => <OpportunityForm opportunity={r} entities={data.entities} onOpenChange={close} pitchFields={expertForms} />,
-        intro: "Things that could be earned: a link, a listing, a feature, a membership. Each one is a proposal until it is won.",
-      }),
+      defineTab(opportunity),
     ];
   }, [data, linked, expertForms]);
 

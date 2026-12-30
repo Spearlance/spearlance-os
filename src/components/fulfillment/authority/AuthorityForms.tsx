@@ -238,12 +238,12 @@ const newRecordKey = () =>
   `manual:${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`}`;
 
 /** Adds something that could be earned (a link, a listing, a feature), or corrects one and moves its stage. */
-export function OpportunityForm({ onOpenChange, opportunity, entities, pitchFields = false }: { onOpenChange: Close; opportunity?: OpportunityRow; entities: EntityRow[]; pitchFields?: boolean }) {
+export function OpportunityForm({ preset, onOpenChange, opportunity, entities, pitchFields = false }: { onOpenChange: Close; preset?: "citation" | "credential"; opportunity?: OpportunityRow; entities: EntityRow[]; pitchFields?: boolean }) {
   const [opened] = useState(opportunity);
   const [recordKey] = useState(newRecordKey);
   const [initial] = useState<OpportunityValues>(() => ({
     title: opportunity?.title ?? "",
-    opportunity_type: opportunity?.opportunity_type ?? "",
+    opportunity_type: opportunity?.opportunity_type ?? preset ?? "",
     opportunity_stage: opportunity?.opportunity_stage ?? "proposed",
     organization: opportunity?.organization ?? "",
     opportunity_target: opportunity?.opportunity_target ?? "",
@@ -272,7 +272,7 @@ export function OpportunityForm({ onOpenChange, opportunity, entities, pitchFiel
     : [];
 
   const fields: FieldSpec<OpportunityValues>[] = [
-    { name: "title", label: "Opportunity", kind: "text", max: 300, wide: true },
+    { name: "title", label: preset === "credential" ? "Award name" : "Opportunity", kind: "text", max: preset === "credential" ? 293 : 300, wide: true },
     {
       name: "opportunity_type",
       label: "Type",
@@ -310,7 +310,13 @@ export function OpportunityForm({ onOpenChange, opportunity, entities, pitchFiel
   };
 
   const toInput = (raw: OpportunityValues) => {
-    const values = strip(raw);
+    const values = { ...strip(raw) };
+    if (preset) {
+      values.opportunity_type = preset;
+      if (preset === "credential" && !/\bawards?\b/i.test(values.title)) {
+        values.title = "Award: " + values.title;
+      }
+    }
     if (!opened) return { record_key: recordKey, ...filledValues(values) };
     const { opportunity_deadline, entity_id, ...changes } = changedValues(strip(initial), values);
     dropEmpty(changes, ["opportunity_type", "opportunity_stage", "provider", "opportunity_kind"]);
@@ -332,7 +338,7 @@ export function OpportunityForm({ onOpenChange, opportunity, entities, pitchFiel
       operation={opened ? "update_authority_opportunity" : "upsert_authority_opportunity"}
       schema={opened ? editOpportunitySchema : addOpportunitySchema}
       defaultValues={initial}
-      fields={fields}
+      fields={preset ? fields.filter((field) => field.name !== "opportunity_type") : fields}
       toInput={toInput}
       saved={opened ? "Opportunity saved." : "Opportunity added."}
       submitLabel={opened ? "Save changes" : "Add opportunity"}
