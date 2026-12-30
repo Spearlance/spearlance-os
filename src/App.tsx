@@ -9,6 +9,7 @@ import { FeatureFlagProvider } from "@/contexts/FeatureFlagContext";
 import { SaveStatusProvider } from "@/contexts/SaveStatusContext";
 import { MainLayout } from "@/components/MainLayout";
 import { RouteLoadingFallback } from "@/components/RouteLoadingFallback";
+import { loadFulfillmentPage } from "@/pages/fulfillment/loadFulfillmentPage";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -71,9 +72,9 @@ const BlogWriter = lazy(() => import("./pages/BlogWriter"));
 const ClientSuccessHub = lazy(() => import("./pages/ClientSuccessHub"));
 const WebsiteBuilds = lazy(() => import("./pages/WebsiteBuilds"));
 const WebsiteBuildDetail = lazy(() => import("./pages/WebsiteBuildDetail"));
-const FulfillmentOverview = lazy(() => import("./pages/fulfillment/FulfillmentOverview"));
-const FulfillmentModule = lazy(() => import("./pages/fulfillment/FulfillmentModule"));
-const AutomationRegistry = lazy(() => import("./pages/fulfillment/AutomationRegistry"));
+const FulfillmentOverview = lazy(() => loadFulfillmentPage(() => import("./pages/fulfillment/FulfillmentOverview")));
+const FulfillmentModule = lazy(() => loadFulfillmentPage(() => import("./pages/fulfillment/FulfillmentModule")));
+const AutomationRegistry = lazy(() => loadFulfillmentPage(() => import("./pages/fulfillment/AutomationRegistry")));
 const Sales = lazy(() => import("./pages/Sales"));
 const AgentChat = lazy(() => import("./pages/AgentChat"));
 
