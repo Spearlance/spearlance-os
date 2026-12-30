@@ -2,10 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Insights } from "@/components/pulse/ppt/insights";
 import { requireScope, type PulseSummary } from "@/lib/pulseSearch";
+import { parseGoogleAds, type GoogleAdsTotals } from "@/lib/pulseLeadReporting";
 import { buildReport, initialSettings } from "./model";
 import type { PulseData } from "./types";
 
-export type LeadSummary = { submissions: number; unreviewed: number; sales: number; revenue: number };
+export type LeadSummary = { submissions: number; unreviewed: number; sales: number; revenue: number; googleAds?: GoogleAdsTotals };
 type Payload = {
   client: string; from: string; to: string; asOf: string;
   strategy: Pick<PulseData, "questions" | "authority" | "experts" | "graph" | "opportunities">;
@@ -46,7 +47,9 @@ export function projectDashboard(clientId: string, name: string, payload: Payloa
     referrals: s.referrals.days > 0 ? { source: "AI", sessions: s.referrals.sessions,
       period: period + " · " + s.referrals.days + " of 90 days covered", partial: s.referrals.days < 90 } : undefined,
   };
-  return { report, insights: activity, hasFit, scope, leads, search: s, period };
+  const summary = leads && { submissions: leads.submissions, unreviewed: leads.unreviewed,
+    sales: leads.sales, revenue: leads.revenue, googleAds: parseGoogleAds(leads.googleAds, from, to) };
+  return { report, insights: activity, hasFit, scope, leads: summary, search: s, period };
 }
 export type DashboardData = ReturnType<typeof projectDashboard>;
 

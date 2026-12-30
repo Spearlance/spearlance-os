@@ -8,6 +8,24 @@ export type Stage = typeof stages[number];
 export type Filter = "all" | "unreviewed" | Stage;
 export const pageSize = 10;
 const count = z.number().int().nonnegative();
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s => Number.isFinite(Date.parse(s)) &&
+  new Date(s).toISOString().slice(0, 10) === s);
+const ads = z.object({
+  from: day, to: day, currency: z.literal("USD"), spend: z.number().finite().nonnegative(),
+  leads: count, costPerLead: z.number().finite().nonnegative().nullable(),
+});
+export type GoogleAdsTotals = z.infer<typeof ads>;
+
+// Missing or incomplete spend must never turn into a zero, or hide the lead table.
+export function parseGoogleAds(input: unknown, from: string, to: string): GoogleAdsTotals | undefined {
+  const parsed = ads.safeParse(input);
+  if (!parsed.success) return;
+  const r = parsed.data;
+  if (r.from < from || r.to > to || r.from > r.to) return;
+  if (r.leads === 0 ? r.costPerLead !== null :
+    r.costPerLead === null || Math.abs(r.costPerLead - r.spend / r.leads) > .005001) return;
+  return r;
+}
 const contact = z.string().nullable();
 const lead = z.object({
   id: z.string().min(1), created_at: z.string(), updated_at: z.string().min(1),
@@ -34,7 +52,7 @@ export async function readLeads(scope: PulseRange, page: number, filter: Filter,
     throw new Error("Unexpected lead report scope");
   }
   if (!data.enabled) return null;
-  return report.parse(data);
+  return { ...report.parse(data), googleAds: parseGoogleAds(data.googleAds, scope.from, scope.to) };
 }
 
 export async function setLeadReporting(clientId: string, enabled: boolean) {

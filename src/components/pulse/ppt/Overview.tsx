@@ -75,8 +75,8 @@ function Discovery({ report, open }: { report: PulseReport; open: Navigate }) {
   </Panel>;
 }
 
-export function Overview({ report, open, insights, reporting }: {
-  report: PulseReport; open: Navigate; insights: Insights; reporting?: React.ReactNode;
+export function Overview({ report, open, insights, reporting, advertising }: {
+  report: PulseReport; open: Navigate; insights: Insights; reporting?: React.ReactNode; advertising?: React.ReactNode;
 }) {
   const { metrics, ai } = report.data;
   const citations = insights.platforms?.reduce((n, r) => n + r.citations, 0);
@@ -92,6 +92,7 @@ export function Overview({ report, open, insights, reporting }: {
         <Button onClick={() => open("Results", "answers")}>Compare platforms <Mark name="Arrow" /></Button>
       </section>}
     </div>}
+    {advertising}
     <div className="ppt-pair">
       <Discovery report={report} open={open} />
       {reporting || <Panel className="ppt-updates">

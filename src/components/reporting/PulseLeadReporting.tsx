@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { fmtCurrency } from "./formatters";
+import { PulseGoogleAds } from "./PulseGoogleAds";
 import type { PulseRange } from "@/lib/pulseSearch";
 import {
   pageSize, parseSalePrice, readLeads, saveReview, setLeadReporting, stages,
@@ -176,6 +177,7 @@ function LeadReport(props: Props) {
           {open ? <>Hide leads <ChevronUp /></> : <>View leads <ChevronDown /></>}
         </Button>
       </div>
+      {data.googleAds && <div className="mt-4"><PulseGoogleAds totals={data.googleAds} /></div>}
       {open && <div className="mt-4 border-t pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className={muted + " max-w-xl"}>
