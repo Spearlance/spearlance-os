@@ -2,6 +2,12 @@
 
 Newest first. Records what changed in the repository and in any environment.
 
+## 2026-12-16: Rank grids say where they are centred (Dev)
+
+- **Location column** in the run list, always shown: the name of the place the grid is centred on, or its coordinates when it has no name. With several business locations, the one measured for is added when the name does not already say it. The grid title and the repeating grids show the same.
+- **Naming:** typed in the form, else the town of the nearest business in the Google results (within 10 km), at no extra cost. "Rename location" on a grid changes it for every run of that client with the same centre.
+- **Migration `20261225100000`:** `local_grid_areas` (one name per client and centre) and `fulfillment_name_grid_area`. New operation `name_grid_area` (app only); `collect_local_rank_run` takes `area_name`; `get_local_seo` returns `area_name` on runs and repeating grids.
+
 ## 2026-12-16: Rank grids repeat by themselves and show who else ranks (Dev)
 
 - **Repeats:** measuring a grid now also sets it to run again every month (or weekly, or just once: `repeat` on `collect_local_rank_run`). The repeat uses the same Google Maps measurement, centre, size and spacing, so months compare point for point.

@@ -87,6 +87,8 @@ export interface LocalRankRun {
   grid_cols: number;
   grid_spacing_m: number | null;
   center_lat: number | null;
+  /** Recorded name of the grid's centre, such as "Jacksonville, FL". */
+  area_name?: string | null;
   center_lng: number | null;
   collector: string | null;
   monitor_id?: string | null;
@@ -304,6 +306,9 @@ export interface GridMonitor {
   client_location_id: string | null;
   gbp_profile_id: string | null;
   grid_key: string;
+  area_name?: string | null;
+  center_lat: number;
+  center_lng: number;
   grid_size: number;
   schedule: "weekly" | "monthly";
   status: "active" | "paused";
@@ -360,6 +365,7 @@ export const rankRunFormSchema = z.object({
   grid_size: z.string(),
   grid_spacing_m: z.string(),
   repeat: z.enum(["monthly", "weekly", "none"]),
+  area_name: z.string().trim().max(80, "Use at most 80 characters."),
   center: z.string().refine((v) => v.trim() === "" || parseCentre(v) !== null, "Use latitude, longitude, such as 43.2081, -71.5376."),
 });
 export type RankRunFormValues = z.infer<typeof rankRunFormSchema>;
@@ -401,12 +407,32 @@ export function runTargetLabel(run: Pick<LocalRankRun, "grid_key" | "gbp_profile
   return profile ? (profile.city ?? profile.business_name) : null;
 }
 
+/**
+ * Where a grid is centred, which is not always where the business is. Without
+ * a recorded name, the coordinates say it. `business` is given when the client
+ * has several and the place does not already name it.
+ */
+export function gridPlace(
+  grid: Pick<LocalRankRun, "area_name" | "center_lat" | "center_lng">,
+  business: string | null,
+): { place: string | null; business: string | null } {
+  const coordinates =
+    grid.center_lat != null && grid.center_lng != null ? `${Number(grid.center_lat).toFixed(4)}, ${Number(grid.center_lng).toFixed(4)}` : null;
+  const place = grid.area_name ?? coordinates;
+  if (!place) return { place: business, business: null };
+  return { place, business: business && !place.toLowerCase().startsWith(business.toLowerCase()) ? business : null };
+}
+
+export const gridPlaceText = (p: { place: string | null; business: string | null }) =>
+  [p.place, p.business && `for ${p.business}`].filter(Boolean).join(", ");
+
 export const rankRunFormDefaults = (targets: { value: string }[]): RankRunFormValues => ({
   keyword: "",
   target: targets.length === 1 ? targets[0].value : "",
   grid_size: "5",
   grid_spacing_m: "1600",
   repeat: "monthly",
+  area_name: "",
   center: "",
 });
 
@@ -420,6 +446,7 @@ export function rankRunInput(clientId: string, values: RankRunFormValues): Recor
     grid_size: Number(values.grid_size),
     grid_spacing_m: Number(values.grid_spacing_m),
     repeat: values.repeat,
+    ...(values.area_name.trim() ? { area_name: values.area_name.trim() } : {}),
     ...(centre ? { center_lat: centre.lat, center_lng: centre.lng } : {}),
   };
 }

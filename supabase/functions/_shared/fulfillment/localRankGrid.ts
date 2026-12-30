@@ -43,6 +43,7 @@ export interface MapsItem {
   phone?: string | null;
   place_id?: string | null;
   address?: string | null;
+  address_info?: { city?: string | null; region?: string | null } | null;
   latitude?: number | null;
   longitude?: number | null;
 }
@@ -304,6 +305,24 @@ export async function findListings(
   return { listings: (listings(items) as Listing[]).filter((i) => i.place_id), cost };
 }
 
+/** Listings farther from the centre than this say nothing about which town it is in. */
+const TOWN_RADIUS_M = 10_000;
+
+/** The town at a point, such as "Jacksonville, FL": that of the nearest business found. Null when none is near. */
+export function townAt(at: { lat: number; lng: number }, items: MapsItem[]): string | null {
+  let nearest: { distance: number; item: MapsItem } | null = null;
+  for (const item of listings(items)) {
+    const place = item.address_info?.city ? positionOf(item) : null;
+    if (!place) continue;
+    const distance = Math.hypot(place.lat - at.lat, (place.lng - at.lng) * Math.cos((at.lat * Math.PI) / 180)) * METRES_PER_DEGREE;
+    if (distance <= TOWN_RADIUS_M && (!nearest || distance < nearest.distance)) nearest = { distance, item };
+  }
+  if (!nearest) return null;
+  const { address, address_info: info } = nearest.item;
+  const state = /, ([A-Z]{2}) \d{5}/.exec(address ?? "")?.[1] ?? info?.region;
+  return [info?.city, state].filter(Boolean).join(", ").slice(0, 80).trim();
+}
+
 /** Runs one search per grid point. Points that could not be measured are counted, not guessed. */
 export async function measureGrid(
   credentials: Credentials,
@@ -311,10 +330,11 @@ export async function measureGrid(
   placeId: string,
   spots: GridSpot[],
   fetcher: typeof fetch = fetch,
-): Promise<{ points: MeasuredPoint[]; listings: PointListings[]; failed: number; cost: number; error: RankProviderError | null }> {
+): Promise<{ points: MeasuredPoint[]; listings: PointListings[]; town: string | null; failed: number; cost: number; error: RankProviderError | null }> {
   const signal = AbortSignal.timeout(RUN_DEADLINE_MS);
   const points: MeasuredPoint[] = [];
   const seen: PointListings[] = [];
+  const found: MapsItem[] = [];
   let cost = 0;
   let next = 0;
   let error: RankProviderError | null = null;
@@ -323,16 +343,17 @@ export async function measureGrid(
       const spot = spots[next];
       next += 1;
       try {
-        const found = await search(
+        const answer = await search(
           credentials,
           MAPS_SEARCH,
           { ...SEARCH_SETTINGS, keyword, location_coordinate: `${spot.lat},${spot.lng},${ZOOM}` },
           signal,
           fetcher,
         );
-        cost += found.cost;
-        points.push({ ...spot, rank: rankOf(found.items, placeId) });
-        seen.push({ row: spot.row, col: spot.col, items: topListings(found.items, placeId) });
+        cost += answer.cost;
+        points.push({ ...spot, rank: rankOf(answer.items, placeId) });
+        seen.push({ row: spot.row, col: spot.col, items: topListings(answer.items, placeId) });
+        found.push(...answer.items);
       } catch (e) {
         const failure = e instanceof RankProviderError ? e : new RankProviderError("DataForSEO could not run the search.");
         if (!error?.fatal) error = failure;
@@ -341,5 +362,6 @@ export async function measureGrid(
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, spots.length) }, worker));
   points.sort((a, b) => a.row - b.row || a.col - b.col);
-  return { points, listings: seen, failed: spots.length - points.length, cost: Math.round(cost * 1e4) / 1e4, error };
+  const centre = spots[Math.floor(spots.length / 2)];
+  return { points, listings: seen, town: centre ? townAt(centre, found) : null, failed: spots.length - points.length, cost: Math.round(cost * 1e4) / 1e4, error };
 }

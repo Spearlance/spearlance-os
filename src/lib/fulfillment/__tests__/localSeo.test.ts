@@ -19,6 +19,7 @@ import {
   profileInput,
   publishedFormSchema,
   rankBand,
+  gridPlace,
   runTargetLabel,
   type LocalRankRun,
   splitList,
@@ -90,6 +91,16 @@ describe("runTargetLabel", () => {
     expect(runTargetLabel(run({ grid_key: "dfs:5x5@26.34945,-80.15489/1600:db2e8e8a" }), locations, profiles)).toBe("Boca Raton");
     expect(runTargetLabel(run({ gbp_profile_id: "g1" }), locations, profiles)).toBe("Concord");
     expect(runTargetLabel(run({ grid_key: "5x5@26.3,-80.1/1600" }), locations, profiles)).toBeNull();
+  });
+});
+
+describe("gridPlace", () => {
+  const at = { center_lat: 30.3322, center_lng: -81.6556 };
+  it("names the centre, and the business only when the name does not", () => {
+    expect(gridPlace({ ...at, area_name: "Boca Raton, FL" }, "Boca Raton")).toEqual({ place: "Boca Raton, FL", business: null });
+    expect(gridPlace({ ...at, area_name: "Greenacres, FL" }, "Lake Worth")).toEqual({ place: "Greenacres, FL", business: "Lake Worth" });
+    expect(gridPlace(at, null)).toEqual({ place: "30.3322, -81.6556", business: null });
+    expect(gridPlace({ center_lat: null, center_lng: null }, "Concord")).toEqual({ place: "Concord", business: null });
   });
 });
 
