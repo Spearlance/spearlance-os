@@ -13,7 +13,7 @@ const client = "dd8d349a-e726-454a-b86a-d1e15d8bf8de";
 const login = "?after=pulse&client=" + client;
 function Login() { return <p>{useLocation().search}</p>; }
 
-function open({ signedIn = true, allowed = true, internal = false, reporting = true, mismatch = false, path = "", wrongSlug = false } = {}) {
+function open({ signedIn = true, allowed = true, internal = false, reporting = true, mismatch = false, path = "", wrongSlug = false, googleAds = undefined as unknown } = {}) {
   Element.prototype.scrollIntoView = vi.fn();
   onAuthStateChange.mockImplementation(callback => {
     callback("INITIAL_SESSION", signedIn ? { user: { id: "viewer" } } : null);
@@ -27,7 +27,7 @@ function open({ signedIn = true, allowed = true, internal = false, reporting = t
       pulse_client_account: allowed ? { client, name: "Sample Company" } : null,
       pulse_client_dashboard: {
         client, from: "2026-10-02", to: "2026-12-30", asOf: "2026-12-30T11:00:00Z",
-        hasFit: true, leads: reporting ? { submissions: 1, unreviewed: 1, sales: 0, revenue: 0 } : null,
+        hasFit: true, leads: reporting ? { submissions: 1, unreviewed: 1, sales: 0, revenue: 0, googleAds } : null,
         search: { client: mismatch ? "other" : client, from: "2026-10-02", to: "2026-12-30", checked: 4,
           in_review: internal ? 1 : 0, engines: [{ platform: "gemini", answers: 4, mentions: 1, recommendations: 1,
             citations: 0 }], competitors: [], domains: [], referrals: { days: 0, sessions: 0 } },
@@ -36,7 +36,7 @@ function open({ signedIn = true, allowed = true, internal = false, reporting = t
           insights: {weekly: {}, comparison: "", missing: []} },
       },
       pulse_customer_fit_map: { ...scope, rows: [] },
-      pulse_lead_report: { ...scope, page: 0, filter: "all", enabled: true, submissions: 1, total: 1,
+      pulse_lead_report: { ...scope, page: 0, filter: "all", enabled: true, submissions: 1, total: 1, googleAds,
         unreviewed: 1, sales: 0, revenue: 0, rows: [{ id: "example", name: "Sample Lead", phone: null,
           email: null, source: "lovable_lp", channel: "google_ads", status: "mql", reviewed: false,
           created_at: "2026-12-29T00:00:00Z", updated_at: "2026-12-29T00:00:00Z", sale_value: null }] },
@@ -54,6 +54,30 @@ function open({ signedIn = true, allowed = true, internal = false, reporting = t
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 describe("Client Pulse link", () => {
+  const paid = { from: "2026-12-21", to: "2026-12-29", currency: "USD", spend: 135.40, leads: 2, costPerLead: 67.70 };
+  it("shows matching spend and tracked CPL on Home and Reporting without a separate contact lookup", async () => {
+    open({ googleAds: paid });
+    await screen.findByText("$135.40", {}, { timeout: 5000 });
+    expect(screen.getByText("$67.70")).toBeTruthy();
+    expect(screen.getByText(/Dec 21.*Dec 29, 2026/)).toBeTruthy();
+    expect(screen.queryByText("Sample Lead")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Reporting" }));
+    await screen.findByLabelText(/status for/i);
+    expect(screen.getByText("$67.70")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "30 days" }));
+    await screen.findByText("$135.40", {}, { timeout: 5000 });
+  });
+  it("keeps verified spend but never displays a fake zero CPL without leads", async () => {
+    open({ googleAds: { ...paid, leads: 0, costPerLead: null } });
+    await screen.findByText("$135.40", {}, { timeout: 5000 });
+    expect(screen.getByText("N/A")).toBeTruthy();
+  });
+  it.each([{ from: "2025-01-01" }, { to: "2026-12-31" }, { costPerLead: 99 }, { currency: "CAD" }, { spend: null }])(
+    "omits invalid advertising data without blocking the rest of Pulse %j", async override => {
+      open({ googleAds: { ...paid, ...override } });
+      await screen.findByText("Google clicks");
+      expect(screen.queryByLabelText("Google Ads performance")).toBeNull();
+    });
   it("shows the branded sign-in before disclosing whether a short address exists", async () => {
     open({ path: "/demo", signedIn: false });
     await screen.findByText("Sign in to Pulse");

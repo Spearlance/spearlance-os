@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button, Panel } from "@/design/Primitives";
 import type { DashboardData, LeadSummary } from "@/lib/pulse/clientDashboard";
 import { PulseLeadReporting } from "@/components/reporting/PulseLeadReporting";
+import { PulseGoogleAds } from "@/components/reporting/PulseGoogleAds";
 import { PulseCustomerFit } from "@/components/reporting/PulseCustomerFit";
 import { Logo, Mark } from "./Marks";
 import { Overview, type Page } from "./Overview";
@@ -120,6 +121,7 @@ export function PptReport({ dashboard, refresh, signOut, updating }: {
         </div>
       </div>
       {page === "Home" && <Overview report={report} insights={insights} open={open}
+        advertising={<PulseGoogleAds totals={leads?.googleAds} />}
         reporting={leads ? <Summary totals={leads} open={() => open("Reporting")} /> : undefined} />}
       {page === "Results" && <Results data={data} insights={insights} dashboard={dashboard} />}
       {page === "Reporting" && leads && <Reporting dashboard={dashboard} refresh={refresh} />}
