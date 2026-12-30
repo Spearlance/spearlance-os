@@ -23,8 +23,6 @@ interface AccountRow {
   client_id: string;
   connector: Connector;
   account_id: string;
-  last_synced_at: string | null;
-  sync_separately: boolean;
 }
 
 const TOP_N = 50;
@@ -119,12 +117,12 @@ Deno.serve(async (req) => {
       : ['searchconsole', 'google_ads'];
 
   const db = reportingClient();
-  const results: Record<string, { accounts: number; errors: string[]; pending?: number }> = {};
+  const results: Record<string, { accounts: number; errors: string[] }> = {};
 
   for (const connector of connectors) {
     let accountsQuery = db
       .from('connector_accounts')
-      .select('id, client_id, connector, account_id, last_synced_at, sync_separately')
+      .select('id, client_id, connector, account_id')
       .eq('connector', connector)
       .eq('is_active', true);
     if (body.client_id) accountsQuery = accountsQuery.eq('client_id', body.client_id);
@@ -138,55 +136,22 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    const isolated: AccountRow[] = connector === 'google_ads'
-      ? accounts.filter((a: AccountRow) => a.sync_separately) : [];
-    const batch: AccountRow[] = connector === 'google_ads'
-      ? accounts.filter((a: AccountRow) => !a.sync_separately) : accounts;
     const byAccountKey = new Map<string, AccountRow>(
-      batch.map((a: AccountRow) => [normalizeAccountKey(a.account_id), a]),
+      accounts.map((a: AccountRow) => [normalizeAccountKey(a.account_id), a]),
     );
     const days = num(body.days) || (connector === 'searchconsole' ? 14 : 7);
     const dateFrom = new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
     const dateTo = new Date().toISOString().slice(0, 10);
-    const selectAccounts = batch.map((a: AccountRow) => a.account_id).join(',');
+    const selectAccounts = accounts.map((a: AccountRow) => a.account_id).join(',');
 
     const errors: string[] = [];
     const syncedAccountIds = new Set<string>();
-    let pending = 0;
 
     try {
       if (connector === 'searchconsole') {
         await syncSearchConsole(db, apiKey, dateFrom, dateTo, selectAccounts, byAccountKey, errors, syncedAccountIds);
       } else {
-        if (batch.length) {
-          await syncGoogleAds(db, apiKey, dateFrom, dateTo, selectAccounts, byAccountKey, errors, syncedAccountIds);
-        }
-        // Only separately configured accounts use this path. Never send an
-        // empty account selector or let a failed first pull poison the batch.
-        for (const account of isolated) {
-          const { account_id: customer } = account;
-          if (!/^\d{3}-\d{3}-\d{4}$/.test(customer)) {
-            errors.push('Invalid Google Ads account format');
-            continue;
-          }
-          // Fill any gap since the last successful sync, including one
-          // extra day for the difference between local and UTC midnight.
-          const since = account.last_synced_at
-            ? Date.parse(account.last_synced_at) - 2 * 86400_000
-            : Date.now() - 90 * 86400_000;
-          const start = new Date(Math.min(Date.parse(dateFrom), since)).toISOString().slice(0, 10);
-          try {
-            await syncGoogleAds(db, apiKey, start, dateTo, customer,
-              new Map([[customer, account]]), errors, syncedAccountIds, true);
-            if (!syncedAccountIds.has(account.id)) pending++;
-          } catch (e) {
-            // An authorized Windsor workspace may still be missing this
-            // customer. Retry next run without disclosing its account list.
-            if (e instanceof Error && e.message.startsWith('Windsor google_ads 400:') &&
-                e.message.includes('Account ' + customer + ' is not available')) pending++;
-            else errors.push('Separate Google Ads sync failed');
-          }
-        }
+        await syncGoogleAds(db, apiKey, dateFrom, dateTo, selectAccounts, byAccountKey, errors, syncedAccountIds);
       }
       if (syncedAccountIds.size > 0) {
         await db.from('connector_accounts')
@@ -196,7 +161,7 @@ Deno.serve(async (req) => {
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e));
     }
-    results[connector] = { accounts: accounts.length, errors, ...(pending ? { pending } : {}) };
+    results[connector] = { accounts: accounts.length, errors };
   }
 
   const failed = Object.values(results).some((r) => r.errors.length > 0);
@@ -273,7 +238,6 @@ async function syncGoogleAds(
   byAccountKey: Map<string, AccountRow>,
   errors: string[],
   syncedAccountIds: Set<string>,
-  separate = false,
 ) {
   const adsFields = 'clicks,impressions,spend,conversions,cost_per_conversion,ctr,cpc,search_impression_share';
   const adsRow = (account: AccountRow, row: Record<string, unknown>) => ({
@@ -286,16 +250,7 @@ async function syncGoogleAds(
   });
 
   const totals = await fetchWindsor('google_ads', apiKey, dateFrom, dateTo,
-    `date,account_id,${separate ? 'currency,' : ''}${adsFields}`, selectAccounts);
-  if (separate) {
-    if (totals.length === 0) return;
-    if (totals.some(row => row.account_id !== selectAccounts || row.currency !== 'USD' ||
-        typeof row.date !== 'string' || row.date < dateFrom || row.date > dateTo ||
-        row.spend == null || String(row.spend).trim() === '' ||
-        !Number.isFinite(Number(row.spend)) || Number(row.spend) < 0)) {
-      throw new Error('Incomplete or unexpected Ads account total');
-    }
-  }
+    `date,account_id,${adsFields}`, selectAccounts);
   for (const [account, rows] of groupByAccount(totals, 'account_id', byAccountKey)) {
     try {
       const { error } = await db.from('google_ads_daily').upsert(
@@ -309,7 +264,6 @@ async function syncGoogleAds(
     }
   }
 
-  if (separate && !syncedAccountIds.has(byAccountKey.get(selectAccounts)!.id)) return;
   const campaigns = await fetchWindsor('google_ads', apiKey, dateFrom, dateTo,
     `date,account_id,campaign,${adsFields}`, selectAccounts);
   for (const [account, rows] of groupByAccount(campaigns, 'account_id', byAccountKey)) {

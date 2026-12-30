@@ -166,8 +166,3 @@ begin
   );
 end;
 $function$;
-
--- A connector that is awaiting Windsor permission must not share the select_accounts
--- request with established accounts. Existing mappings stay on the batched path.
-alter table reporting.connector_accounts add column sync_separately boolean not null default false;
-notify pgrst,'reload schema';
