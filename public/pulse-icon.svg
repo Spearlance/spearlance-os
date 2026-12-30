@@ -1,7 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="15" fill="#0b3328"/>
-  <g stroke-width="6" stroke-linecap="round" fill="none">
-    <path d="M11 35v-6m10 15V20m11 32V12" stroke="#f4fff9"/>
-    <path d="M43 43V21m10 15v-8" stroke="#bcfc86"/>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 471.07 540.13">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #13cf48;
+      }
+    </style>
+  </defs>
+  <g id="Layer_1-2" data-name="Layer 1">
+    <g>
+      <polygon class="cls-1" points="216.19 0 216.19 251.05 0 374.46 216.19 0"/>
+      <polygon class="cls-1" points="254.89 250.99 254.89 0 471.07 374.5 254.89 250.99"/>
+      <polygon class="cls-1" points="11.8 412.34 235.48 284.55 459.28 412.34 235.6 540.13 11.8 412.34"/>
+    </g>
   </g>
 </svg>

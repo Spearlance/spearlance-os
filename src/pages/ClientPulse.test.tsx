@@ -57,12 +57,16 @@ describe("Client Pulse link", () => {
   it("shows the branded sign-in before disclosing whether a short address exists", async () => {
     open({ path: "/demo", signedIn: false });
     await screen.findByText("Sign in to Pulse");
+    expect(screen.getByRole("img", { name: "Spearlance" }).getAttribute("src")).toBe("/spearlance-wordmark.svg");
     expect(screen.queryByText("Sample Company")).toBeNull();
     expect(rpc).not.toHaveBeenCalled();
   });
   it.each(["/demo", "/DEMO", "/pulse/demo", "/"])("opens the verified client at %s and clears it on sign-out", async path => {
     open({ path });
     await screen.findByText("Sample Company");
+    const home = screen.getByRole("button", { name: "Pulse home" });
+    expect(home.querySelector("img")?.getAttribute("src")).toBe("/spearlance-wordmark.svg");
+    expect(home.textContent).toContain("Pulse");
     expect(rpc).toHaveBeenCalledWith("pulse_portal_directory", { p_slug: "demo" });
     expect(rpc).toHaveBeenCalledWith("pulse_client_account", { p_client_id: client });
     expect(screen.queryByRole("switch")).toBeNull();

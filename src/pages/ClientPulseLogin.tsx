@@ -9,7 +9,7 @@ import "./ClientPulseLogin.css";
 export function PulseGate({ children }: { children: ReactNode }) {
   return <main className="sl-system pulse-entry">
     <div className="pulse-entry-wrap">
-      <div className="pulse-entry-brand"><Logo /></div>
+      <div className="pulse-entry-brand"><Logo wordmarkOnly /></div>
       <section className="sl-panel pulse-entry-panel">{children}</section>
       <p className="pulse-entry-footer">Pulse by <strong>Spearlance</strong></p>
     </div>
