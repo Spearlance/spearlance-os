@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { afterLogin } from "@/lib/pulseLink";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,9 +42,8 @@ const signinSchema = z.object({
 const Auth = () => {
   const navigate = useNavigate();
   const { refresh: refreshFlags } = useFeatureFlags();
-  // Only the known Sales destination is allowed. Never navigate to a URL supplied by a query parameter.
   const { search } = useLocation();
-  const afterSignIn = new URLSearchParams(search).get("after") === "instantly" ? "/sales?view=instantly" : "/";
+  const afterSignIn = afterLogin(search);
   const [isSignUp, setIsSignUp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");

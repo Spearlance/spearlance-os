@@ -16,6 +16,7 @@ const Auth = lazy(() => import("./pages/Auth"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const PublicAssets = lazy(() => import("./pages/PublicAssets"));
 const Reporting = lazy(() => import("./pages/Reporting"));
+const ClientPulse = lazy(() => import("./pages/ClientPulse"));
 const PublicReporting = lazy(() => import("./pages/PublicReporting"));
 const ExpertPortal = lazy(() => import("./pages/ExpertPortal"));
 const Meetings = lazy(() => import("./pages/Meetings"));
@@ -102,6 +103,7 @@ const App = () => (
                   <Suspense fallback={<RouteLoadingFallback />}>
                     <Routes>
                       <Route path="/assets/share/:token" element={<PublicAssets />} />
+                      <Route path="/pulse/:clientId" element={<ClientPulse />} />
                       <Route path="/reporting/share/:token" element={<PublicReporting />} />
                       {/* Public, no login, no layout: the expert's private approvals page. The link token is in the address fragment. */}
                       <Route path="/expert" element={<ExpertPortal />} />
