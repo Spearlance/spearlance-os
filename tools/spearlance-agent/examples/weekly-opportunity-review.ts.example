@@ -1,0 +1,15 @@
+// Inactive. After approval, copy to agent/schedules/weekly-opportunity-review.ts.
+// Set OPPORTUNITY_REVIEW_CLIENT_IDS to a comma-separated list of approved UUIDs.
+// First dispatch in Dev and check per-client memory. Unset the variable to stop reads and writes.
+// This screens candidates and stores aggregate history. Run opportunity-review for editorial triage.
+import { defineSchedule } from "eve/schedules";
+import { api } from "../lib/fulfillment-api";
+import { weeklyReview } from "../lib/opportunity-review";
+
+export default defineSchedule({
+  cron: "0 8 * * 1",
+  timezone: "America/New_York",
+  async run() {
+    await weeklyReview(process.env.OPPORTUNITY_REVIEW_CLIENT_IDS, api);
+  },
+});

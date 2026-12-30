@@ -10,6 +10,7 @@ export default fulfillmentConnection({
   keyEnv: "SLOS_ORCHESTRATOR_KEY",
   allow: [
     ...READ_TOOLS,
+    "get_opportunity_review",
     // Its own recorded conversations and approved feedback.
     "list_agent_conversations",
     "get_agent_conversation",
