@@ -27,7 +27,7 @@ function Outcome({ metrics, insights, open }: { metrics: Metric[]; insights: Ins
     </div>
     <div className="ppt-plot">
       <div aria-live="polite">
-        <h2>{label}</h2>
+        <h2>{label === "Form submissions" ? "Website contact forms" : label}</h2>
         <div className="ppt-value" data-long={value >= 10000}>{value.toLocaleString("en-US")}<CountChange value={value} previous={previous} /></div>
         {previous != null && <p>vs. {previous.toLocaleString("en-US")} · {insights.comparison}</p>}
       </div>

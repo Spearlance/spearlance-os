@@ -151,7 +151,7 @@ function LeadReport(props: Props) {
   return <section aria-label="Lead reporting" className="min-w-0 rounded-xl border bg-card p-4 text-sm text-card-foreground sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 className="text-base font-semibold">Lead reporting</h3>
+        <h3 className="text-base font-semibold">{props.expanded ? "Lead summary" : "Lead reporting"}</h3>
         {isAdmin && <p className={muted}>Allow signed-in users at {clientName} to review leads and enter sale prices.</p>}
       </div>
       {isAdmin && <div className="flex items-center gap-2">

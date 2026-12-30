@@ -15,7 +15,7 @@ import "./client.css";
 type LivePage = Page | "Fit" | "Reporting";
 const titles = { Fit: "Customer Fit Map", Reporting: "Lead reporting", Results: "Your results", Questions: "Buyer questions", Authority: "Business Authority Map", Experts: "Your experts" };
 const ranges = ["30 days", "90 days", "YTD", "All time"] as const;
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function Summary({ totals, open }: { totals: LeadSummary; open: () => void }) {
   return <Panel className="ppt-updates portal-leads" label="Lead reporting">
