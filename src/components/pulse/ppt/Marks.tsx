@@ -19,12 +19,10 @@ export function Mark({ name, size = 18 }: { name: keyof typeof paths; size?: num
     strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"><path d={paths[name]} /></svg>;
 }
 
-export function Logo() {
+export function Logo({ wordmarkOnly = false }: { wordmarkOnly?: boolean }) {
   return <span className="ppt-logo">
-    <svg aria-hidden width="37" height="36" viewBox="0 0 37 36" fill="none" strokeWidth="4.7" strokeLinecap="round">
-      <path d="M3 20v-4m8 11V9m8 24V3" stroke="var(--sl-accent)" />
-      <path d="M27 25V11m7 9v-4" stroke="#22b873" />
-    </svg>Pulse
+    <img src="/spearlance-wordmark.svg" width="1009" height="174" alt="Spearlance" />
+    {!wordmarkOnly && <span>Pulse</span>}
   </span>;
 }
 

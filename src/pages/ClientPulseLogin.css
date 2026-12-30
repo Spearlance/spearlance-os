@@ -4,7 +4,7 @@
 }
 .pulse-entry-wrap { width: min(100%, 432px); min-width: 0; }
 .pulse-entry-brand { display: flex; justify-content: center; margin-bottom: 26px; }
-.pulse-entry-brand .ppt-logo { font-size: 30px; color: var(--sl-inverse); }
+.pulse-entry-brand .ppt-logo img { width: min(214px, 64vw); }
 .pulse-entry-panel { padding: clamp(22px, 6vw, 36px) clamp(22px, 6vw, 36px) 22px; box-shadow: 0 15px 45px #123c2910; }
 .pulse-entry h1 { font-size: 26px; letter-spacing: -.04em; font-weight: 650; line-height: 1.28; margin-bottom: 8px; }
 .pulse-entry form { margin-top: 24px; }
