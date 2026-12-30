@@ -13,7 +13,8 @@ const client = "dd8d349a-e726-454a-b86a-d1e15d8bf8de";
 const login = "?after=pulse&client=" + client;
 function Login() { return <p>{useLocation().search}</p>; }
 
-function open({ signedIn = true, allowed = true, internal = false } = {}) {
+function open({ signedIn = true, allowed = true, internal = false, reporting = true, mismatch = false } = {}) {
+  Element.prototype.scrollIntoView = vi.fn();
   onAuthStateChange.mockImplementation(callback => {
     callback("INITIAL_SESSION", signedIn ? { user: { id: "viewer" } } : null);
     signOut.mockImplementation(() => callback("SIGNED_OUT", null));
@@ -23,10 +24,16 @@ function open({ signedIn = true, allowed = true, internal = false } = {}) {
     const scope = { client, from: args.p_from, to: args.p_to };
     const results: Record<string, unknown> = {
       pulse_client_account: allowed ? { client, name: "Sample Company" } : null,
-      pulse_client_search_summary: { ...scope, checked: 0, in_review: internal ? 1 : 0, engines: [],
-        days: [], competitors: [], domains: [], repeat: { pairs: 0, earlier: 0, latest: 0 },
-        coverage: { total: 0, adequate: 0, partial: 0, unanswered: 0, tested: 0 }, scans: [],
-        referrals: { sessions: 0, days: 0 }, inquiries: 1 },
+      pulse_client_dashboard: {
+        client, from: "2026-10-02", to: "2026-12-30", asOf: "2026-12-30T11:00:00Z",
+        hasFit: true, leads: reporting ? { submissions: 1, unreviewed: 1, sales: 0, revenue: 0 } : null,
+        search: { client: mismatch ? "other" : client, from: "2026-10-02", to: "2026-12-30", checked: 4,
+          in_review: internal ? 1 : 0, engines: [{ platform: "gemini", answers: 4, mentions: 1, recommendations: 1,
+            citations: 0 }], competitors: [], domains: [], referrals: { days: 0, sessions: 0 } },
+        strategy: { questions: [], authority: [], experts: [], opportunities: [] }, ranks: [],
+        performance: { metrics: [{label: "Google clicks", value: 17, period: "Last 28 days"}],
+          insights: {weekly: {}, comparison: "", missing: []} },
+      },
       pulse_customer_fit_map: { ...scope, rows: [] },
       pulse_lead_report: { ...scope, page: 0, filter: "all", enabled: true, submissions: 1, total: 1,
         unreviewed: 1, sales: 0, revenue: 0, rows: [{ id: "example", name: "Sample Lead", phone: null,
@@ -66,16 +73,37 @@ describe("Client Pulse link", () => {
   it("uses client data without admin actions and drops contact details on logout", async () => {
     open();
     await screen.findByText("Sample Company");
-    await screen.findByText("AI visibility");
+    await screen.findByText("Google clicks");
+    expect(screen.getByText("25%")).toBeTruthy();
+    expect(screen.queryByLabelText("Current customer fit")).toBeNull();
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["pulse_client_account", "pulse_client_dashboard"]);
     fireEvent.click(await screen.findByRole("button", { name: /view leads/i }));
     await screen.findByLabelText(/status for/i);
     expect(screen.getByText(/google ads/i)).toBeTruthy();
+    expect(rpc).toHaveBeenCalledWith("pulse_lead_report", expect.objectContaining({ p_from: "2026-10-02", p_to: "2026-12-30" }));
+    fireEvent.click(screen.getByRole("button", {name: "30 days"}));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("pulse_lead_report",
+      expect.objectContaining({ p_from: "2026-12-01", p_to: "2026-12-30" })));
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByText(/view as client|preview onboarding|monthly search budget/i)).toBeNull();
     expect(rpc.mock.calls.every(([name, args]) => name !== "pulse_search_summary" && args.p_client_id === client)).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /sign out/i }));
     await screen.findByText(login);
     expect(screen.queryByLabelText(/status for/i)).toBeNull();
+  });
+  it("keeps the map in Fit and does not request contacts for disabled accounts", async () => {
+    open({ reporting: false });
+    await screen.findByText("Google clicks");
+    expect(screen.queryByRole("button", {name: "Reporting"})).toBeNull();
+    expect(screen.queryByText("View leads")).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name: "Customer Fit Map"}));
+    await screen.findByLabelText("Current customer fit");
+    expect(rpc.mock.calls.some(([name]) => name === "pulse_lead_report")).toBe(false);
+  });
+  it("rejects mixed account data before showing the report", async () => {
+    open({ mismatch: true });
+    await screen.findByText(/Pulse is unavailable/i);
+    expect(screen.queryByText("Google clicks")).toBeNull();
   });
   it("rejects internal search data even if it comes back in a client response", async () => {
     open({ internal: true });

@@ -10,7 +10,7 @@ import {
   type Filter, type PulseLead, type Stage,
 } from "@/lib/pulseLeadReporting";
 
-type Props = PulseRange & { clientName: string; isAdmin: boolean; onChanged?: () => void };
+type Props = PulseRange & { clientName: string; isAdmin: boolean; expanded?: boolean; onChanged?: () => void };
 const muted = "text-xs leading-5 text-muted-foreground";
 const control = "h-10 min-w-0 rounded-md border bg-background px-2 text-base sm:text-sm";
 const action = "bg-teal-800 text-white hover:bg-teal-900 dark:bg-teal-300 dark:text-slate-950";
@@ -93,7 +93,7 @@ function LeadReport(props: Props) {
   const { clientId, clientName, from, to, isAdmin, onChanged } = props;
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState<Filter>("all");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!props.expanded);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const cache = useQueryClient();
@@ -146,12 +146,12 @@ function LeadReport(props: Props) {
   </p> : null;
   if (query.isPending) return open ? <p role="status">Loading leads…</p> : null;
   const data = query.data;
-  if (!data && !isAdmin) return null;
+  if (!data && !isAdmin) return props.expanded ? <p role="status">Lead reporting is currently off.</p> : null;
   const pages = data ? Math.ceil(data.total / pageSize) : 0;
   return <section aria-label="Lead reporting" className="min-w-0 rounded-xl border bg-card p-4 text-sm text-card-foreground sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 className="text-base font-semibold">Lead reporting</h3>
+        <h3 className="text-base font-semibold">{props.expanded ? "Lead summary" : "Lead reporting"}</h3>
         {isAdmin && <p className={muted}>Allow signed-in users at {clientName} to review leads and enter sale prices.</p>}
       </div>
       {isAdmin && <div className="flex items-center gap-2">

@@ -1,0 +1,47 @@
+.portal .ppt-id button { font-size: 13px; min-height: 44px; }
+.portal .ppt-id button:hover { color: var(--sl-accent); text-decoration: underline; }
+.portal .ppt-bar nav { gap: clamp(9px, 1.6vw, 25px); }
+.portal .ppt-bar nav button { gap: 6px; }
+.portal .portal-more, .portal .portal-flyout { display: none; }
+.portal-sync, .portal-sync button { display: flex; gap: 8px; align-items: center; color: var(--sl-muted); font-size: 13px; }
+.portal-sync { flex-wrap: wrap; gap: 18px; }
+.portal-sync button { min-height: 40px; color: var(--sl-accent); font-weight: 600; }
+.portal-leads { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.portal-leads dl { display: grid; width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 10px; }
+.portal-leads dt { color: var(--sl-muted); font-size: 13px; }
+.portal-leads dd { font-size: clamp(22px, 2.1vw, 28px); font-weight: 600; letter-spacing: -.04em; }
+.portal-leads dl > div:nth-child(2) dd { color: var(--sl-accent); }
+.portal-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px,100%), 1fr)); align-items: start; gap: var(--sl-gap); }
+.portal .portal-details table th:first-child { width: 68%; }
+.portal [data-tailwind-controls] > section { border-color: var(--sl-line); border-radius: var(--sl-radius); padding: var(--sl-pad); }
+.portal-review .pr-switch { background-color: var(--sl-surface); }
+.portal-review td { overflow-wrap: anywhere; }
+.portal-review dl dd { color: var(--sl-inverse); letter-spacing: -.035em; }
+.portal-review [data-tailwind-controls] :is(button,select,input) { min-height: 42px; border-radius: 9px; }
+.portal-review table { width: 100%; }
+.portal-review thead th { color: var(--sl-muted); }
+.portal-review tbody tr:last-child { padding-bottom: 0; }
+.portal .ppt-bar nav button:focus-visible { outline-offset: -3px; }
+@media (min-width: 981px) and (max-width: 1150px) {
+  .portal .ppt-bar nav button svg { display: none; }
+}
+@media (max-width: 720px) {
+  .portal .ppt-bar nav { gap: 0; box-shadow: 0 -4px 20px rgb(18 46 35 / 4%); }
+  .portal .ppt-bar nav .portal-extra { display: none; }
+  .portal .ppt-bar nav .portal-more { display: flex; }
+  .portal .ppt-bar nav button { font-size: clamp(10px, 2.8vw, 12px); min-width: 0; overflow-wrap: normal; }
+  .portal .portal-flyout:not([hidden]) { display: block; position: fixed; inset: 0 0 calc(64px + env(safe-area-inset-bottom)); z-index: 9; }
+  .portal .portal-flyout .portal-dismiss { position: absolute; inset: 0; background: rgb(8 38 30 / 28%); width: 100%; }
+  .portal-flyout div { position: absolute; background: white; inset: auto 10px 10px auto; padding: 6px 12px; border-radius: 16px; box-shadow: 0 10px 35px rgb(20 36 31 / 20%); }
+  .portal-flyout div button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 12px; font-size: 15px; }
+  .portal-flyout div button svg { color: var(--sl-accent); }
+  .portal-flyout div button + button { border-top: 1px solid var(--sl-line); }
+  .portal .ppt-heading { margin: 20px 0 14px; gap: 0; }
+  .portal-sync { width: 100%; justify-content: space-between; gap: 0; }
+  .portal-sync span { max-width: 70%; }
+  .portal .ppt-selector { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .portal .ppt-selector button { flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 72px; }
+  .portal .ppt-selector button span { display: grid; place-items: end center; text-align: center; min-height: 2.5em; }
+  .portal .ppt-plot { display: block; }
+  .portal-leads .sl-btn { width: 100%; justify-content: center; }
+}
