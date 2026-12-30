@@ -283,6 +283,10 @@ verify_jwt = true
 verify_jwt = true
 
 # Reporting layer endpoints — authenticated via x-spearlance-key header, not JWT
+[functions.ingest-lovable-estimate]
+# Authenticated with a per-client secret inside the function.
+verify_jwt = false
+
 [functions.ingest-lead]
 verify_jwt = false
 
