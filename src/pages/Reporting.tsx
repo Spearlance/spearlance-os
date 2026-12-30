@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { PulseSearch } from "@/components/reporting/PulseSearch";
 import { useClient } from "@/contexts/ClientContext";
@@ -64,22 +64,27 @@ export default function Reporting() {
     });
   }, []);
 
+  const lastRequest = useRef(0);
   const load = useCallback(async () => {
+    const request = ++lastRequest.current;
     if (!selectedClient) return;
     setLoading(true);
     try {
       const { from, to } = RANGES[range]();
-      setReport(await fetchReport(selectedClient.id, from, to));
+      const next = await fetchReport(selectedClient.id, from, to);
+      if (request === lastRequest.current) setReport(next);
     } catch (error: any) {
+      if (request !== lastRequest.current) return;
       console.error("Failed to load report:", error);
       toast.error("Failed to load report", { description: error?.message });
     } finally {
-      setLoading(false);
+      if (request === lastRequest.current) setLoading(false);
     }
   }, [selectedClient, range]);
 
   useEffect(() => {
-    load();
+    setReport(null);
+    void load();
   }, [load]);
 
   useEffect(() => {
@@ -150,7 +155,7 @@ export default function Reporting() {
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
             )}
-            {report && <ReportingDashboard report={report} />}
+            {report?.client_id === selectedClient.id && <ReportingDashboard report={report} />}
             {canEdit && (
               <ManageData
                 clientId={selectedClient.id}
@@ -164,6 +169,8 @@ export default function Reporting() {
           <TabsContent value="pulse" className="mt-4">
             <PulseSearch
               allowDraftPreview={isAdmin}
+              isAdmin={isAdmin}
+              onLeadsChanged={load}
               key={selectedClient.id + range}
               clientId={selectedClient.id}
               clientName={selectedClient.name}

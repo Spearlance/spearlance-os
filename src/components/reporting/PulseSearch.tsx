@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, RefreshCw } from "lucide-react";
+import { PulseLeadReporting } from "./PulseLeadReporting";
 import { PulseCustomerFit } from "./PulseCustomerFit";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { percentage, requireScope, totals, type PulseRange, type PulseSummary, type Scan } from "@/lib/pulseSearch";
 
-type Props = PulseRange & { clientName: string; allowDraftPreview?: boolean };
+type Props = PulseRange & { clientName: string; allowDraftPreview?: boolean; isAdmin?: boolean; onLeadsChanged?: () => void };
 const note = "text-xs leading-5 text-muted-foreground";
 const count = (n: number) => n.toLocaleString("en-US");
 const date = (day: string) => new Date(day + "T12:00:00Z").toLocaleDateString("en-US",
@@ -202,7 +203,8 @@ export function PulseResults({ data, name }: { data: PulseSummary; name: string 
   </div>;
 }
 
-export function PulseSearch({ clientId, clientName, from, to, allowDraftPreview }: Props) {
+export function PulseSearch({ clientId, clientName, from, to, allowDraftPreview, isAdmin = false, onLeadsChanged }: Props) {
+  const cache = useQueryClient();
   const report = useQuery({
     queryKey: ["pulse-search", clientId, from, to],
     gcTime: 0, staleTime: 0, refetchOnMount: "always", retry: false,
@@ -220,10 +222,15 @@ export function PulseSearch({ clientId, clientName, from, to, allowDraftPreview 
         <h2 className="text-lg font-semibold">Pulse · {clientName}</h2>
         <p className={note}>{date(from)} to {date(to)} · Signed-in view only</p>
       </div>
-      <Button type="button" variant="outline" size="sm" className="hover:text-slate-950" disabled={report.isFetching} onClick={() => report.refetch()}>
+      <Button type="button" variant="outline" size="sm" className="hover:text-slate-950" disabled={report.isFetching} onClick={() => {
+        void report.refetch();
+        void cache.invalidateQueries({ queryKey: ["pulse-leads", clientId] });
+      }}>
         <RefreshCw className="mr-2 h-3.5 w-3.5" />Refresh
       </Button>
     </div>
+    <PulseLeadReporting clientId={clientId} clientName={clientName} from={from} to={to}
+      isAdmin={isAdmin} onChanged={onLeadsChanged} />
     <PulseCustomerFit allowDraftPreview={allowDraftPreview} key={report.dataUpdatedAt} clientId={clientId} clientName={clientName} from={from} to={to} />
     {report.isFetching || report.isPending ? <p role="status" className="flex items-center gap-2 py-8">
       <Loader2 className="h-4 w-4 animate-spin" />Loading Pulse…</p> :
