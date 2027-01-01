@@ -869,6 +869,45 @@ describe("Entity and profile forms", () => {
 /* ------------------------------------------------------------------ */
 
 describe("Opportunity form", () => {
+  it("appends editable checklists to one opportunity without sending or advancing it", async () => {
+    api.handlers.update_authority_opportunity = () => ok();
+    const opportunity = { ...OPPORTUNITY, opportunity_rationale: "Existing notes" };
+    show(<OpportunityForm onOpenChange={noop} opportunity={opportunity} entities={[BUSINESS]} pitchFields />);
+    const notes = screen.getByLabelText("Why it is worth pursuing") as HTMLTextAreaElement;
+    press("Listicle outreach");
+    expect(notes.value).toMatch(/^Existing notes\n\nListicle outreach\nThird-party roundup URL/);
+    expect(screen.getByRole("button", { name: "Listicle outreach (added)" })).toBeDisabled();
+    press("Publisher quality review");
+    press("Citation follow-up");
+    expect(notes.value).toContain("Outbound link mix");
+    expect(notes.value).toContain("Pursue / Hold / Decline");
+    expect(notes.value).toContain("Distinct answers");
+    expect(notes.value).toContain("Recheck date");
+    const edited = notes.value.replace("selection rules and any fees:", "selection rules and any fees: free");
+    fireEvent.change(notes, { target: { value: edited } });
+    expect(api.calls).toHaveLength(0);
+    press("Save changes");
+    expect(await sent("update_authority_opportunity")).toEqual({
+      client_id: CLIENT,
+      opportunity_id: "o1",
+      opportunity_rationale: edited,
+      expected_updated_at: VERSION,
+    });
+  });
+
+  it("keeps long notes intact and allows a checklist when space is available again", () => {
+    show(<OpportunityForm onOpenChange={noop} entities={[BUSINESS]} />);
+    const label = "Why it is worth pursuing";
+    type(label, "x".repeat(3999));
+    expect(screen.getByRole("button", { name: "Citation follow-up (no room)" })).toBeDisabled();
+    expect(screen.getByLabelText(label)).toHaveValue("x".repeat(3999));
+    type(label, "");
+    press("Citation follow-up");
+    expect(screen.getByLabelText("Stage")).toHaveValue("proposed");
+    expect((screen.getByLabelText(label) as HTMLTextAreaElement).value).toContain("Prompt IDs");
+    expect(api.calls).toHaveLength(0);
+  });
+
   it("adds an opportunity with a key of its own, as proposed", async () => {
     api.handlers.upsert_authority_opportunity = () => ok();
     show(<OpportunityForm onOpenChange={noop} entities={[BUSINESS]} />);

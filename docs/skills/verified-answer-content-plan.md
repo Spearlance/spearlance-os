@@ -86,6 +86,7 @@ For each task, include the buyer question, service and market, format, placement
 2. Each draft has a meta title, meta description, suggested URL, body, FAQ, internal links and a dated source list.
 3. Hold any article that depends on client only facts, such as a cost article without fee ranges.
 4. Leave out contact details that are still an open question for the client.
+5. For the blog generator, supply every verified source with its official name, exact HTTPS URL, supported fact and actual check date. Open and read the source first. Link it beside the claim using descriptive text and list each cited source once under Sources with its checked date. Keep internal page links separate. Never invent a URL, date or claim. Omit unsupported details and hold drafts with missing or mismatched evidence for review.
 
 ## Step 7: Write the client question list
 

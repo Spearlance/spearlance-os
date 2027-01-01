@@ -23,7 +23,7 @@ Built from the Spearlance Blog Quality System (2026-12-11), which collects the r
 4. State what the source says and no more. Where two sources disagree, show both and draw no conclusion.
 5. Legal sources get the good law check from `verified-answer-content-plan`: current text, a search for the section number with "unconstitutional", "held" and "amended", and effective dates. Say exactly how far the check went.
 6. Thresholds, dates and amounts carry "as of <month year>".
-7. Paraphrase and cite. Never copy a source page's text. Quote only a defining phrase that carries weight, and attribute it.
+7. Link the official source beside the claim with a descriptive anchor. Keep these citations separate from internal navigation. Include each source you used once in Sources with the date you opened it. For the blog generator, pass the official name, checked HTTPS URL, supported fact and check date. Never infer a date from the draft. Paraphrase and cite. Never copy a source page's text. Quote only a defining phrase that carries weight, and attribute it.
 8. No prices, turnaround times, guarantees or "free" offers unless the client record or a source says so.
 9. Judgment questions ("Is it worth it?") have no source. Leave them for the client's own voice and list them.
 

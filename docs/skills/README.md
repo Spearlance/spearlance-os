@@ -1,8 +1,8 @@
 # Spearlance skills (repo copies)
 
-Copies of the skill documents in the shared "Spearlance Claude Skills" Google Drive folder, taken 2026-12-12. The Drive documents are the source of truth; each file names its Drive document id on its first lines. Re-copy a file when its Drive document changes.
+Copies of the skill documents in the shared "Spearlance Claude Skills" Google Drive folder, initially copied on 2026-12-12. The authority outreach and source verification updates were synchronized on 2027-01-01. The Drive documents are the source of truth; each file names its Drive document id on its first lines. Re-copy a file when its Drive document changes.
 
-These are reference copies. A skill is only in use by the SpearlanceOS agent when it is also mounted under `tools/spearlance-agent/agent/**/skills/`. Today those are: `seo-doctrine` and `verified-answer-content-plan` (writer), `blog-writing` (writer), `seo-doctrine` and `blog-qa` (QA).
+These are reference copies. A skill is only in use by the SpearlanceOS agent when it is also mounted under `tools/spearlance-agent/agent/**/skills/`. The orchestrator uses [Business Authority Map](../../tools/spearlance-agent/agent/skills/business-authority-map/SKILL.md) for opportunity reviews under section 14 of the execution protocol. Subagent skills include `seo-doctrine` and `verified-answer-content-plan` (writer), `blog-writing` (writer), `seo-doctrine` and `blog-qa` (QA).
 
 Client names and worked examples appear in several skills. No credentials are in any of them (checked when copied).
 

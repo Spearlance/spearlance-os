@@ -9,7 +9,7 @@ Check the article against its brief, the client record and the SEO Doctrine (loa
 
 ## Blocking
 
-1. **Sources.** Pick the five claims that would hurt the client most if wrong (law, deadline, threshold, penalty, fee, statistic, medical or financial statement). Open each cited source with `web_fetch` and confirm it says what the article says. A claim with no source, a dead link, or a source that does not support it is a fail. Say how many claims you checked out of how many there are.
+1. **Sources.** Pick the five claims that would hurt the client most if wrong (law, deadline, threshold, penalty, fee, statistic, medical or financial statement). Open each cited source with `web_fetch` and confirm it says what the article says. A claim with no source, a dead link, or a source that does not support it is a fail. Reconcile inline links against the dated Sources list. Flag invented URLs, mismatched claims, unresolved citation markers and any outstanding generator review warning. Reopen the original page to verify support. A well-formed link alone proves nothing. Say how many claims you checked out of how many there are.
 2. **Client claims.** Every statement about the client (credentials, licences, insurance, years in business, prices, guarantees, "free" offers, service areas) is in the client record. Anything else is a fail.
 3. **Copied text.** Passages lifted from a source instead of paraphrased are a fail.
 4. **One question.** The article answers the buyer question in its brief, and its title is or plainly names that question. It was not steered to a broader keyword.

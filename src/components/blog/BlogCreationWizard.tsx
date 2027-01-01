@@ -10,6 +10,7 @@ import { Loader2, ChevronRight, ChevronLeft, Check, Image as ImageIcon } from "l
 import { useClient } from "@/contexts/ClientContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { readSources, type ArticleSource } from "../../../supabase/functions/blog-generate-article/sources.ts";
 
 interface BlogCreationWizardProps {
   onComplete?: () => void;
@@ -29,6 +30,7 @@ export function BlogCreationWizard({ onComplete }: BlogCreationWizardProps) {
   const [wordCount, setWordCount] = useState(1500);
   const [outline, setOutline] = useState<any>(null);
   const [blogPostId, setBlogPostId] = useState<string | null>(null);
+  const [sources, setSources] = useState<ArticleSource[]>([]);
   const [article, setArticle] = useState<any>(null);
   const [images, setImages] = useState<any[]>([]);
 
@@ -78,6 +80,13 @@ export function BlogCreationWizard({ onComplete }: BlogCreationWizardProps) {
   const generateArticle = async () => {
     if (!selectedClient) return;
 
+    let checkedSources: ArticleSource[];
+    try {
+      checkedSources = readSources(sources);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Check the sources.");
+      return;
+    }
     setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -89,6 +98,7 @@ export function BlogCreationWizard({ onComplete }: BlogCreationWizardProps) {
           keywords,
           outline,
           word_count: wordCount,
+          verified_sources: checkedSources,
           created_by: user?.id
         }
       });
@@ -263,6 +273,42 @@ export function BlogCreationWizard({ onComplete }: BlogCreationWizardProps) {
                 </Card>
               ))}
             </div>
+
+            <div className="space-y-3 border-t pt-4">
+              <h4 className="font-semibold">Checked sources</h4>
+              <p className="text-sm text-muted-foreground">
+                Add primary sources you opened and read. The draft will link to each source it uses.
+                Without sources, review the draft for missing evidence.
+              </p>
+              {sources.map((source, index) => {
+                const update = (patch: Partial<ArticleSource>) =>
+                  setSources(rows => rows.map((row, i) => i === index ? { ...row, ...patch } : row));
+                return (
+                  <fieldset key={index} className="space-y-2 rounded-md border p-3">
+                    <legend className="px-1 text-sm font-medium">Source {index + 1}</legend>
+                    <Label htmlFor={`source-name-${index}`}>Official page title</Label>
+                    <Input id={`source-name-${index}`} value={source.name}
+                      onChange={e => update({ name: e.target.value })} />
+                    <Label htmlFor={`source-url-${index}`}>Source URL</Label>
+                    <Input id={`source-url-${index}`} type="url" placeholder="https://" value={source.url}
+                      onChange={e => update({ url: e.target.value })} />
+                    <Label htmlFor={`source-fact-${index}`}>What did you verify?</Label>
+                    <Textarea id={`source-fact-${index}`} value={source.claim}
+                      onChange={e => update({ claim: e.target.value })} />
+                    <Label htmlFor={`source-date-${index}`}>Date checked</Label>
+                    <Input id={`source-date-${index}`} type="date" value={source.checked_on}
+                      onChange={e => update({ checked_on: e.target.value })} />
+                    <Button variant="ghost" onClick={() => setSources(rows => rows.filter((_, i) => i !== index))}>
+                      Remove source
+                    </Button>
+                  </fieldset>
+                );
+              })}
+              <Button variant="outline" onClick={() =>
+                setSources(rows => [...rows, { name: "", url: "", claim: "", checked_on: "" }])}>
+                Add source
+              </Button>
+            </div>
           </div>
         )}
 
@@ -278,6 +324,7 @@ export function BlogCreationWizard({ onComplete }: BlogCreationWizardProps) {
               <Check className="w-8 h-8 text-green-500" />
             </div>
 
+            {article.source_review && <p role="status" className="text-sm font-medium">{article.source_review}</p>}
             <Card className="p-4 max-h-96 overflow-y-auto">
               <div 
                 className="prose prose-sm max-w-none"
@@ -313,9 +360,9 @@ export function BlogCreationWizard({ onComplete }: BlogCreationWizardProps) {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-xl font-semibold">Ready to Publish</h3>
+                <h3 className="text-xl font-semibold">Draft saved for review</h3>
                 <p className="text-sm text-muted-foreground">
-                  Your blog post has been created and saved as a draft.
+                  {article?.source_review || "Review the claims and linked sources before publication."}
                 </p>
               </div>
               <Check className="w-12 h-12 text-green-500" />
