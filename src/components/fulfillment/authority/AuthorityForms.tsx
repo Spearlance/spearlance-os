@@ -210,6 +210,43 @@ export function ProfileForm({ onOpenChange, profile, entities }: { onOpenChange:
 /* Authority opportunities                                             */
 /* ------------------------------------------------------------------ */
 
+// Keep the work on the same opportunity. These are editable prompts, never evidence or approval.
+const opportunityChecklists = [
+  {
+    label: "Listicle outreach",
+    text: [
+      "Third-party roundup URL and date checked:",
+      "Service, market and buyer question:",
+      "Client and competitors actually listed:",
+      "Eligibility, selection rules and any fees:",
+      "Evidence of fit and editorial submission route:",
+      "Draft request and approval needed before contact:",
+    ],
+  },
+  {
+    label: "Publisher quality review",
+    text: [
+      "Publisher, sample page URLs and date checked:",
+      "Audience fit, editorial standards and disclosures:",
+      "Organic traffic estimate, source and date (or unknown):",
+      "Outbound link mix, relevance, paid links and signs of link selling:",
+      "Recommendation (Pursue / Hold / Decline) and supporting evidence:",
+    ],
+  },
+  {
+    label: "Citation follow-up",
+    text: [
+      "Cited URL, service and market:",
+      "Prompt IDs, platform, model and observation dates:",
+      "Distinct answers citing this source / valid answers (count once per answer):",
+      "Client and competitor mentions on the page and in AI answers:",
+      "Priority, next action and linked task for owner and due date:",
+      "Verified placement URL and date, if earned:",
+      "Recheck date and results for the same prompts (mentions, citations and recommendations separately):",
+    ],
+  },
+];
+
 const opportunityFields = {
   title: requiredText(300, "Give the opportunity a title."),
   opportunity_type: z.string().min(1, "Choose the type."),
@@ -297,7 +334,15 @@ export function OpportunityForm({ onOpenChange, opportunity, entities, pitchFiel
     },
     { name: "opportunity_target", label: opened ? "Where to act (usually a web address)" : "Where to act (web address)", kind: "text", max: 2000, wide: true },
     { name: "opportunity_deadline", label: "Deadline", kind: "date", description: "Leave empty for no deadline." },
-    { name: "opportunity_rationale", label: "Why it is worth pursuing", kind: "textarea", max: 4000 },
+    {
+      name: "opportunity_rationale",
+      label: "Why it is worth pursuing",
+      kind: "textarea",
+      rows: 8,
+      max: 4000,
+      checklists: opportunityChecklists,
+      description: "Add any checklist to your notes and fill in what you verified. Saving never contacts a publisher. Get approval before outreach.",
+    },
     ...pitchSpecs,
   ];
 

@@ -495,7 +495,7 @@ The implication: strong E-E-A-T + great content can get a page cited in AI Overv
 
 ### Earned Media Strategy
 
-Since 82% of AI citations come from earned media sources:
+Prioritize sources from the client's own observed answers.
 
 1. **Local press** — target local news sites for business mentions, expert quotes, service-related stories
 2. **Industry directories** — BBB, Angi, HomeAdvisor, Houzz, industry associations — these are authoritative citation sources LLMs trust
@@ -503,7 +503,7 @@ Since 82% of AI citations come from earned media sources:
 4. **Podcast appearances** — transcripts from podcasts generate citable text content
 5. **HARO / Qwoted** — respond to journalist queries as a local expert source
 
-Each earned mention = one more authoritative source pointing to your brand, training LLMs to associate your brand with the service category.
+Apply [Business Authority Map opportunity review](../../../tools/spearlance-agent/agent/skills/business-authority-map/SKILL.md) during approved reviews. Check third-party listicles for actual eligibility and competitor inclusion. Assess publisher quality and outbound links before preparing any outreach. Reuse one opportunity per client, entity and canonical target. Verify live placements, then compare citations, mentions and recommendations on the same prompts. Prepare drafts only unless separately authorized.
 
 ---
 

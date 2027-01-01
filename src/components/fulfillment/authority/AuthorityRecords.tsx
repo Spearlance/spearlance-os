@@ -656,7 +656,7 @@ export function AuthorityRecords({
         rows: data.opportunities,
         getId: (r) => r.id,
         title: (r) => r.title,
-        searchText: (r) => `${r.title} ${r.organization ?? ""} ${r.opportunity_rationale ?? ""}`,
+        searchText: (r) => `${r.title} ${r.organization ?? ""} ${r.opportunity_target ?? ""} ${r.opportunity_rationale ?? ""}`,
         filters: [
           {
             key: "stage",
@@ -717,7 +717,7 @@ export function AuthorityRecords({
             : []),
           ["For", owner(r.entity_id)],
           ["Deadline", r.opportunity_deadline ? formatDate(r.opportunity_deadline) : "No deadline"],
-          ["Why it is worth pursuing", r.opportunity_rationale, true],
+          ["Why it is worth pursuing", r.opportunity_rationale ? <span className="whitespace-pre-wrap">{r.opportunity_rationale}</span> : null, true],
           ["Where to act", r.opportunity_target ? <ExternalAddress key="u" url={r.opportunity_target} /> : null, true],
           ...(expertForms
             ? ([

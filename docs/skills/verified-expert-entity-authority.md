@@ -67,3 +67,11 @@ Google Knowledge Panel verification: https://support.google.com/knowledgepanel/a
 Schema validation: https://validator.schema.org/
 
 Rich Results Test: https://search.google.com/test/rich-results
+
+## Editorial opportunities for Verified Experts (2027-01-01)
+
+Apply the Business Authority Map workflow in section 14 of the SEO & AEO Execution Protocol. For third-party listicle outreach, confirm the expert or business meets the published criteria. Match a verified credential, project or approved quote to that exact page and record the supporting URL. Keep the credential with the person or organization that holds it.
+
+Complete the publisher quality review, including outbound links and disclosures. Record Pursue, Hold or Decline with reasons. Draft only for suitable opportunities. Disclose relevant affiliations and get approval of the exact pitch and destination before contact. Obtain expert signoff for attributed statements.
+
+For citation opportunity follow-up, reuse the existing opportunity and task. Record the next action and recheck date, verify live inclusion independently and compare the same buyer prompts on the next approved review. Report an earned mention, a link and an AI recommendation separately.

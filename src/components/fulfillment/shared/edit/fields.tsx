@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import type { Control, FieldValues, Path } from "react-hook-form";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,7 @@ export type FieldSpec<V extends FieldValues> = {
   wide?: boolean;
 } & (
   | { kind: "text" | "url" | "email" | "date"; max?: number; placeholder?: string }
-  | { kind: "textarea"; max?: number; rows?: number }
+  | { kind: "textarea"; max?: number; rows?: number; checklists?: { label: string; text: string[] }[] }
   /** `emptyLabel` adds a first option that means "no value". */
   | { kind: "select"; options: Option[]; emptyLabel?: string }
   /** A list of tick boxes; the value is the list of ticked values. */
@@ -153,6 +154,29 @@ export function FormFields<V extends FieldValues>({
                 ) : (
                   <>
                     <FormLabel>{spec.label}</FormLabel>
+                    {spec.kind === "textarea" && spec.checklists && (
+                      <div role="group" aria-label="Append a checklist" className="flex flex-wrap gap-2">
+                        {spec.checklists.map(({ label, text }) => {
+                          const current = (field.value as string) || "";
+                          const added = current.split("\n").some((line) => line.trim() === label);
+                          const next = [current, [label, ...text].join("\n")].filter(Boolean).join("\n\n");
+                          const tooLong = spec.max !== undefined && next.length > spec.max;
+                          return (
+                            <Button
+                              key={label}
+                              type="button"
+                              size="sm"
+                              className="h-auto min-h-9 max-w-full whitespace-normal py-1"
+                              variant="outline"
+                              disabled={disabled || added || tooLong}
+                              onClick={() => field.onChange(next)}
+                            >
+                              {label}{added ? " (added)" : tooLong ? " (no room)" : ""}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    )}
                     <FormControl>
                       {spec.kind === "select" ? (
                         <select {...field} value={(field.value as string) ?? ""} disabled={disabled} className={selectClass}>

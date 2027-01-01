@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { AI_CHAT_URL, AI_MODELS, aiHeaders } from '../_shared/aiClient.ts';
+import { readSources, renderSources, sourceInstructions } from './sources.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -65,11 +66,21 @@ serve(async (req) => {
       include_cta = true,
       cta_type = 'contact',
       created_by,
-      personal_context
+      personal_context,
+      verified_sources
     } = await req.json();
 
     if (!client_id || !title) {
       throw new Error('client_id and title are required');
+    }
+
+    let sources: ReturnType<typeof readSources>;
+    try {
+      sources = readSources(verified_sources);
+    } catch (error) {
+      return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'Invalid sources' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -119,7 +130,7 @@ You may include internal links to these analyzed pages ONLY (and ONLY if context
 ${pagesList}
 
 Rules for internal linking:
-1. ONLY link to pages in the list above
+1. For internal links, use only paths from the list above
 2. ONLY create links when they add genuine value to the reader
 3. Use natural anchor text that describes what the reader will find
 4. Link to pages that are contextually relevant to the section you're writing
@@ -198,6 +209,7 @@ WRITING GUIDELINES:
 10. Include a clear introduction and conclusion
 
 ${internalLinkingGuidance}
+${sourceInstructions(sources)}
 
 FORMAT REQUIREMENTS:
 - Return as clean HTML with semantic markup
@@ -207,7 +219,7 @@ FORMAT REQUIREMENTS:
 - Use <ol> and <li> for ordered lists
 - Use <strong> for emphasis
 - Use <a href="/path">text</a> for internal links (ONLY to provided pages, if any)
-- Do NOT create external links unless specifically requested
+- Cite checked external facts inline using the supplied source markers
 - Mark image positions with: <!--IMAGE_PLACEHOLDER_1--> (number them sequentially)
 - Do NOT include the meta description in the HTML content
 
@@ -244,9 +256,13 @@ Write the complete article now. Be natural, helpful, and engaging.`;
     const extractedMeta = metaMatch ? metaMatch[1].trim() : null;
 
     // Clean content (remove meta description if it was included)
-    const cleanedContent = content
+    const draft = content
       .replace(/meta[_\s]description:?\s*["']?[^"'\n]+["']?\n*/gi, '')
       .trim();
+
+    const { content: cleanedContent, cited, review } = renderSources(
+      draft, sources, (analyzedPages ?? []).map(p => p.page_path),
+    );
 
     // Calculate scores
     const plainText = cleanedContent.replace(/<[^>]*>/g, '');
@@ -287,6 +303,8 @@ Write the complete article now. Be natural, helpful, and engaging.`;
         ai_model: AI_MODELS.TEXT,
         generation_prompt: systemPrompt,
         generation_metadata: {
+          verified_sources: cited,
+          source_review: review,
           word_count: wordCount,
           tone,
           image_positions: imagePositions,
@@ -322,6 +340,7 @@ Write the complete article now. Be natural, helpful, and engaging.`;
           slug,
           meta_description: extractedMeta || meta_description || excerpt,
           content: cleanedContent,
+          source_review: review,
           excerpt,
           image_positions: imagePositions,
           seo_score: seoScore,
